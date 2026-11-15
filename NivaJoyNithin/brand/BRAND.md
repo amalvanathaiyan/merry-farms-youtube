@@ -1,6 +1,6 @@
 # NivaJoyNithin brand (LOCKED 2026-11-15)
 
-The family channel (youtube.com/@joicevelankanni6485): everyday life on the farm. Locked by the owner; later
+The family channel (youtube.com/@NivaJoyNithin, renamed from @joicevelankanni6485 on 15 Nov 2026): everyday life on the farm. Locked by the owner; later
 templates (thumbnails, Shorts, seasonal art) build on this and never redraw the characters.
 
 **Drawing:** `joy-and-chicks.html` (symbols `joy`, `niva`, `nithin`, `pfp`). Preview: `preview.png`.
