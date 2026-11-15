@@ -1,0 +1,17 @@
+[Script Info]
+ScriptType: v4.00+
+PlayResX: 1920
+PlayResY: 1080
+WrapStyle: 0
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Default,Baloo Thambi 2,58,&H00FFFFFF,&H00FFFFFF,&H60102A18,&H60102A18,1,0,0,0,100,100,0,0,3,14,0,2,160,160,56,1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:00.10,0:00:01.63,Default,,0,0,0,,வணக்கம்!
+Dialogue: 0,0:00:01.58,0:00:03.77,Default,,0,0,0,,இது மெர்ரி ஃபார்ம்ஸ்.
+Dialogue: 0,0:00:03.77,0:00:08.72,Default,,0,0,0,,எங்கள் பண்ணையில் நாட்டுக்கோழிகள் சுதந்திரமாக மேய்ந்து வளர்கின்றன.
+Dialogue: 0,0:00:08.72,0:00:15.91,Default,,0,0,0,,தினமும் காலையில் புதிய நாட்டுக்கோழி முட்டைகளை சேகரித்து, நேராக உங்கள் வீட்டுக்குக் கொண்டு வருகிறோம்.
+Dialogue: 0,0:00:15.91,0:00:18.22,Default,,0,0,0,,எங்கள் சேனலை சப்ஸ்கிரைப் செய்யுங்கள்!

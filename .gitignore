@@ -1,0 +1,18 @@
+# Portable programs and models (rebuild with the steps in README.md)
+resources/
+
+# Video and audio are too big for git: back them up to Google Drive or a drive
+*.mp4
+*.mov
+*.mkv
+*.mp3
+*.wav
+*.m4a
+*.aac
+*.jpg
+*.jpeg
+*.heic
+episodes/*/raw/
+episodes/*/out/
+
+__pycache__/
