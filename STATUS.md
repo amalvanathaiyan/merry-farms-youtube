@@ -19,7 +19,7 @@ ordering or selling for now.
 - Portable tools in `resources/` (ffmpeg 8.1, faster-whisper, edge-tts); Tamil subtitles via ASS with complex shaping.
 - Tamil AI voice test (Pallavi, Valluvar) in `episodes/000-voice-test/`.
 - 30-day filming plan for Batch 1 (Sonali, arrived 7 Nov 2026): https://claude.ai/artifact/M5tAiqv6MNtz87UYJQKHEF
-- Shooting sheet for Joy, 16–22 Nov (days 10–16, with family moments for NivaJoyNithin): https://claude.ai/artifact/9Rd6KKr62DaThyHfCjrNZb
+- Shooting sheet for Joy, 16–22 Nov, in Tamil, with Joy's Google Drive steps (days 10–16, family moments for NivaJoyNithin): https://claude.ai/artifact/9Rd6KKr62DaThyHfCjrNZb
 - Feasibility study for the video app (₹0): https://claude.ai/artifact/9zZc5vqYHvqG7PXT8W79KN
 - Private GitHub repo: amalvanathaiyan/merry-farms-youtube.
 
@@ -32,6 +32,7 @@ ordering or selling for now.
   Drive app on her phone (Wi-Fi, original quality) into a shared folder (`Farm clips/dayNN`); Google Drive for desktop
   syncs it to the laptop; the app picks the folder, sorts clips by recording time to match the script's shots (no
   renaming needed), and clears each day's clips from Drive after copying them, to stay under Joy's free 15 GB.
+- **Voice-over (15 Nov 2026):** Joy only films; nobody speaks on camera. The Tamil lines in each day's script are added as an AI voice-over by our tool (edge-tts) during editing; the owner fills the [bracketed] facts first. Family moments may keep the family's own voices.
 - Admin sign-in for the owner and Joy (separate logins recommended); YouTube connected once per channel; tokens
   encrypted on the laptop, never in git; Google Cloud project in "In production".
 
