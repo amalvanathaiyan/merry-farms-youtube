@@ -36,11 +36,13 @@ ordering or selling for now.
 
 ## Next
 
-1. Openings and endings for both channels (waiting: NivaJoyNithin ending wording, "See you tomorrow" or "Thanks for watching").
+1. Openings and endings for both channels: planned in `docs/animations.md` (ending words for both: நன்றி! / Thanks for watching / See you next time). Waiting: the Merry Farms tagline question at the end of that file.
 2. One command that turns a clips folder + script into both finished videos, Shorts and thumbnails.
 3. The laptop PWA, then publishing through the YouTube Data API.
 
 ## Waiting on people
+
+- Google Drive setup for clips (planned for 16 Nov 2026): steps and checklist in `docs/setup-google-drive.md`.
 
 - Create the Merry Farms channel.
 - Upload the NivaJoyNithin art in YouTube Studio.
