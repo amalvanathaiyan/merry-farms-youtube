@@ -38,7 +38,7 @@ ordering or selling for now.
 
 ## Next
 
-1. Openings and endings for both channels: planned in `docs/animations.md` (ending words for both: நன்றி! / Thanks for watching / See you next time). Merry Farms tagline: எங்கள் பண்ணைப் பயணம் · Our farm journey (banner rebuilt 15 Nov 2026).
+1. **Openings and endings: BUILT 15 Nov 2026** (`tools/build_animations.cjs`, needs puppeteer-core in `resources/node`; HTML sources in each channel's `animations/`, MP4s rebuilt from them; silent for now, sounds to add). Planned in `docs/animations.md` (ending words for both: நன்றி! / Thanks for watching / See you next time). Merry Farms tagline: எங்கள் பண்ணைப் பயணம் · Our farm journey (banner rebuilt 15 Nov 2026).
 2. One command that turns a clips folder + script into both finished videos, Shorts and thumbnails.
 3. The laptop PWA, then publishing through the YouTube Data API.
 

@@ -30,6 +30,7 @@ Run from this folder. `PY` means `resources/python/Scripts/python.exe`.
 |---|---|
 | AI voice-over + subtitles from a script | `PY tools/voice.py episodes/<…>/script.ta.txt --voice pallavi` (or `valluvar`; `--rate=-10%` is calmer) |
 | Subtitles from your own speech | `PY tools/subtitles.py episodes/<…>/raw/clip.mp4 --lang ta` (`--model large-v3` for the best Tamil) |
+| Openings and endings (both channels) | `node tools/build_animations.cjs` (or one: `mf-opening`, `njn-ending` …) |
 | A video from one picture + voice | `PY tools/still_video.py MerryFarms/brand/banner-2560x1440.png voice.mp3 voice.srt MerryFarms/videos/video.mp4` |
 
 Tamil subtitles go through ASS with libass "complex" shaping; plain `subtitles=` draws Tamil vowel signs in the
@@ -41,6 +42,7 @@ wrong place.
    the `bin/*.exe` files in `resources/ffmpeg/`.
 2. `python -m venv resources/python`, then `resources/python/Scripts/python -m pip install faster-whisper edge-tts`.
 3. Speech models download into `resources/models/` on first use.
+4. `cd resources/node`, `npm init -y`, `npm install puppeteer-core@23.11.1` (drives Chrome for the animations).
 
 ## Notes
 
