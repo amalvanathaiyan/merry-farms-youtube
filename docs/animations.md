@@ -46,7 +46,7 @@ YouTube shows it on every video by itself, so it is not burned into the video fi
 
 ### Shorts badge, 1 s
 
-The egg pops up in the lower middle with **@MerryFarms** under it (handle to be confirmed when the channel exists).
+The egg pops up in the lower middle with **@Merry-Farms** under it.
 
 ## NivaJoyNithin (the locked Joy and her chicks)
 

@@ -8,7 +8,7 @@ _Last updated: 15 Nov 2026_
 
 | Channel | State |
 |---|---|
-| Merry Farms | **Not created yet.** Art ready in `MerryFarms/brand/` (Merry Egg, LOCKED in the app repo). To create: a Brand Account channel from the owner's Google account, handle @MerryFarms if free, Joy as Manager, phone-verified. |
+| Merry Farms | **Created 15 Nov 2026**, handle **@Merry-Farms**, on its own dedicated Google account (kept out of git). Art ready in `MerryFarms/brand/` (Merry Egg, LOCKED in the app repo). Still to do in YouTube Studio: upload the art, set the watermark, invite Joy (and the owner's own account) as Managers, verify with a phone number. |
 | NivaJoyNithin | Existing family channel, **renamed** on 15 Nov 2026: name NivaJoyNithin, handle **@NivaJoyNithin** (was @joicevelankanni6485). Design **LOCKED** (`NivaJoyNithin/brand/BRAND.md`). Full art set built (`tools/build_njn_brand.py`); upload to YouTube Studio still to be confirmed. |
 
 Joy is the mother, Niva her daughter, Nithin her son. Content: the farm's journey from the first chicks. No delivery,
@@ -46,6 +46,6 @@ ordering or selling for now.
 
 - Google Drive setup for clips (planned for 16 Nov 2026): steps and checklist in `docs/setup-google-drive.md`.
 
-- Create the Merry Farms channel.
+- Merry Farms channel: upload art, watermark, Managers, phone verification (steps in the feasibility study).
 - Upload the NivaJoyNithin art in YouTube Studio.
 - Decisions in the feasibility study: Google Cloud project owner, voice-over default, who approves.
