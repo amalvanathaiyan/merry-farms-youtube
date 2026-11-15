@@ -35,7 +35,7 @@ YouTube shows it on every video by itself, so it is not burned into the video fi
 | 0.9–1.3 | The three leaves unfurl around its base, one after another | Light rustle |
 | 1.3–1.5 | The red comb pops up | Pop |
 | 1.5–1.8 | The egg blinks and gives a little wiggle | — |
-| 1.8–2.6 | "**Merry** **Farms**" (red, green) slides in beside the egg; the Tamil line fades in under it | A cluck |
+| 1.8–2.6 | "**Merry** **Farms**" (red, green) slides in beside the egg; எங்கள் பண்ணைப் பயணம் fades in under it | A cluck |
 | 2.6–3.0 | Hold, then cut to the video | — |
 
 ### Ending, 10 s
@@ -85,8 +85,7 @@ chicks and hens (the daily 20 s "farm sound" clip), so the peeps and clucks are 
 4. Saved per channel: `MerryFarms/animations/` and `NivaJoyNithin/animations/` (`opening.mp4`, `ending.mp4`,
    `short-badge.mp4`); the HTML sources stay in git, the MP4s are rebuilt from them.
 
-## Open question
+## Tagline (decided 15 Nov 2026)
 
-- The Merry Farms banner's Tamil line says நாட்டுக்கோழி முட்டை · நாட்டுக்கோழி. The batch is Sonali and nothing is
-  sold yet, so a journey line such as **எங்கள் பண்ணைப் பயணம் · Our farm journey** may fit better, in the banner and
-  the opening alike.
+Merry Farms uses **எங்கள் பண்ணைப் பயணம் · Our farm journey** in the banner and the opening: the batch is Sonali and
+nothing is sold yet, so it no longer says naatu kozhi eggs.

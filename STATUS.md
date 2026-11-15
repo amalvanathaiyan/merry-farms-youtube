@@ -36,7 +36,7 @@ ordering or selling for now.
 
 ## Next
 
-1. Openings and endings for both channels: planned in `docs/animations.md` (ending words for both: நன்றி! / Thanks for watching / See you next time). Waiting: the Merry Farms tagline question at the end of that file.
+1. Openings and endings for both channels: planned in `docs/animations.md` (ending words for both: நன்றி! / Thanks for watching / See you next time). Merry Farms tagline: எங்கள் பண்ணைப் பயணம் · Our farm journey (banner rebuilt 15 Nov 2026).
 2. One command that turns a clips folder + script into both finished videos, Shorts and thumbnails.
 3. The laptop PWA, then publishing through the YouTube Data API.
 
