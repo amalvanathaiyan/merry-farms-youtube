@@ -27,6 +27,10 @@ ordering or selling for now.
 - One shoot feeds both channels; each video is built twice with its own opening, ending and watermark.
 - The app is a **separate PWA on the laptop** (not part of Farm For You): clips copied to a laptop folder, picked in
   the app, edited and output on the same laptop, published to YouTube from it (upload, schedule, pause, delete).
+- **LOCKED (15 Nov 2026): clips travel by a shared Google Drive folder.** Joy uploads the day's clips from the Google
+  Drive app on her phone (Wi-Fi, original quality) into a shared folder (`Farm clips/dayNN`); Google Drive for desktop
+  syncs it to the laptop; the app picks the folder, sorts clips by recording time to match the script's shots (no
+  renaming needed), and clears each day's clips from Drive after copying them, to stay under Joy's free 15 GB.
 - Admin sign-in for the owner and Joy (separate logins recommended); YouTube connected once per channel; tokens
   encrypted on the laptop, never in git; Google Cloud project in "In production".
 
