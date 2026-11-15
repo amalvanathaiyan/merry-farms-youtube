@@ -1,5 +1,7 @@
 # Merry Farms YouTube
 
+Start with `STATUS.md` (where things stand, what is next).
+
 Scripts, subtitles, descriptions and tools for the Merry Farms YouTube channel. Everything here is free.
 Video and audio stay out of git (see `.gitignore`); back up `episodes/*/raw/` to Google Drive or a drive.
 

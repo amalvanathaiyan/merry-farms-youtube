@@ -1,0 +1,43 @@
+# Where things stand
+
+Read this first in a new session, with README.md. Update it in the same commit as each change.
+
+_Last updated: 15 Nov 2026_
+
+## Channels
+
+| Channel | State |
+|---|---|
+| Merry Farms | **Not created yet.** Art ready in `MerryFarms/brand/` (Merry Egg, LOCKED in the app repo). To create: a Brand Account channel from the owner's Google account, handle @MerryFarms if free, Joy as Manager, phone-verified. |
+| NivaJoyNithin | Existing family channel, **renamed** on 15 Nov 2026: name NivaJoyNithin, handle **@NivaJoyNithin** (was @joicevelankanni6485). Design **LOCKED** (`NivaJoyNithin/brand/BRAND.md`). Full art set built (`tools/build_njn_brand.py`); upload to YouTube Studio still to be confirmed. |
+
+Joy is the mother, Niva her daughter, Nithin her son. Content: the farm's journey from the first chicks. No delivery,
+ordering or selling for now.
+
+## Done
+
+- Portable tools in `resources/` (ffmpeg 8.1, faster-whisper, edge-tts); Tamil subtitles via ASS with complex shaping.
+- Tamil AI voice test (Pallavi, Valluvar) in `episodes/000-voice-test/`.
+- 30-day filming plan for Batch 1 (Sonali, arrived 7 Nov 2026): https://claude.ai/artifact/M5tAiqv6MNtz87UYJQKHEF
+- Feasibility study for the video app (₹0): https://claude.ai/artifact/9zZc5vqYHvqG7PXT8W79KN
+- Private GitHub repo: amalvanathaiyan/merry-farms-youtube.
+
+## Decided
+
+- One shoot feeds both channels; each video is built twice with its own opening, ending and watermark.
+- The app is a **separate PWA on the laptop** (not part of Farm For You): clips copied to a laptop folder, picked in
+  the app, edited and output on the same laptop, published to YouTube from it (upload, schedule, pause, delete).
+- Admin sign-in for the owner and Joy (separate logins recommended); YouTube connected once per channel; tokens
+  encrypted on the laptop, never in git; Google Cloud project in "In production".
+
+## Next
+
+1. Openings and endings for both channels (waiting: NivaJoyNithin ending wording, "See you tomorrow" or "Thanks for watching").
+2. One command that turns a clips folder + script into both finished videos, Shorts and thumbnails.
+3. The laptop PWA, then publishing through the YouTube Data API.
+
+## Waiting on people
+
+- Create the Merry Farms channel.
+- Upload the NivaJoyNithin art in YouTube Studio.
+- Decisions in the feasibility study: Google Cloud project owner, voice-over default, who approves.
