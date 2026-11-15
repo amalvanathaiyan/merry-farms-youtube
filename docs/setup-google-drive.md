@@ -19,7 +19,7 @@ phone, because Joy's phone will also be signed in to it.
 1. Open the **Google Drive** app (install it from the Play Store if needed).
 2. Tap the profile picture (top right) → **Add another account** → sign in with the **Merry Farms** account.
 3. Switch to the Merry Farms account (profile picture → choose it).
-4. Tap **+** → **Folder** → name it **`Farm clips`** → **Create**.
+4. Tap **+** → **Folder** → name it **`Merry-Farms-Clips`** → **Create**.
 5. Profile picture → **Settings** → **Data usage** (or **Backup and transfers**) → turn on
    **Transfer files only over Wi-Fi**, so a day's 1.5–2 GB doesn't use mobile data.
 
@@ -28,12 +28,12 @@ phone, because Joy's phone will also be signed in to it.
 6. Download **Google Drive for desktop** from https://www.google.com/drive/download/ and install it.
 7. Sign in with the **Merry Farms** account.
 8. Drive settings (gear icon) → **Preferences** → **Google Drive** → choose **Stream files**.
-9. Open File Explorer: a new drive appears (usually **`G:`**). Check that **`G:\My Drive\Farm clips`** is there.
+9. Open File Explorer: a new drive appears (usually **`G:`**). Check that **`G:\My Drive\Merry-Farms-Clips`** is there.
 10. Send the exact folder path to Claude, so the app uses it.
 
 ### Every day (Joy)
 
-11. In the Drive app, **check the Merry Farms account is selected**, open **Farm clips** → **+** → **Folder** →
+11. In the Drive app, **check the Merry Farms account is selected**, open **Merry-Farms-Clips** → **+** → **Folder** →
     name it with the day, e.g. **`day10`**.
 12. Open `day10` → **+** → **Upload** → select the day's clips → upload on Wi-Fi.
     No renaming needed: the app sorts clips by the time they were recorded.
@@ -48,8 +48,8 @@ phone, because Joy's phone will also be signed in to it.
 ## Check
 
 - [ ] 2-Step Verification on for the Merry Farms account
-- [ ] Merry Farms account added to the Drive app on Joy's phone; `Farm clips` folder created in it
+- [ ] Merry Farms account added to the Drive app on Joy's phone; `Merry-Farms-Clips` folder created in it
 - [ ] Wi-Fi-only uploads turned on in the phone app
 - [ ] Drive for desktop installed on the laptop, signed in as Merry Farms, set to Stream files
-- [ ] `G:\My Drive\Farm clips` visible in File Explorer
+- [ ] `G:\My Drive\Merry-Farms-Clips` visible in File Explorer
 - [ ] Folder path sent to Claude

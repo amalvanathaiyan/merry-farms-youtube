@@ -29,7 +29,7 @@ ordering or selling for now.
 - The app is a **separate PWA on the laptop** (not part of Farm For You): clips copied to a laptop folder, picked in
   the app, edited and output on the same laptop, published to YouTube from it (upload, schedule, pause, delete).
 - **LOCKED (15 Nov 2026): clips travel by a shared Google Drive folder.** All in the **Merry Farms Google account** (decided 15 Nov 2026): Joy adds
-  that account to the Drive app on her phone and uploads the day's clips (Wi-Fi, original quality) into `Farm clips/dayNN`;
+  that account to the Drive app on her phone and uploads the day's clips (Wi-Fi, original quality) into `Merry-Farms-Clips/dayNN`;
   Google Drive for desktop on the laptop, signed in to the same account, syncs it; the app sorts clips by recording time
   (no renaming) and clears each day's clips from Drive and its Trash after copying, to stay under the free 15 GB.
 - **Video upload (15 Nov 2026):** the Google Cloud project for the YouTube API is owned by the Merry Farms Google account.
