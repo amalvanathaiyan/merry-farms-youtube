@@ -11,9 +11,11 @@ resources/
 *.aac
 *.jpg
 *.jpeg
-!brand/**/*.png
 *.heic
 episodes/*/raw/
 episodes/*/out/
+MerryFarms/videos/*
+NivaJoyNithin/videos/*
+!*/videos/.gitkeep
 
 __pycache__/

@@ -9,8 +9,8 @@ RES = ROOT / "resources"
 FFMPEG = str(RES / "ffmpeg" / "ffmpeg.exe")
 FFPROBE = str(RES / "ffmpeg" / "ffprobe.exe")
 MODELS = RES / "models"
-BRAND = ROOT / "brand"
-FONTS = BRAND / "fonts"
+SHARED = ROOT / "shared"
+FONTS = SHARED / "fonts"
 
 import re
 import sys

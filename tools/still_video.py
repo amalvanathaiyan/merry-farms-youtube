@@ -1,6 +1,6 @@
 """A video from one picture and a voice, with the subtitles burned in (for announcements, tests, audio-only clips).
 
-    resources/python/Scripts/python tools/still_video.py brand/banner-2560x1440.png voice.mp3 voice.srt out.mp4
+    resources/python/Scripts/python tools/still_video.py MerryFarms/brand/banner-2560x1440.png voice.mp3 voice.srt MerryFarms/videos/out.mp4
 """
 import argparse
 from pathlib import Path

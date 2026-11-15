@@ -3,7 +3,7 @@
 The family channel (youtube.com/@joicevelankanni6485): everyday life on the farm. Locked by the owner; later
 templates (thumbnails, Shorts, seasonal art) build on this and never redraw the characters.
 
-**Drawing:** `joy-and-chicks.html` (symbols `joy`, `niva`, `nithin`, `pfp`). Preview: `chicks-v5.png`.
+**Drawing:** `joy-and-chicks.html` (symbols `joy`, `niva`, `nithin`, `pfp`). Preview: `preview.png`.
 
 | Character | Who | Drawing |
 |---|---|---|

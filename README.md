@@ -5,14 +5,20 @@ Video and audio stay out of git (see `.gitignore`); back up `episodes/*/raw/` to
 
 ## Folders
 
+One shoot feeds both channels: the raw clips live once in `episodes/`, and each channel keeps its own media.
+
 | Folder | What's in it |
 |---|---|
-| `episodes/<date>-<name>/` | one video: `script.ta.txt`, subtitles (`*.srt`), `youtube.md` (title, description, tags) |
-| `episodes/<…>/raw/` | your phone clips (not in git) |
-| `episodes/<…>/out/` | finished videos (not in git) |
-| `brand/` | Merry Egg art and the Baloo Thambi 2 font. The art is built in the app repo: `../MerryFarms/scripts/art/youtube/build.cjs` |
+| `episodes/<date>-<name>/` | one shoot: `script.ta.txt`, subtitles (`*.srt`), `youtube.md` (titles and descriptions for both channels) |
+| `episodes/<…>/raw/` | the phone clips (not in git) |
+| `MerryFarms/` | Merry Farms media: `brand/` (picture, banner, watermark), `animations/` (opening, ending), `sounds/`, `thumbnails/`, `videos/` (finished videos, not in git) |
+| `NivaJoyNithin/` | the family channel's media, same folders. `brand/BRAND.md` holds its locked design |
+| `shared/fonts/` | Baloo Thambi 2, used by both channels |
 | `tools/` | the scripts below |
 | `resources/` | portable ffmpeg, Python with faster-whisper and edge-tts, speech models (not in git) |
+
+Merry Farms' brand art is built in the app repo (`../MerryFarms/scripts/art/youtube/build.cjs`) and copied into
+`MerryFarms/brand/` and `MerryFarms/thumbnails/`.
 
 ## Tools
 
@@ -22,7 +28,7 @@ Run from this folder. `PY` means `resources/python/Scripts/python.exe`.
 |---|---|
 | AI voice-over + subtitles from a script | `PY tools/voice.py episodes/<…>/script.ta.txt --voice pallavi` (or `valluvar`; `--rate=-10%` is calmer) |
 | Subtitles from your own speech | `PY tools/subtitles.py episodes/<…>/raw/clip.mp4 --lang ta` (`--model large-v3` for the best Tamil) |
-| A video from one picture + voice | `PY tools/still_video.py brand/banner-2560x1440.png voice.mp3 voice.srt out/video.mp4` |
+| A video from one picture + voice | `PY tools/still_video.py MerryFarms/brand/banner-2560x1440.png voice.mp3 voice.srt MerryFarms/videos/video.mp4` |
 
 Tamil subtitles go through ASS with libass "complex" shaping; plain `subtitles=` draws Tamil vowel signs in the
 wrong place.
