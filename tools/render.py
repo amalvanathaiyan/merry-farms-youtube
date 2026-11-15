@@ -11,11 +11,12 @@ BROWSERS = [r"C:\Program Files\Google\Chrome\Application\chrome.exe",
             r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"]
 
 
-def render(html: Path, png: Path, w: int, h: int) -> None:
+def render(html: Path, png: Path, w: int, h: int, transparent: bool = False) -> None:
     browser = next(b for b in BROWSERS if os.path.exists(b))
     png.parent.mkdir(parents=True, exist_ok=True)
+    extra = ["--default-background-color=00000000"] if transparent else []
     subprocess.run([browser, "--headless=new", "--disable-gpu", "--hide-scrollbars", "--force-device-scale-factor=1",
-                    f"--window-size={w},{h}", "--virtual-time-budget=8000", f"--screenshot={png.resolve()}",
+                    f"--window-size={w},{h}", "--virtual-time-budget=8000", *extra, f"--screenshot={png.resolve()}",
                     html.resolve().as_uri()], check=True, capture_output=True)
     print("wrote", png)
 
