@@ -65,9 +65,9 @@ shoot("banner", CH / "brand" / "banner-2560x1440.png", 2560, 1440, page(2560, 14
       f'{hills}<div class="safe"><div class="trio">{TRIO}</div><div class="words"><div class="name">{NAME}</div>'
       f'<div class="ta">{TA}</div><div class="en">{EN}</div></div></div>',
       f'body{{background:{WARM}}}.safe{{position:absolute;left:507px;top:508px;width:1546px;height:423px;display:flex;'
-      'align-items:center;gap:36px;padding:0 40px}.trio{width:540px;height:355px;flex:none}'
-      '.words{margin-top:-60px}.name{font-weight:800;font-size:136px;line-height:1;letter-spacing:-2px}'
-      '.ta{font-weight:700;font-size:50px;line-height:1.3;color:#3D7A33;white-space:nowrap}'
+      'align-items:center;justify-content:center;gap:30px;padding:0 50px;overflow:hidden}.trio{width:480px;height:316px;flex:none}'
+      '.words{margin-top:-50px}.name{font-weight:800;font-size:124px;line-height:1;letter-spacing:-2px}'
+      '.ta{font-weight:700;font-size:42px;line-height:1.3;color:#3D7A33;white-space:nowrap}'
       '.en{font-weight:500;font-size:36px;line-height:1.3;color:#6B5040}'))
 
 # 3. Watermark: the channel picture on a disc with a green ring, see-through around it
