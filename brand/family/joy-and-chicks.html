@@ -1,0 +1,129 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+Thambi+2:wght@500;700;800&display=block" rel="stylesheet">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{width:1600px;background:#F7F4EE;font-family:"Baloo Thambi 2",sans-serif;color:#2B2420;padding:30px 40px}
+h1{font-size:38px;font-weight:800;line-height:1.1}
+.sub{font-size:22px;color:#6B5F55;margin:4px 0 22px}
+.pair{display:flex;gap:40px;align-items:center}
+.pfp{border-radius:50%;overflow:hidden;flex:none}
+.pfp svg{width:100%;height:100%;display:block}
+.big{width:340px;height:340px;box-shadow:0 4px 18px rgba(0,0,0,.18)}
+.banner{width:1100px;height:301px;border-radius:14px;overflow:hidden;position:relative;display:flex;align-items:center;padding:0 40px 0 30px;gap:18px;
+  background:radial-gradient(ellipse at 30% 35%,#FFF8E4 0,#FBE3A6 70%,#F6D07C 100%);box-shadow:0 4px 18px rgba(0,0,0,.14)}
+.banner>svg.art{position:absolute;inset:0}
+.trio{width:360px;height:250px;flex:none;position:relative;margin-top:30px}
+.words{position:relative;margin-top:-40px}
+.name{font-weight:800;font-size:88px;line-height:1;letter-spacing:-1px}
+.ta{font-weight:700;font-size:32px;line-height:1.3;color:#3D7A33;white-space:nowrap}
+.en{font-weight:500;font-size:24px;line-height:1.3;color:#6B5040}
+h2{font-size:26px;font-weight:800;margin:34px 0 12px}
+.sizes{display:flex;gap:28px;align-items:center}
+.tile{display:flex;align-items:center;gap:22px;padding:22px 30px;border-radius:14px}
+.tile .cap{font-size:20px}
+.light{background:#fff;color:#333}.dark{background:#0F0F0F;color:#ddd}
+</style></head><body>
+<svg width="0" height="0" style="position:absolute">
+ <defs>
+  <!-- Shared chick parts, 100×110 box: body colour = color, wing = --w -->
+  <g id="feet"><ellipse cx="50" cy="104" rx="26" ry="4" fill="#000" opacity=".13"/>
+   <path d="M42 95v8M37 103h10M58 95v8M53 103h10" stroke="#E07B1F" stroke-width="3.4" stroke-linecap="round" fill="none"/></g>
+  <g id="bodyhead"><ellipse cx="50" cy="72" rx="30" ry="26" fill="currentColor"/>
+   <ellipse cx="39" cy="61" rx="14" ry="8" fill="#fff" opacity=".2"/>
+   <circle cx="50" cy="43" r="21" fill="currentColor"/>
+   <ellipse cx="42" cy="34" rx="8" ry="5" fill="#fff" opacity=".22"/></g>
+  <g id="face"><circle cx="42" cy="41" r="3.4" fill="#1E120A"/><circle cx="58" cy="41" r="3.4" fill="#1E120A"/>
+   <circle cx="43.3" cy="39.7" r="1.2" fill="#fff"/><circle cx="59.3" cy="39.7" r="1.2" fill="#fff"/>
+   <path d="M45 47h10l-5 7z" fill="#F08A24"/>
+   <ellipse cx="35.5" cy="49" rx="4.4" ry="2.7" fill="#F27C6B" opacity=".6"/><ellipse cx="64.5" cy="49" rx="4.4" ry="2.7" fill="#F27C6B" opacity=".6"/></g>
+
+  <!-- Niva: golden chick, waving -->
+  <symbol id="niva" viewBox="0 0 100 110"><g style="color:#F2B33D;--w:#D9922A">
+   <use href="#feet"/><use href="#bodyhead"/>
+   <path d="M44 24q3-10 7-1q4-8 7 2" fill="#F2B33D"/><g transform="translate(64 27)"><g fill="#F27CA0"><circle cx="0" cy="-4.5" r="3.6"/><circle cx="4.3" cy="-1.4" r="3.6"/><circle cx="2.7" cy="3.7" r="3.6"/><circle cx="-2.7" cy="3.7" r="3.6"/><circle cx="-4.3" cy="-1.4" r="3.6"/></g><circle r="2.6" fill="#FFD447"/></g>
+   <ellipse cx="34" cy="74" rx="12" ry="9" transform="rotate(-25 34 74)" fill="#D9922A"/>
+   <ellipse cx="82" cy="58" rx="13" ry="7.5" transform="rotate(-55 82 58)" fill="#D9922A"/>
+   <use href="#face"/></g></symbol>
+
+  <!-- Joy: the mother hen, brown country hen, 120×130 -->
+  <symbol id="joy" viewBox="0 0 120 130"><g>
+   <ellipse cx="60" cy="124" rx="40" ry="5" fill="#000" opacity=".13"/>
+   <path d="M50 110v13M45 123h10M72 110v13M67 123h10" stroke="#E07B1F" stroke-width="3.8" stroke-linecap="round" fill="none"/>
+   <path d="M24 80C4 68 2 44 12 34C16 52 23 64 34 72Z" fill="#5A3418"/>
+   <path d="M26 88C6 84-2 62 4 50C10 66 18 78 34 80Z" fill="#7E4520"/>
+   <ellipse cx="62" cy="86" rx="40" ry="31" fill="#A8642F"/>
+   <ellipse cx="48" cy="72" rx="17" ry="9" fill="#fff" opacity=".18"/>
+   <ellipse cx="62" cy="92" rx="20" ry="20" fill="#C98A4E" opacity=".75"/>
+   <ellipse cx="62" cy="62" rx="20" ry="17" fill="#A8642F"/>
+   <circle cx="62" cy="42" r="22" fill="#A8642F"/>
+   <ellipse cx="54" cy="33" rx="8" ry="5" fill="#fff" opacity=".2"/>
+   <path d="M52 24q2-9 7-4q2-8 7-1q4-6 6 3q-10-3-20 2Z" fill="#D9372B"/>
+   <path d="M51 42q4-4 8 0M65 42q4-4 8 0" stroke="#1E120A" stroke-width="2.6" stroke-linecap="round" fill="none"/>
+   <path d="M57 48h10l-5 7z" fill="#F08A24"/>
+   <ellipse cx="60" cy="59" rx="2.4" ry="3.6" fill="#D9372B"/><ellipse cx="64" cy="59" rx="2.4" ry="3.6" fill="#D9372B"/>
+   <ellipse cx="46" cy="50" rx="4.6" ry="2.8" fill="#F27C6B" opacity=".6"/><ellipse cx="78" cy="50" rx="4.6" ry="2.8" fill="#F27C6B" opacity=".6"/>
+   <ellipse cx="34" cy="88" rx="20" ry="14" transform="rotate(-20 34 88)" fill="#7E4520"/>
+   <ellipse cx="90" cy="88" rx="20" ry="14" transform="rotate(20 90 88)" fill="#7E4520"/>
+   <path d="M24 92q8 4 16 2M82 94q8 2 16-2" stroke="#5A3418" stroke-width="2" stroke-linecap="round" fill="none"/></g></symbol>
+
+  <!-- Nithin: dark rooster chick: comb, wattles, tail feathers, golden neck -->
+  <symbol id="nithin" viewBox="0 0 100 110"><g>
+   <path d="M28 70C10 62 4 40 14 30C16 46 22 58 33 64Z" fill="#1F4A3E"/>
+   <path d="M27 74C8 72-2 54 4 42C10 56 18 66 32 69Z" fill="#2F6B58"/>
+   <path d="M30 66C18 52 18 34 28 26C26 40 30 52 36 60Z" fill="#3E8A70"/>
+   <use href="#feet"/>
+   <ellipse cx="51" cy="72" rx="31" ry="27" fill="#4A3B35"/><ellipse cx="40" cy="61" rx="14" ry="8" fill="#fff" opacity=".14"/>
+   <ellipse cx="51" cy="59" rx="21" ry="10" fill="#C9772B"/>
+   <circle cx="51" cy="43" r="21" fill="#4A3B35"/><ellipse cx="43" cy="34" rx="8" ry="5" fill="#fff" opacity=".16"/>
+   <path d="M39 26q1-10 7-5q2-9 7-2q4-8 7 1q3-4 4 4q-12-4-25 2Z" fill="#D9372B"/>
+   <ellipse cx="66" cy="74" rx="12" ry="9" transform="rotate(25 66 74)" fill="#2E2420"/>
+   <g transform="translate(1 0)"><use href="#face"/></g>
+   <ellipse cx="48.5" cy="57.5" rx="2.6" ry="4" fill="#D9372B"/><ellipse cx="53.5" cy="57.5" rx="2.6" ry="4" fill="#D9372B"/></g></symbol>
+
+  <!-- The channel picture, 400×400 -->
+  <symbol id="pfp" viewBox="0 0 400 400">
+   <radialGradient id="warm" cx=".5" cy=".38" r=".72"><stop offset="0" stop-color="#FFF8E4"/><stop offset=".7" stop-color="#FBE3A6"/><stop offset="1" stop-color="#F6CD72"/></radialGradient>
+   <rect width="400" height="400" fill="url(#warm)"/>
+   <path d="M0 275Q200 225 400 275V400H0Z" fill="#79BC5F"/><path d="M0 318Q200 270 400 318V400H0Z" fill="#549E47"/>
+   <use href="#joy" x="80" y="20" width="240" height="260"/>
+   <use href="#niva" x="-4" y="140" width="150" height="165"/>
+   <use href="#nithin" x="250" y="132" width="158" height="174"/>
+  </symbol>
+ </defs>
+</svg>
+
+<h1>Joy and her chicks, version 3</h1>
+<div class="sub">Joy is the mother hen in the middle; Niva (golden, with a flower) and Nithin (the little rooster) stand either side of her.</div>
+
+<div class="pair">
+ <div class="pfp big"><svg><use href="#pfp"/></svg></div>
+ <div class="banner">
+  <svg class="art" viewBox="0 0 1100 301" preserveAspectRatio="none">
+   <path d="M0 252Q550 212 1100 252V301H0Z" fill="#79BC5F"/><path d="M0 280Q550 250 1100 280V301H0Z" fill="#549E47"/>
+   <g stroke="#549E47" stroke-width="3" stroke-linecap="round" fill="none"><path d="M470 250l-4-12M476 250l2-14M482 250l6-11"/><path d="M1010 238l-4-12M1016 238l2-14M1022 238l6-11"/><path d="M40 256l-4-12M46 256l2-14M52 256l6-11"/></g>
+   <ellipse cx="1030" cy="252" rx="10" ry="13" fill="#E9C9A0"/><ellipse cx="1047" cy="256" rx="9" ry="11" fill="#D9AE7C"/>
+   <g fill="#fff"><circle cx="985" cy="262" r="4"/><circle cx="640" cy="272" r="3.5"/></g><g fill="#F2B33D"><circle cx="985" cy="262" r="1.6"/><circle cx="640" cy="272" r="1.4"/></g>
+  </svg>
+  <div class="trio"><svg viewBox="0 0 390 250" width="360" height="231">
+   <use href="#joy" x="88" y="0" width="200" height="217"/>
+   <use href="#niva" x="0" y="96" width="118" height="130"/>
+   <use href="#nithin" x="262" y="88" width="126" height="139"/></svg></div>
+  <div class="words">
+   <div class="name"><span style="color:#C98316">Niva</span><span style="color:#8A4E24">Joy</span><span style="color:#3B302B">Nithin</span></div>
+   <div class="ta">எங்கள் பண்ணை, எங்கள் வாழ்க்கை</div>
+   <div class="en">Everyday life on our farm</div>
+  </div>
+ </div>
+</div>
+
+<h2>At YouTube's real sizes</h2>
+<div class="sizes">
+ <div class="tile light"><div class="pfp" style="width:98px;height:98px"><svg><use href="#pfp"/></svg></div>
+  <div class="pfp" style="width:40px;height:40px"><svg><use href="#pfp"/></svg></div>
+  <div class="pfp" style="width:24px;height:24px"><svg><use href="#pfp"/></svg></div><div class="cap">channel page · comments · tiny</div></div>
+ <div class="tile dark"><div class="pfp" style="width:98px;height:98px"><svg><use href="#pfp"/></svg></div>
+  <div class="pfp" style="width:40px;height:40px"><svg><use href="#pfp"/></svg></div>
+  <div class="pfp" style="width:24px;height:24px"><svg><use href="#pfp"/></svg></div><div class="cap">dark mode</div></div>
+</div>
+</body></html>
