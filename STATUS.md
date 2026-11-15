@@ -19,6 +19,7 @@ ordering or selling for now.
 - Portable tools in `resources/` (ffmpeg 8.1, faster-whisper, edge-tts); Tamil subtitles via ASS with complex shaping.
 - Tamil AI voice test (Pallavi, Valluvar) in `episodes/000-voice-test/`.
 - 30-day filming plan for Batch 1 (Sonali, arrived 7 Nov 2026): https://claude.ai/artifact/M5tAiqv6MNtz87UYJQKHEF
+- Shooting sheet for Joy, 16–22 Nov (days 10–16, with family moments for NivaJoyNithin): https://claude.ai/artifact/9Rd6KKr62DaThyHfCjrNZb
 - Feasibility study for the video app (₹0): https://claude.ai/artifact/9zZc5vqYHvqG7PXT8W79KN
 - Private GitHub repo: amalvanathaiyan/merry-farms-youtube.
 
