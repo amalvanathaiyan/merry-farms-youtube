@@ -22,7 +22,7 @@ export default function EditorPage() {
   const link = useLink()
   const toast = useToast()
   const base = `episodes/${id}`
-  const [saved, reload] = useJson<Edit>(`${base}/edit.json`)
+  const [saved, reload, loadingEdit] = useJson<Edit>(`${base}/edit.json`)
   const [info] = useJson<EpisodeInfo>(`${base}/episode.json`)
   const [clips] = useJson<ClipsFile>("clips.json")
   const [draft, setDraft] = useState<Edit | null>(null)
@@ -62,6 +62,14 @@ export default function EditorPage() {
     toast(andBuild ? "Saved; the laptop is building a draft" : "Saved")
   }
 
+  if (!loadingEdit && !edit) {
+    return (
+      <p className="rounded-2xl border border-dashed border-line p-6 text-center text-muted">
+        Nothing to edit yet: the laptop makes the first version when the video is built.{" "}
+        <Link href={`/episodes/${id}`} className="font-semibold text-brand underline">Back to the video</Link>
+      </p>
+    )
+  }
   if (!edit || !info) return <p className="text-muted">Loading…</p>
   const total = segs.reduce((t, s) => t + Math.max((s.out - s.in) / (s.speed || 1), words(s.line) / WORDS_PER_SECOND + 0.65), 0)
 
