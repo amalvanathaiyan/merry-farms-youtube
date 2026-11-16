@@ -2,7 +2,7 @@
 
 Read this first in a new session, with README.md. Update it in the same commit as each change.
 
-_Last updated: 16 Nov 2026_
+_Last updated: 17 Nov 2026_
 
 ## Channels
 
@@ -87,22 +87,31 @@ ordering or selling for now.
    clear, archive jobs; clips found in the archive when no longer in Drive. Worker: clip pictures in the clip check; build without an
    edit makes a plain one.
 
-## Next big steps (plan: docs/editing-and-packaging.md)
+## Where the app is (17 Nov 2026)
 
-1. **Done 17 Nov 2026:** automatic trim + crisp (tools/autotrim.py, make_video crisp stages), quick 720p drafts while
-   editing and the full quality when marked ready.
-2. **Done:** YouTube packaging (hook, name strap, chapters, 3 thumbnails with day badge, descriptions and tags from
-   templates; playlists at publishing).
-3. **Done:** the editor (`/episodes/<id>/editor`: real clips via 360p copies, Start/End/Split here, timeline, hear a
-   line, text on screen, speed, sound). Not yet: music beds (need free tracks in `<channel>/sounds/`).
-4. **Publishing BUILT 17 Nov 2026, not yet tried on YouTube** (`tools/youtube.py`, worker jobs publish /
-   unpublish / remove, automatic sending of ready videos with a time): waits on the Google Cloud steps in
-   `docs/setup-youtube.md` (enable the API, Desktop client JSON, connect both channels on the laptop).
-5. Tamil for the whole app.
-6. **To do (16 Nov 2026): sign-in the Farm For You way** (`../MerryFarms/src/app/login/`): the owner with email or
-   username + password, family members with an ID + password handed to them, "Forgot password", instead of today's
-   email link/code. Kept on the list; not started.
-7. Online for phones: Vercel project `merry-frames-studio` (root `web`) once the code is on GitHub (pushed 16 Nov 2026).
+Merry Frames Studio (`web/`, PWA) + laptop worker (`tools/worker.py` 0.7, starts at Windows sign-in on Amal-PC via a
+Startup shortcut) + Supabase "Merry Farms Studio" (email sign-in). All pushed to GitHub (main).
+
+Built and tested: Farm For You-style menus (Today · Drive · Videos · Upload · More), Help, six colour palettes, larger
+text, Tamil/English (follows each person), Drive library, storage with archive and automatic clean-up, automatic
+trim (`tools/autotrim.py`), crisp picture and sound, quick 720p drafts + full quality when marked ready, YouTube
+packaging (hook, name strap, chapters, three thumbnails with day badge, descriptions/tags from templates), the editor
+(real clips via 360p copies, Start/End/Split here, hear a line, text on screen, speed), eight free Tamil voices with
+samples, Claude suggestions automatic or by hand with a usage meter, © Merry Frames mark, shooting plan days 10–16
+(`docs/plans/`), a plan day's lines filled into the first edit without AI.
+
+Built, not yet tried against YouTube: publishing (`tools/youtube.py`, worker publish/unpublish/remove, automatic
+sending of ready videos with a time). Needs `docs/setup-youtube.md` first.
+
+## Next
+
+1. **Owner:** Vercel project `merry-frames-studio` (root `web`, the two Supabase keys), add its address to Supabase
+   Redirect URLs; then the app works on any phone.
+2. **Owner:** YouTube API + connect both channels (`docs/setup-youtube.md`); then try one real upload together.
+3. **To do (kept on the list):** sign-in the Farm For You way (owner email/username + password, family IDs, forgot
+   password) instead of the email link/code.
+4. Tamil for the Help page and the remaining smaller texts; music beds once free tracks are in `<channel>/sounds/`;
+   the next shooting plan (days 17+) when the sheet for the following week exists.
 
 ## Waiting on people
 
