@@ -31,12 +31,21 @@ def clips_dir() -> Path | None:
     return None
 
 
+ARCHIVE = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "MerryFarmsWorker" / "archive"
+
+
 def resolve(src: str) -> Path:
+    """drive:<day>/<file> → the clip in Drive, or its copy in this laptop's archive once Drive's copy was cleared."""
     if src.startswith("drive:"):
+        rel_path = src[len("drive:"):]
         base = clips_dir()
+        if base is not None and (base / rel_path).exists():
+            return base / rel_path
+        for copy in ARCHIVE.glob(f"*/clips/{rel_path}"):
+            return copy
         if base is None:
             raise FileNotFoundError(f"{FOLDER} folder not found on this laptop (set MF_CLIPS_DIR)")
-        return base / src[len("drive:"):]
+        return base / rel_path
     return Path(src)
 
 

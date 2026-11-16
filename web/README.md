@@ -1,4 +1,4 @@
-# Merry Farms Studio (the PWA)
+# Merry Frames Studio (the PWA)
 
 The app where the family does everything (docs/app-plan.md): clips by day, new video, Claude's suggestion
 (automatic or manual) with its usage meter, the script editor, build, previews with notes, the shooting plan,

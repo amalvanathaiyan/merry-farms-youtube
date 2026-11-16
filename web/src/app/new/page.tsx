@@ -1,8 +1,10 @@
 "use client"
 /* New video: 1. choose clips (from Drive, with their pictures) → 2. name it → Build. The laptop makes it at once,
  * without AI; changes come after, on the video's page. */
-import { useRouter } from "next/navigation"
-import { useEffect, useState } from "react"
+import { useRouter, useSearchParams } from "next/navigation"
+import { Suspense, useEffect, useState } from "react"
+import { SectionHeader } from "@/components/section-header"
+import { useToast } from "@/components/toast"
 import { Button } from "@/components/ui"
 import { dayLabel } from "@/components/ui"
 import { useJson, useLink } from "@/lib/app-context"
@@ -11,10 +13,16 @@ import { newJob } from "@/lib/link"
 import type { ClipInfo, ClipsFile } from "@/lib/types"
 
 export default function NewVideoPage() {
+  return <Suspense><NewVideo /></Suspense>
+}
+
+function NewVideo() {
+  const q = useSearchParams()
+  const toast = useToast()
   const link = useLink()
   const router = useRouter()
   const [clips] = useJson<ClipsFile>("clips.json")
-  const [picked, setPicked] = useState<string[]>([])
+  const [picked, setPicked] = useState<string[]>(() => q.get("clips")?.split("|").filter(Boolean) ?? [])
   const [step, setStep] = useState<1 | 2>(1)
   const [name, setName] = useState("")
   const [context, setContext] = useState("")
@@ -27,11 +35,13 @@ export default function NewVideoPage() {
     const day = picked[0].split(":")[1].split("/")[0]
     const id = await createEpisode(link, name.trim() || `Video ${dayLabel(day)}`, day, picked, context.trim())
     await newJob(link, id, "build") // no edit yet: the laptop makes a plain one (each clip once, its best part)
+    toast("Sent to the laptop: building your video", "info")
     router.push(`/episodes/${id}`)
   }
 
   return (
     <>
+      <SectionHeader section="new" back={{ href: "/videos", label: "Videos" }} />
       <Steps step={step} />
       {step === 1 ? (
         <>
@@ -119,7 +129,7 @@ function ClipTile({ clip, on, toggle }: { clip: ClipInfo; on: boolean; toggle: (
 
 function BottomBar({ children }: { children: React.ReactNode }) {
   return (
-    <div className="fixed inset-x-0 bottom-[60px] z-10 border-t border-line bg-cream/95 backdrop-blur">
+    <div className="fixed inset-x-0 bottom-[76px] z-10 border-t border-line bg-cream/95 backdrop-blur lg:bottom-0">
       <div className="mx-auto flex max-w-3xl items-center justify-between gap-2 px-4 py-3">{children}</div>
     </div>
   )

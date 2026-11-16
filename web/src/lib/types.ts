@@ -67,6 +67,9 @@ export interface EpisodeInfo {
   plan_day?: number
   status?: "editing" | "ready" | "uploaded"
   ready_at?: string
+  archived?: { at: string; laptop: string; folder: string }
+  /** Planned publish time per channel (local date and time, "2026-11-20T18:00"). */
+  schedule?: { merryfarms?: string; nivajoynithin?: string }
 }
 
 export interface Analysis {
@@ -118,6 +121,8 @@ export interface ClaudeMonth {
 
 export interface Settings {
   claude?: { automatic?: boolean; model?: string; ai_off?: boolean }
+  storage?: { auto?: boolean; start?: number }
+  copyright?: { mark?: string }
   voices?: { merryfarms?: string; nivajoynithin?: string }
 }
 

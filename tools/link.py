@@ -109,7 +109,14 @@ class FolderLink(Link):
         p.parent.mkdir(parents=True, exist_ok=True)
         tmp = p.with_suffix(p.suffix + ".tmp")
         tmp.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
-        os.replace(tmp, p)
+        for attempt in range(20):  # Windows refuses to replace a file another program is reading at that moment
+            try:
+                os.replace(tmp, p)
+                return
+            except PermissionError:
+                if attempt == 19:
+                    raise
+                time.sleep(0.1)
 
     def list(self, prefix):
         base = self._p(prefix)

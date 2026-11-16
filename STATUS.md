@@ -75,7 +75,16 @@ ordering or selling for now.
    marked "Ready to upload"; uploading is phase 4), More (plan, clip check, settings, laptops, Claude use). A video:
    steps Build → Check and edit → Ready to upload; tabs Watch / Edit (voice, pieces, Claude) / Details (titles,
    descriptions, tags); one main action at the bottom. **Colours:** six calm palettes (Slate Teal default, Farm Red,
-   Deep Forest, Indigo Ink, Aubergine, Olive & Brass) under Settings → Colours, chosen per phone. Worker: clip pictures in the clip check; build without an
+   Deep Forest, Indigo Ink, Aubergine, Olive & Brass) under Settings → Colours, chosen per phone.
+   **App renamed "Merry Frames Studio" (16 Nov 2026)**; film-strip icon around the locked Merry Egg (`web/brand/`).
+   Farm For You's UX rules applied: one menu definition (`web/src/lib/sections.ts`), main menu Today · Drive · Videos ·
+   Upload · More (bottom bar on phones, left menu on computers, counts), a header band with picture + help line and
+   picture+word tabs on every page, big More tiles, messages after every action, Help page, Colours and text (larger
+   text), Install the app. Drive page: every clip with what happened to it. Storage page: Drive / Supabase / laptop
+   space, clearing for videos on YouTube, archive to the laptop, automatic clean-up at 80 % (down to 70 %, only videos
+   on YouTube or archived). Upload list: planned date and time per channel, "one a day". Every video carries a small
+   "© <year> Merry Frames" mark; descriptions will end with the copyright notice (added at upload). Worker 0.3: storage,
+   clear, archive jobs; clips found in the archive when no longer in Drive. Worker: clip pictures in the clip check; build without an
    edit makes a plain one.
 
 ## Waiting on people

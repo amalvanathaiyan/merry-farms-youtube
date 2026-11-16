@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation"
 
-// The video list is the home screen now.
+// The list of videos lives at /videos.
 export default function EpisodesPage() {
-  redirect("/")
+  redirect("/videos")
 }

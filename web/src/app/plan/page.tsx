@@ -1,5 +1,6 @@
 "use client"
 import { useState } from "react"
+import { SectionHeader } from "@/components/section-header"
 import { Card } from "@/components/ui"
 import { useJson, useLink } from "@/lib/app-context"
 
@@ -14,13 +15,20 @@ export default function PlanPage() {
   const [ticks, reloadTicks] = useJson<Record<string, boolean>>("plan-ticks.json")
   const today = new Date().toISOString().slice(0, 10)
   const [open, setOpen] = useState<string | null>(null)
-  if (!plan) return <Card title="Shooting plan"><p className="text-muted">The plan has not been added to the app yet.</p></Card>
+  if (!plan) {
+    return (
+      <>
+        <SectionHeader section="plan" back={{ href: "/more", label: "More" }} />
+        <p className="rounded-2xl border border-dashed border-line p-6 text-center text-muted">The plan has not been added to the app yet.</p>
+      </>
+    )
+  }
   const days = [...plan.days].sort((a, b) => a.date.localeCompare(b.date))
   const shown = open ?? (days.find((d) => d.date >= today)?.date ?? days[days.length - 1]?.date)
 
   return (
     <>
-      <Card title="Shooting plan">{plan.batch && <p className="text-muted">{plan.batch}</p>}</Card>
+      <SectionHeader section="plan" back={{ href: "/more", label: "More" }} hint={plan.batch ?? undefined} />
       {days.map((d) => {
         const isOpen = d.date === shown
         const done = d.shots.filter((s) => ticks?.[`${d.day}-${s.n}`]).length

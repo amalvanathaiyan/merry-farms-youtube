@@ -1,0 +1,45 @@
+/* Every place in the app, in one list: its address, picture, name and one line of help. The menu, the More page and
+ * each page's header all read from here (the Farm For You pattern), so names and pictures never disagree. */
+import {
+  Bot, CalendarDays, CircleHelp, Clapperboard, FolderOpen, HardDrive, LayoutGrid, Laptop, Palette, PlusCircle, Sun, Upload, type LucideIcon,
+} from "lucide-react"
+
+export type SectionKey =
+  | "today" | "drive" | "videos" | "new" | "upload" | "more" | "plan" | "storage" | "laptops" | "claude" | "display" | "help"
+
+export interface Section {
+  href: string
+  title: string
+  hint: string
+  icon: LucideIcon
+}
+
+export const SECTIONS: Record<SectionKey, Section> = {
+  today: { href: "/", title: "Today", hint: "What needs you now", icon: Sun },
+  videos: { href: "/videos", title: "Videos", hint: "Every video and where it is", icon: Clapperboard },
+  new: { href: "/new", title: "New video", hint: "Choose clips from Drive and build", icon: PlusCircle },
+  upload: { href: "/uploads", title: "Upload list", hint: "Finished videos waiting for YouTube", icon: Upload },
+  more: { href: "/more", title: "More", hint: "Plan, storage, laptops, Claude, display", icon: LayoutGrid },
+  plan: { href: "/plan", title: "Shooting plan", hint: "What Joy films each day", icon: CalendarDays },
+  drive: { href: "/drive", title: "Drive", hint: "Every clip from Joy: used, waiting or uploaded", icon: FolderOpen },
+  storage: { href: "/storage", title: "Storage", hint: "Space used, what to clear, what to back up", icon: HardDrive },
+  laptops: { href: "/laptops", title: "Laptops", hint: "The computers that make the videos", icon: Laptop },
+  claude: { href: "/claude", title: "Claude", hint: "AI help: on or off, and how much is used", icon: Bot },
+  display: { href: "/display", title: "Colours and text", hint: "This phone's colours and text size", icon: Palette },
+  help: { href: "/help", title: "Help", hint: "How to use Merry Frames, step by step", icon: CircleHelp },
+}
+
+/** The bottom menu (phones) and the left menu (computers): at most five. */
+export const MAIN_MENU: SectionKey[] = ["today", "drive", "videos", "upload", "more"]
+
+/** The big tiles on More. */
+export const MORE_TILES: SectionKey[] = ["help", "plan", "storage", "laptops", "claude", "display"]
+
+/** Which main-menu item a page belongs to. */
+export function menuOf(path: string): SectionKey {
+  if (path === "/") return "today"
+  if (path.startsWith("/drive") || path.startsWith("/clips")) return "drive"
+  if (path.startsWith("/videos") || path.startsWith("/episodes") || path.startsWith("/new")) return "videos"
+  if (path.startsWith("/uploads")) return "upload"
+  return "more"
+}

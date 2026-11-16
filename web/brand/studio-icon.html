@@ -1,0 +1,30 @@
+<!doctype html>
+<!-- Merry Frames Studio app icon: a strip of film running across the tile (sprocket holes along both edges, frames
+     side by side) with the locked Merry Egg (MerryFarms/brand/profile-800.png, unchanged) in the middle frame and a
+     small play button in the comb's red. Rendered to the PNG icons by tools/render.py (see web/README.md). -->
+<html><head><meta charset="utf-8"><style>
+  html, body { margin: 0; width: 512px; height: 512px; overflow: hidden; background: transparent }
+  .tile { position: absolute; inset: 0; border-radius: 112px; background: #2f4f5f; overflow: hidden }
+  /* the strip, slightly tilted, wider than the tile so it runs off both sides */
+  .strip { position: absolute; left: -60px; top: 118px; width: 632px; height: 276px; background: #161d21; transform: rotate(-8deg) }
+  .holes { position: absolute; left: 0; right: 0; height: 22px; display: flex; justify-content: space-around; padding: 0 6px }
+  .holes.t { top: 11px } .holes.b { bottom: 11px }
+  .holes i { display: block; width: 20px; height: 22px; border-radius: 4px; background: #f3efe4 }
+  .frames { position: absolute; left: 0; right: 0; top: 46px; bottom: 46px; display: flex; gap: 10px; justify-content: center }
+  .frames div { flex: none; width: 190px; border-radius: 6px; overflow: hidden; background: #e9dcb8; position: relative }
+  .frames .side { opacity: .55; background: linear-gradient(160deg, #6b5a44, #3a3026) }
+  .frames .egg { background: #fff4cf }
+  .frames .egg img { position: absolute; left: -30px; top: -34px; width: 250px; height: 250px }
+  .play { position: absolute; right: 34px; bottom: 34px; width: 116px; height: 116px; border-radius: 50%; background: #a8262b;
+    box-shadow: 0 0 0 9px #2f4f5f; display: grid; place-items: center }
+  .play::after { content: ""; margin-left: 10px; border-left: 40px solid #fff; border-top: 25px solid transparent; border-bottom: 25px solid transparent }
+</style></head><body>
+  <div class="tile">
+    <div class="strip">
+      <div class="holes t"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+      <div class="frames"><div class="side"></div><div class="egg"><img src="../../MerryFarms/brand/profile-800.png" alt=""></div><div class="side"></div></div>
+      <div class="holes b"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+    </div>
+  </div>
+  <div class="play"></div>
+</body></html>

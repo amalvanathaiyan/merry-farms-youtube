@@ -37,7 +37,10 @@ export function DetailsCard({ id }: { id: string }) {
         }}>Save</Button>
         {draft && <span className="text-sm font-semibold text-amber-700">not saved</span>}
       </div>
-      <p className="mt-2 text-xs text-muted">The Tamil title is also drawn on the long video&apos;s thumbnail (rebuild to update it).</p>
+      <p className="mt-2 text-xs text-muted">
+        The Tamil title is also drawn on the long video&apos;s thumbnail (rebuild to update it). Every description ends with
+        &quot;© {new Date().getFullYear()} Merry Frames. All rights reserved. Please do not re-upload.&quot;, added when the video is sent to YouTube.
+      </p>
     </Card>
   )
 }

@@ -1,6 +1,6 @@
 @import "tailwindcss";
 
-/* Merry Farms Studio colours. Six palettes, chosen per phone under Settings → Colours (src/lib/palette.ts);
+/* Merry Frames Studio colours. Six palettes, chosen per phone under Settings → Colours (src/lib/palette.ts);
  * Slate Teal is the default. Components only use the tokens below (bg-brand, text-muted …). */
 :root {
   --p-brand: #2f4f5f; --p-brand-dark: #243e4b; --p-soft: #e3ecef; --p-leaf: #5b7b5a; --p-leaf-dark: #4a6649;
@@ -49,4 +49,14 @@ body {
 
 input[type="checkbox"] {
   accent-color: var(--p-brand);
+}
+
+/* Larger text, chosen per phone (Colours and text): everything is sized in rem, so it all grows */
+html[data-text="large"] {
+  font-size: 112.5%;
+}
+
+@keyframes toast-in {
+  from { transform: translateY(12px); opacity: 0 }
+  to { transform: none; opacity: 1 }
 }

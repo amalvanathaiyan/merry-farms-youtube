@@ -7,6 +7,9 @@ import { ClaudeCard } from "@/components/episode/claude"
 import { DetailsCard } from "@/components/episode/details"
 import { EditorCard } from "@/components/episode/editor"
 import { PreviewCard } from "@/components/episode/preview"
+import { FileText, PencilLine, Play } from "lucide-react"
+import { SectionHeader } from "@/components/section-header"
+import { useToast } from "@/components/toast"
 import { Button } from "@/components/ui"
 import { useJson, useLink, useWatch } from "@/lib/app-context"
 import { episodeJobs, newJob, now, type Job } from "@/lib/link"
@@ -31,6 +34,7 @@ function Video() {
   const [analyses, setAnalyses] = useState<Record<string, Analysis>>({})
   const [tab, setTab] = useState<Tab>((q.get("tab") as Tab) || "watch")
   const [busy, setBusy] = useState(false)
+  const toast = useToast()
 
   useWatch(`${base}/jobs/`, async () => setJobs(await episodeJobs(link, id)))
   useWatch("analysis/", async () => {
@@ -51,6 +55,7 @@ function Video() {
     await link.writeJson(`${base}/episode.json`, { ...info, status: s, ...(s === "ready" ? { ready_at: now() } : {}) })
     await reloadInfo()
     setBusy(false)
+    toast(s === "ready" ? "In the upload list" : "Back to editing")
   }
   const rebuild = async () => {
     setBusy(true)
@@ -58,23 +63,27 @@ function Video() {
     setJobs(await episodeJobs(link, id))
     setBusy(false)
     setTab("watch")
+    toast("Sent to the laptop: building the new version", "info")
   }
 
   return (
     <>
-      <div className="rounded-2xl bg-white p-4 shadow-sm">
-        <button onClick={() => router.push("/")} className="mb-1 text-sm font-semibold text-brand">‹ Videos</button>
-        <h1 className="text-xl font-bold">{info.name}</h1>
-        <span className={`mt-1 inline-block rounded-full px-2 py-0.5 text-xs font-semibold ${STAGE_STYLE[status.stage]}`}>{status.label}</span>
+      <SectionHeader section="videos" title={info.name} hint={null} back={{ href: "/videos", label: "Videos" }} active={tab}
+        onTab={(k) => setTab(k as Tab)} tabs={[
+          { key: "watch", label: "Watch", icon: Play },
+          { key: "edit", label: "Edit", icon: PencilLine },
+          { key: "details", label: "Details", icon: FileText },
+        ]}>
+        <span className={`inline-block rounded-full px-2 py-0.5 text-xs font-semibold ${STAGE_STYLE[status.stage]}`}>{status.label}</span>
         <span className="ml-2 text-sm text-muted">{status.hint}</span>
-        <ol className="mt-4 flex items-center gap-1 text-xs font-semibold">
+        <ol className="mt-3 flex items-center gap-1 text-xs font-semibold">
           {["Build", "Check and edit", "Ready to upload"].map((s, i) => {
             const n = i + 1
             const done = status.step > n || status.stage === "ready" || status.stage === "uploaded"
             const on = status.step === n && !done
             return (
               <li key={s} className="flex flex-1 items-center gap-1">
-                <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full ${done ? "bg-leaf text-white" : on ? "bg-brand text-white" : "bg-slate-200 text-muted"}`}>
+                <span className={`flex size-6 shrink-0 items-center justify-center rounded-full ${done ? "bg-leaf text-white" : on ? "bg-brand text-white" : "bg-white text-muted"}`}>
                   {done ? "✓" : n}
                 </span>
                 <span className={on ? "text-ink" : "text-muted"}>{s}</span>
@@ -82,14 +91,7 @@ function Video() {
             )
           })}
         </ol>
-      </div>
-
-      <div className="grid grid-cols-3 gap-1 rounded-2xl bg-white p-1 shadow-sm">
-        {([["watch", "Watch"], ["edit", "Edit"], ["details", "Details"]] as [Tab, string][]).map(([t, label]) => (
-          <button key={t} onClick={() => setTab(t)}
-            className={`rounded-xl py-2.5 font-semibold ${tab === t ? "bg-brand text-white" : "text-muted"}`}>{label}</button>
-        ))}
-      </div>
+      </SectionHeader>
 
       {tab === "watch" && <PreviewCard id={id} status={status} />}
       {tab === "edit" && (
@@ -100,7 +102,7 @@ function Video() {
       )}
       {tab === "details" && <DetailsCard id={id} />}
 
-      <div className="fixed inset-x-0 bottom-[60px] z-10 border-t border-line bg-cream/95 backdrop-blur">
+      <div className="fixed inset-x-0 bottom-[76px] z-10 border-t border-line bg-cream/95 backdrop-blur lg:bottom-0">
         <div className="mx-auto flex max-w-3xl items-center justify-end gap-2 px-4 py-3">
           {(status.stage === "new" || status.stage === "problem") && (
             <Button disabled={busy} onClick={rebuild}>{status.stage === "problem" ? "Try again" : "Build video"}</Button>

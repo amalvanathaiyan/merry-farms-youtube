@@ -19,6 +19,12 @@ the same folder; everything shared is in the link. Job types so far:
             Automatic (Claude Code on this laptop) when settings.json says so or params mode=automatic; otherwise,
             or without Claude Code here, a manual request pack in episodes/<id>/claude/<request>/ and the job waits
             for the answer. A reached usage limit makes the job rest for 30 minutes, then retry.
+    storage space used in Drive, the link and on this laptop → storage/<laptop>.json (also every 5 minutes)
+    clear   free space for videos already on YouTube (params what=previews|laptop|clips)
+    archive copy a video's clips, full-quality files and edit to this laptop's archive, then free Drive and the link
+            (one video; or params which=uploaded for all on YouTube). Also automatic: every storage report cleans up
+            when the link or Drive passes 80 % (settings.json storage.auto/start), oldest first, only videos already
+            on YouTube or archived
     answer  read the pasted manual answer (episodes/<id>/claude/<request>/answer.txt, params request=...) and
             make the suggestion from it
 
@@ -43,7 +49,7 @@ from analyse import analyse
 from common import ROOT, ffmpeg
 from link import Link, now, open_link
 
-VERSION = "0.2"
+VERSION = "0.3"
 HOME = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "MerryFarmsWorker"
 CONFIG = HOME / "config.json"
 HEARTBEAT = 20
@@ -127,6 +133,9 @@ def do_build(link: Link, job: dict, cfg: dict, progress) -> str:
         progress("making a plain edit (no AI)")
         edit = plain_edit(link, job, progress)
         link.write_json(f"episodes/{ep}/edit.json", edit)
+    settings = link.read_json("settings.json", {}) or {}
+    mark = (settings.get("copyright") or {}).get("mark")
+    edit.setdefault("copyright", mark if mark is not None else f"© {time.strftime('%Y')} Merry Frames")
     local.mkdir(parents=True, exist_ok=True)
     (local / "edit.json").write_text(json.dumps(edit, ensure_ascii=False, indent=1), encoding="utf-8")
     cmd = [PY, str(ROOT / "tools" / "make_video.py"), str(local / "edit.json"), "--preview"]
@@ -294,8 +303,202 @@ def do_answer(link: Link, job: dict, cfg: dict, progress) -> str:
     return result
 
 
+def folder_size(p: Path) -> int:
+    return sum(f.stat().st_size for f in p.rglob("*") if f.is_file()) if p.exists() else 0
+
+
+def link_files(link: Link) -> dict[str, int]:
+    """Every file kept in the link (previews, pictures, requests) with its size."""
+    if hasattr(link, "_rows"):  # Supabase: one request
+        return {r["name"]: int(r["data"].get("size", 0)) for r in link._rows("*", "name,data")
+                if isinstance(r["data"], dict) and r["data"].get("file")}
+    root = Path(link.root)  # folder link
+    return {f.relative_to(root).as_posix(): f.stat().st_size for f in root.rglob("*")
+            if f.is_file() and f.suffix not in (".json", ".tmp")}
+
+
+def do_storage(link: Link, job: dict | None, cfg: dict, progress=None) -> str:
+    """storage.json: space used in Google Drive (clips), in the link (Supabase previews and pictures) and on this
+    laptop (full-quality videos), split by video, so the app can say what can be cleared."""
+    base = clips.clips_dir()
+    drive = {}
+    if base:
+        u = shutil.disk_usage(base.anchor)  # Drive for desktop reports the account's quota as the drive's size
+        days = {d.name: folder_size(d) for d in base.iterdir() if d.is_dir()}
+        files = {f"drive:{d.name}/{f.name}": f.stat().st_size for d in base.iterdir() if d.is_dir() for f in d.iterdir() if f.is_file()}
+        drive = {"total": u.total, "used": u.used, "free": u.free, "clips": sum(days.values()), "days": days, "files": files}
+    sizes = link_files(link)
+    by_episode: dict[str, int] = {}
+    kinds = {"previews": 0, "pictures": 0, "claude": 0, "other": 0}
+    for name, size in sizes.items():
+        if name.startswith("episodes/") and "/out/" in name:
+            kinds["previews"] += size
+            ep = name.split("/")[1]
+            by_episode[ep] = by_episode.get(ep, 0) + size
+        elif name.startswith(("analysis/", "thumbs/")):
+            kinds["pictures"] += size
+        elif "/claude/" in name:
+            kinds["claude"] += size
+        else:
+            kinds["other"] += size
+    eps = HOME / "episodes"
+    full = {d.name: folder_size(d / "out") for d in eps.iterdir() if d.is_dir()} if eps.exists() else {}
+    du = shutil.disk_usage(HOME)
+    report = {
+        "at": now(), "laptop": cfg["name"], "drive": drive,
+        "link": {"kind": cfg.get("link"), "total": sum(sizes.values()), "limit": 1_000_000_000 if cfg.get("link") == "supabase" else None,
+                 "kinds": kinds, "episodes": by_episode},
+        "laptop_disk": {"worker": folder_size(HOME), "full_quality": full, "free": du.free, "total": du.total},
+    }
+    link.write_json(f"storage/{cfg['name']}.json", report)
+    if job is not None or progress is None:  # every report checks the limits (the clean-up reports again itself)
+        if auto_cleanup(link, cfg, report):
+            return do_storage(link, {"auto": True}, cfg, progress=lambda m: None)
+    return f"Drive {drive.get('clips', 0) / 1e6:.0f} MB of clips, link {sum(sizes.values()) / 1e6:.0f} MB, laptop {sum(full.values()) / 1e6:.0f} MB of videos"
+
+
+def episodes(link: Link) -> list[dict]:
+    return [e for e in (link.read_json(n) for n in link.list("episodes/") if n.endswith("/episode.json")) if e]
+
+
+def archive_episode(link: Link, ep: dict, cfg: dict, progress) -> str:
+    """Copy the clips, full-quality videos and the edit to this laptop's archive, check the copies, then free Drive
+    (clips to Drive's Trash, if no other live video uses them) and the link (previews). The video can be rebuilt
+    from the archive."""
+    eid = ep["id"]
+    dest = clips.ARCHIVE / eid
+    (dest / "clips").mkdir(parents=True, exist_ok=True)
+    progress(f"archiving {ep.get('name', eid)}")
+    copied = []
+    for src in ep.get("clips", []):
+        p = clips.resolve(src)
+        target = dest / "clips" / src.split(":", 1)[1]
+        target.parent.mkdir(parents=True, exist_ok=True)
+        if p.exists() and p != target:
+            shutil.copy2(p, target)
+            if target.stat().st_size != p.stat().st_size:
+                raise RuntimeError(f"copy of {p.name} is incomplete; nothing was deleted")
+            copied.append((src, p))
+    out = HOME / "episodes" / eid / "out"
+    if out.exists():
+        for f in out.glob("*.mp4"):
+            shutil.copy2(f, dest / f.name)
+    for name in ("episode.json", "edit.json", "build.json"):
+        data = link.read_json(f"episodes/{eid}/{name}")
+        if data:
+            (dest / name).write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
+    live = [e for e in episodes(link) if e["id"] != eid and not e.get("archived")]
+    freed = 0
+    for src, p in copied:
+        if not any(src in e.get("clips", []) for e in live) and clips.clips_dir() and str(p).startswith(str(clips.clips_dir())):
+            freed += p.stat().st_size
+            p.unlink()  # Drive for desktop moves it to Drive's Trash
+    for f in link.list(f"episodes/{eid}/out/"):
+        link.delete(f)
+    if out.exists():
+        shutil.rmtree(out)
+    ep["archived"] = {"at": now(), "laptop": cfg["name"], "folder": str(dest)}
+    link.write_json(f"episodes/{eid}/episode.json", ep)
+    return f"{ep.get('name', eid)}: archived on {cfg['name']}, {freed / 1e6:.0f} MB freed in Drive"
+
+
+def do_archive(link: Link, job: dict, cfg: dict, progress) -> str:
+    """Archive one video (the job's episode) or, with params which=uploaded, every video already on YouTube."""
+    if job.get("params", {}).get("which") == "uploaded":
+        todo = [e for e in episodes(link) if e.get("status") == "uploaded" and not e.get("archived")]
+    else:
+        e = link.read_json(f"episodes/{job['episode']}/episode.json")
+        todo = [e] if e and not e.get("archived") else []
+    msgs = [archive_episode(link, e, cfg, progress) for e in todo]
+    do_storage(link, None, cfg)
+    return "; ".join(msgs) or "nothing to archive"
+
+
+AUTO_START, AUTO_TARGET = 0.80, 0.70  # clean up at 80 % full, down to 70 %
+
+
+def auto_cleanup(link: Link, cfg: dict, report: dict) -> list[str]:
+    """When the link (Supabase, free 1 GB) or Drive (free 15 GB) passes 80 %, free space automatically, oldest first,
+    only from videos already on YouTube or archived: previews in the link; archiving in Drive."""
+    settings = (link.read_json("settings.json", {}) or {}).get("storage", {})
+    if settings.get("auto") is False:
+        return []
+    start = settings.get("start", AUTO_START)
+    done = []
+    eps = sorted(episodes(link), key=lambda e: e.get("ready_at") or e.get("created", ""))
+    lk = report["link"]
+    if lk.get("limit") and lk["total"] > lk["limit"] * start:
+        target, total = lk["limit"] * AUTO_TARGET, lk["total"]
+        for e in eps:
+            if total <= target:
+                break
+            if e.get("status") == "uploaded" or e.get("archived"):
+                size = lk["episodes"].get(e["id"], 0)
+                if size:
+                    for f in link.list(f"episodes/{e['id']}/out/"):
+                        link.delete(f)
+                    total -= size
+                    done.append(f"previews of {e.get('name', e['id'])}")
+        for name in link.list("episodes/"):  # old Claude request packs (pictures, prompts) after 30 days
+            if total <= target:
+                break
+            if "/claude/" in name and name.endswith(".jpg"):
+                job_id = name.split("/claude/")[1].split("/")[0]
+                if job_id[:8] < time.strftime("%Y%m%d", time.gmtime(time.time() - 30 * 86400)):
+                    link.delete(name)
+                    done.append("an old Claude picture sheet")
+    dr = report.get("drive") or {}
+    if dr.get("total") and dr["used"] > dr["total"] * start:
+        for e in eps:
+            if e.get("status") == "uploaded" and not e.get("archived"):
+                done.append(archive_episode(link, e, cfg, lambda m: log(" ", m)))
+                if shutil.disk_usage(clips.clips_dir().anchor).used <= dr["total"] * AUTO_TARGET:
+                    break
+    if done:
+        log("automatic clean-up:", "; ".join(done))
+        hist = link.read_json("storage-cleanups.json", []) or []
+        link.write_json("storage-cleanups.json", (hist + [{"at": now(), "laptop": cfg["name"], "done": done}])[-50:])
+    return done
+
+
+def do_clear(link: Link, job: dict, cfg: dict, progress) -> str:
+    """Free space for videos that are on YouTube (episode status "uploaded"): what = previews | laptop | clips.
+    Clips go to Google Drive's Trash (Drive for desktop); emptying the Trash is done in Drive."""
+    what = job.get("params", {}).get("what")
+    done = 0
+    for name in link.list("episodes/"):
+        if not name.endswith("/episode.json"):
+            continue
+        info = link.read_json(name) or {}
+        if info.get("status") != "uploaded":
+            continue
+        ep = info["id"]
+        if what == "previews":
+            for f in link.list(f"episodes/{ep}/out/"):
+                link.delete(f)
+                done += 1
+        elif what == "laptop":
+            out = HOME / "episodes" / ep / "out"
+            if out.exists():
+                shutil.rmtree(out)
+                done += 1
+        elif what == "clips":
+            for src in info.get("clips", []):
+                still_needed = any((link.read_json(n) or {}).get("status") != "uploaded" and src in (link.read_json(n) or {}).get("clips", [])
+                                   for n in link.list("episodes/") if n.endswith("/episode.json"))
+                p = clips.resolve(src)
+                if not still_needed and p.exists():
+                    p.unlink()  # Drive for desktop moves it to Drive's Trash
+                    done += 1
+        else:
+            raise RuntimeError("what to clear? previews, laptop or clips")
+    do_storage(link, None, cfg)
+    return f"cleared {done} item(s)"
+
+
 HANDLERS = {"scan": lambda link, job, cfg, progress: do_scan(link, job, cfg), "build": do_build,
-            "analyse": do_analyse, "suggest": do_suggest, "answer": do_answer}
+            "analyse": do_analyse, "suggest": do_suggest, "answer": do_answer, "storage": do_storage, "clear": do_clear,
+            "archive": do_archive}
 
 
 class Worker:
@@ -374,6 +577,10 @@ class Worker:
             while True:
                 if forever and time.time() - last_scan > SCAN_EVERY:
                     self.scan()
+                    try:
+                        do_storage(self.link, None, self.cfg)
+                    except Exception as e:
+                        log("storage report failed:", e)
                     last_scan = time.time()
                 worked = self.run_one()
                 if not forever and not worked:

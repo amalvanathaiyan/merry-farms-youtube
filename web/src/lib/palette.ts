@@ -40,5 +40,23 @@ export function applyPalette(id: string) {
   } catch {}
 }
 
-/** Runs before the page shows, so the chosen colours appear without a flash of the default ones. */
-export const PALETTE_BOOT = `try{var p=localStorage.getItem("${KEY}");if(p&&p!=="${DEFAULT_PALETTE}")document.documentElement.dataset.palette=p}catch(e){}`
+const TEXT_KEY = "mf-text"
+
+export function currentTextSize(): "normal" | "large" {
+  try {
+    return localStorage.getItem(TEXT_KEY) === "large" ? "large" : "normal"
+  } catch {
+    return "normal"
+  }
+}
+
+export function applyTextSize(size: "normal" | "large") {
+  if (size === "large") document.documentElement.dataset.text = "large"
+  else delete document.documentElement.dataset.text
+  try {
+    localStorage.setItem(TEXT_KEY, size)
+  } catch {}
+}
+
+/** Runs before the page shows, so the chosen colours and text size appear without a flash of the default ones. */
+export const PALETTE_BOOT = `try{var p=localStorage.getItem("${KEY}");if(p&&p!=="${DEFAULT_PALETTE}")document.documentElement.dataset.palette=p;if(localStorage.getItem("${TEXT_KEY}")==="large")document.documentElement.dataset.text="large"}catch(e){}`

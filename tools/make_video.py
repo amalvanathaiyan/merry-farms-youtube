@@ -11,7 +11,8 @@ line for each. Everything else comes from the channels' folders: opening, ending
   "long":  {"segments": [{"src": "drive:20261120/a.mp4", "in": 2, "out": 12,
                           "line": "இன்று குஞ்சுகளுக்கு ...", "clip_volume": 0.25}]},
   "short": {"segments": [ ...same shape... ]},
-  "thumbnail": {"segment": 0, "at": 3.0}
+  "thumbnail": {"segment": 0, "at": 3.0},
+  "copyright": "© 2026 Merry Frames"
 }
 
 - `src`: `drive:<day>/<file>` is a clip in Merry-Farms-Clips, found on any laptop (tools/clips.py); a plain path
@@ -21,6 +22,8 @@ line for each. Everything else comes from the channels' folders: opening, ending
 - `line` is optional. When the voice is longer than the clip, the clip's last picture is held until the voice ends.
 - `clip_volume`: the clip's own sound under the voice (default 0.25 with a line, 1.0 without).
 - `thumbnail.at` is seconds into that segment of the long video (default: its middle).
+- `copyright`: a small mark on the whole video (top right on long videos, top left on Shorts); the worker fills it
+  from the app's settings (default "© <year> Merry Frames").
 
 Writes into episodes/<id>/out/: `<channel>-long.mp4`, `<channel>-short.mp4`, `long.srt`, `short.srt`
 (for uploading as YouTube captions), `<channel>-thumbnail.png`; with --preview also small 720p copies for the app.
@@ -156,7 +159,21 @@ def write_srt(cues: list[tuple[float, float, str]], path: Path) -> None:
                     encoding="utf-8")
 
 
-def build_body(kind: str, part: dict, voice: dict, out_dir: Path, work: Path) -> tuple[Path, Path]:
+def add_mark(ass: Path, text: str, kind: str, seconds: float, w: int, h: int) -> None:
+    """A small, semi-transparent ownership mark ("© Merry Frames") for the whole video, in the corner YouTube leaves
+    free: top right on long videos (the channel watermark sits bottom right), top left on Shorts."""
+    size = 30 if kind == "long" else 36
+    align, ml, mr = (9, 0, 40) if kind == "long" else (7, 40, 0)
+    style = (f"Style: Mark,Baloo Thambi 2,{size},&H55FFFFFF,&H55FFFFFF,&H90000000,&H00000000,1,0,0,0,100,100,0,0,1,1.5,0,"
+             f"{align},{ml},{mr},{30 if kind == 'long' else 150},1\n")
+    s = ass.read_text(encoding="utf-8")
+    s = s.replace("\n[Events]", style + "\n[Events]", 1) if "Style: Mark" not in s else s
+    hh, mm, ss = int(seconds // 3600), int(seconds // 60 % 60), seconds % 60
+    s += f"Dialogue: 1,0:00:00.00,{hh}:{mm:02}:{ss:05.2f},Mark,,0,0,0,,{text}\n"
+    ass.write_text(s, encoding="utf-8")
+
+
+def build_body(kind: str, part: dict, voice: dict, out_dir: Path, work: Path, mark: str = "") -> tuple[Path, Path]:
     """All segments of one kind, joined, with subtitles burned in and the loudness levelled."""
     w, h = SIZES[kind]
     limit = 42 if kind == "long" else 26
@@ -180,7 +197,12 @@ def build_body(kind: str, part: dict, voice: dict, out_dir: Path, work: Path) ->
     srt = out_dir / f"{kind}.srt"
     write_srt(cues, srt)
     body = work / f"{kind}-body.mp4"
-    vf = subtitle_filter(srt_to_ass(srt, work / f"{kind}.ass", w, h)) if cues else "null"
+    vf = "null"
+    if cues or mark:
+        ass = srt_to_ass(srt, work / f"{kind}.ass", w, h)
+        if mark:
+            add_mark(ass, mark, kind, duration(joined), w, h)
+        vf = subtitle_filter(ass)
     ffmpeg("-i", rel(joined), "-vf", vf, "-af", "loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000",
            *ENC_V, *ENC_A, rel(body))
     return body, srt
@@ -270,7 +292,7 @@ def main() -> None:
     for kind in ("long", "short"):
         if kind not in edit or (a.only and a.only != kind):
             continue
-        body, srt = build_body(kind, edit[kind], voice, out_dir, work)
+        body, srt = build_body(kind, edit[kind], voice, out_dir, work, edit.get("copyright", ""))
         written.append(srt)
         for key, ch in CHANNELS.items():
             out = out_dir / f"{key}-{kind}.mp4"

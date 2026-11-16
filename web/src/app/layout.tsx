@@ -9,9 +9,9 @@ import "./globals.css"
 const baloo = Baloo_Thambi_2({ variable: "--font-baloo", subsets: ["latin", "tamil"], weight: ["400", "500", "600", "700", "800"] })
 
 export const metadata: Metadata = {
-  title: "Merry Farms Studio",
+  title: "Merry Frames Studio",
   description: "From Joy's clips to the Merry Farms and NivaJoyNithin YouTube channels",
-  appleWebApp: { capable: true, title: "MF Studio", statusBarStyle: "default" },
+  appleWebApp: { capable: true, title: "Merry Frames", statusBarStyle: "default" },
 }
 
 export const viewport: Viewport = { themeColor: "#2f4f5f", width: "device-width", initialScale: 1 }
