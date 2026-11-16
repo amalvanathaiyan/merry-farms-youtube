@@ -17,6 +17,7 @@ One shoot feeds both channels: the raw clips live once in `episodes/`, and each 
 | `NivaJoyNithin/` | the family channel's media, same folders. `brand/BRAND.md` holds its locked design |
 | `shared/fonts/` | Baloo Thambi 2, used by both channels |
 | `tools/` | the scripts below |
+| `web/` | the app (PWA) for phones; see `web/README.md` |
 | `resources/` | portable ffmpeg, Python with faster-whisper and edge-tts, speech models (not in git) |
 
 Merry Farms' brand art is built in the app repo (`../MerryFarms/scripts/art/youtube/build.cjs`) and copied into

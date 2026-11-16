@@ -1,0 +1,62 @@
+/* "supabase" link: table `kv` (JSON by name; for files a row {"file": true}) + Storage bucket "link" for the bytes.
+ * Schema: web/supabase/schema.sql. Live updates through Supabase Realtime. */
+import { createClient, type SupabaseClient } from "@supabase/supabase-js"
+import type { Link } from "./link"
+
+let client: SupabaseClient | null = null
+
+export function supabase(): SupabaseClient {
+  if (!client) {
+    const url = process.env.NEXT_PUBLIC_SUPABASE_URL
+    const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+    if (!url || !key) throw new Error("Supabase is not set up: NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY")
+    client = createClient(url, key)
+  }
+  return client
+}
+
+const BUCKET = "link"
+const isJson = (name: string) => name.endsWith(".json")
+
+export const supabaseLink: Link = {
+  kind: "supabase",
+  async readJson(name) {
+    const { data } = await supabase().from("kv").select("data").eq("name", name).maybeSingle()
+    return (data?.data as never) ?? null
+  },
+  async writeJson(name, value) {
+    const { error } = await supabase().from("kv").upsert({ name, data: value, updated_at: new Date().toISOString() })
+    if (error) throw new Error(`could not save ${name}: ${error.message}`)
+  },
+  async readText(name) {
+    const { data } = await supabase().storage.from(BUCKET).download(name)
+    return data ? data.text() : null
+  },
+  async writeText(name, text) {
+    const blob = new Blob([text], { type: "text/plain;charset=utf-8" })
+    const { error } = await supabase().storage.from(BUCKET).upload(name, blob, { upsert: true })
+    if (error) throw new Error(`could not save ${name}: ${error.message}`)
+    await supabaseLink.writeJson(name, { file: true, size: blob.size })
+  },
+  async list(prefix) {
+    const { data } = await supabase().from("kv").select("name").like("name", `${prefix}%`)
+    return (data ?? []).map((r) => r.name as string)
+  },
+  async fileUrl(name) {
+    if (isJson(name)) return ""
+    const { data } = await supabase().storage.from(BUCKET).createSignedUrl(name, 60 * 60)
+    return data?.signedUrl ?? ""
+  },
+  watch(prefix, onChange) {
+    const ch = supabase()
+      .channel(`kv-${prefix}-${Math.random().toString(36).slice(2)}`)
+      .on("postgres_changes", { event: "*", schema: "public", table: "kv" }, (p) => {
+        const name = ((p.new as { name?: string })?.name ?? (p.old as { name?: string })?.name) || ""
+        if (name.startsWith(prefix)) onChange()
+      })
+      .subscribe()
+    return () => {
+      supabase().removeChannel(ch)
+    }
+  },
+}

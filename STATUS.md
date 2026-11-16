@@ -61,7 +61,15 @@ ordering or selling for now.
    `episodes/<id>/suggestion.json`, never the edit directly), the usage meter (`episodes/<id>/claude.json`,
    `claude-usage.json`), `worker.py install` (starts at sign-in, keeps the laptop awake during jobs) and
    `tools/setup-laptop.ps1` (any laptop, one step). Tested with a test link folder; the real link folder is not
-   set up yet. **Phase 2 done.** Next: the PWA on Vercel (phase 3), then publishing (phase 4).
+   set up yet. **Phase 2 done.**
+4. **PWA STARTED 16 Nov 2026** (phase 3, `web/`, Next.js 16 + Tailwind like Farm For You; see `web/README.md`):
+   home, clips (with checks), new video, video page (clip pictures, Claude suggest automatic/manual with paste-back
+   and usage meter, script editor with voice-length check, build, previews per channel, notes at a moment,
+   thumbnails), plan, settings (Claude automatic/model/AI off, monthly use, laptops). Works today in **local mode**
+   (on a laptop, against the worker's link folder; tested end to end with the test worker: build v2 from the app,
+   manual Claude answer pasted in the app). `npm run build` passes. **Still in phase 3:** the Supabase link for the
+   worker, Supabase project + Google sign-in, Vercel project (root `web`), plan.json from the 30-day plan,
+   "Ask Claude" to apply notes. Then publishing (phase 4).
 
 ## Waiting on people
 

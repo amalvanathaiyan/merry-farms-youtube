@@ -1,0 +1,135 @@
+/* Shapes of the shared files (written by tools/*.py and by this app). */
+
+export interface ClipInfo {
+  src: string // "drive:<day>/<file>"
+  name: string
+  size: number
+  width?: number
+  height?: number
+  orientation?: "portrait" | "landscape"
+  seconds?: number
+  mbps?: number
+  recorded?: string | null
+  brightness?: number
+  audio?: boolean
+  warnings: string[]
+}
+
+export interface ClipsFile {
+  days: Record<string, ClipInfo[]>
+  scanned?: string
+  scanned_by?: string
+  error?: string
+}
+
+export interface Laptop {
+  name: string
+  last_seen: string
+  state: "idle" | "busy" | "off"
+  job?: string | null
+  version?: string
+  claude?: boolean
+  clips_folder?: string
+}
+
+export interface Segment {
+  src: string
+  in: number
+  out: number
+  line?: string
+  clip_volume?: number
+}
+
+export interface Edit {
+  title?: { ta?: string; en?: string }
+  voice?: { name?: string; rate?: string }
+  long?: { segments: Segment[] }
+  short?: { segments: Segment[] }
+  thumbnail?: { segment?: number; at?: number }
+  description?: { merryfarms?: string; nivajoynithin?: string }
+  tags?: string[]
+}
+
+export interface Suggestion extends Edit {
+  made: string
+  mode: "automatic" | "manual"
+  request: string
+}
+
+export interface EpisodeInfo {
+  id: string
+  name: string
+  clips: string[]
+  context: string
+  created: string
+  plan_day?: number
+}
+
+export interface Analysis {
+  src: string
+  seconds: number
+  orientation: "portrait" | "landscape"
+  scenes: number[][]
+  dark: number[][]
+  shaky: number[][]
+  speech: number[][]
+  best: number[]
+  pictures: { at: number; file: string }[]
+}
+
+export interface Build {
+  version: number
+  built: string
+  laptop: string
+  files: string[]
+}
+
+export interface ClaudeRequest {
+  request: string
+  for: string
+  mode: "automatic" | "manual"
+  at: string
+  laptop: string
+  tokens_in: number
+  tokens_out: number
+  cost_usd_list: number
+  seconds?: number
+  model?: string
+}
+
+export interface ClaudeEpisode {
+  requests: ClaudeRequest[]
+  total: { tokens_in: number; tokens_out: number; cost_usd_list: number; requests: number }
+}
+
+export interface ClaudeMonth {
+  requests: number
+  automatic: number
+  manual: number
+  tokens_in: number
+  tokens_out: number
+  cost_usd_list: number
+  resting_until?: string
+}
+
+export interface Settings {
+  claude?: { automatic?: boolean; model?: string; ai_off?: boolean }
+  voices?: { merryfarms?: string; nivajoynithin?: string }
+}
+
+export interface FeedbackNote {
+  id: string
+  version: number
+  channel: string
+  kind: "long" | "short"
+  at: number
+  text: string
+  by: string
+  made: string
+  done?: boolean
+}
+
+export const VOICES: { id: string; label: string; note: string }[] = [
+  { id: "pallavi", label: "Pallavi", note: "Tamil, female (Microsoft)" },
+  { id: "valluvar", label: "Valluvar", note: "Tamil, male (Microsoft)" },
+]
