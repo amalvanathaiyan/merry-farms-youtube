@@ -6,7 +6,7 @@
     PY tools/worker.py once                do the waiting jobs, then stop (for testing)
     PY tools/worker.py job <episode> <type> [key=value …]   queue a job, as the PWA will (for testing)
     PY tools/worker.py status              laptops and jobs
-    PY tools/worker.py install             start the worker by itself at every Windows sign-in (uninstall: undo)
+    PY tools/worker.py install             start the worker by itself at every Windows sign-in, and now (uninstall: undo)
 
 Any laptop can run it: its settings live in %LOCALAPPDATA%\\MerryFarmsWorker\\config.json, its working copies in
 the same folder; everything shared is in the link. Job types so far:
@@ -81,17 +81,41 @@ def keep_awake(on: bool) -> None:
 TASK = "MerryFarmsWorker"
 
 
+STARTUP = Path(os.environ.get("APPDATA", Path.home())) / "Microsoft" / "Windows" / "Start Menu" / "Programs" / "Startup"
+SHORTCUT = STARTUP / "Merry Frames worker.lnk"
+
+
 def install(remove: bool = False) -> None:
-    """A Task Scheduler task that runs `worker.py run` without a window at every sign-in of this Windows user."""
+    """A shortcut in this Windows user's Startup folder that runs `worker.py run` without a window at every sign-in
+    (no admin rights needed; Task Scheduler cannot take paths with an apostrophe, like "Amal's Space"), then starts
+    the worker now."""
     if remove:
-        subprocess.run(["schtasks", "/Delete", "/F", "/TN", TASK], check=True)
-        print("removed: the worker no longer starts by itself")
+        SHORTCUT.unlink(missing_ok=True)
+        print("removed: the worker no longer starts by itself (a running one stops at sign-out)")
         return
     pyw = Path(sys.executable).with_name("pythonw.exe")
-    action = f'"{pyw}" "{Path(__file__).resolve()}" run'
-    subprocess.run(["schtasks", "/Create", "/F", "/SC", "ONLOGON", "/TN", TASK, "/TR", action, "/RL", "LIMITED"],
-                   check=True)
-    print(f"installed: the worker starts at every sign-in (task '{TASK}'); start it now with: schtasks /Run /TN {TASK}")
+    script = Path(__file__).resolve()
+    ps = ("$s=(New-Object -ComObject WScript.Shell).CreateShortcut($env:LNK);"
+          "$s.TargetPath=$env:PYW;$s.Arguments=('\"'+$env:SCRIPT+'\" run');"
+          "$s.WorkingDirectory=$env:ROOT;$s.Description='Merry Frames Studio worker';$s.Save()")
+    env = {**os.environ, "LNK": str(SHORTCUT), "PYW": str(pyw), "SCRIPT": str(script), "ROOT": str(ROOT)}
+    subprocess.run(["powershell", "-NoProfile", "-Command", ps], env=env, check=True)
+    print(f"installed: the worker starts at every sign-in ({SHORTCUT})")
+    if not running():
+        subprocess.Popen([str(pyw), str(script), "run"], cwd=ROOT, creationflags=0x00000008 | 0x00000200)  # detached
+        print("started it now")
+    else:
+        print("it is already running")
+
+
+def running() -> bool:
+    """Is a worker already running for this Windows user (it writes its process id while it runs)?"""
+    try:
+        pid = int((HOME / "worker.pid").read_text())
+        out = subprocess.run(["tasklist", "/FI", f"PID eq {pid}", "/NH"], capture_output=True, text=True).stdout
+        return str(pid) in out
+    except (OSError, ValueError):
+        return False
 
 
 def load_config() -> dict:
@@ -569,6 +593,11 @@ class Worker:
             log("clip scan failed:", e)
 
     def run(self, forever: bool) -> None:
+        if forever:
+            if running():
+                log("another worker is already running here; this one stops")
+                return
+            (HOME / "worker.pid").write_text(str(os.getpid()))
         log(f"worker {VERSION} on '{self.name}', link: {self.cfg['link']}")
         self.beat()
         threading.Thread(target=self.heartbeat_loop, daemon=True).start()

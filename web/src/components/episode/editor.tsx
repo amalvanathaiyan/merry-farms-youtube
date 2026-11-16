@@ -1,6 +1,7 @@
 "use client"
 /* Edit: the voice, and for the long video and the Short the clip pieces in order, each with its trim and its Tamil
  * voice-over line. Only changes edit.json; "Save and rebuild" asks the laptop for a new version. */
+import { Volume2 } from "lucide-react"
 import { useState } from "react"
 import { Button, Card } from "@/components/ui"
 import { useJson, useLink } from "@/lib/app-context"
@@ -57,10 +58,13 @@ export function EditorCard({ id, info, analyses, jobs, onRebuild }: {
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="block">
           <span className="text-sm font-semibold">Voice</span>
-          <select value={edit.voice?.name ?? "pallavi"} onChange={(ev) => change((e) => { e.voice = { ...e.voice, name: ev.target.value } })}
-            className="mt-1 w-full rounded-xl border border-line bg-white px-3 py-2">
-            {VOICES.map((v) => <option key={v.id} value={v.id}>{v.label}: {v.note}</option>)}
-          </select>
+          <span className="mt-1 flex gap-2">
+            <select value={edit.voice?.name ?? "pallavi"} onChange={(ev) => change((e) => { e.voice = { ...e.voice, name: ev.target.value } })}
+              className="min-w-0 flex-1 rounded-xl border border-line bg-white px-3 py-2">
+              {VOICES.map((v) => <option key={v.id} value={v.id}>{v.label}: {v.note}</option>)}
+            </select>
+            <ListenButton voice={edit.voice?.name ?? "pallavi"} />
+          </span>
         </label>
         <label className="block">
           <span className="text-sm font-semibold">Voice speed</span>
@@ -173,3 +177,19 @@ function Num({ value, onChange, max }: { value: number; onChange: (v: number) =>
 }
 
 const words = (s?: string) => (s ?? "").trim().split(/\s+/).filter(Boolean).length
+
+/** Plays the chosen voice's sample (the same Tamil sentence for every voice). */
+function ListenButton({ voice }: { voice: string }) {
+  const link = useLink()
+  const [playing, setPlaying] = useState(false)
+  return (
+    <button type="button" disabled={playing} onClick={async () => {
+      setPlaying(true)
+      const a = new Audio(await link.fileUrl(`voices/${voice}.mp3`))
+      a.onended = a.onerror = () => setPlaying(false)
+      a.play().catch(() => setPlaying(false))
+    }} className="flex shrink-0 items-center gap-1.5 rounded-xl border-2 border-line bg-white px-3 font-semibold disabled:opacity-60">
+      <Volume2 className="size-5 text-brand" aria-hidden /> {playing ? "Playing" : "Listen"}
+    </button>
+  )
+}

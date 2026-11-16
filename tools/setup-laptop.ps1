@@ -64,7 +64,6 @@ Step "Worker for '$Name'"
 Write-Host "Sign in the worker to Supabase (password of merryfarms4u+worker@gmail.com, from the password manager):"
 & $py (Join-Path $PSScriptRoot "worker.py") setup --name $Name
 & $py (Join-Path $PSScriptRoot "worker.py") install
-schtasks /Run /TN MerryFarmsWorker | Out-Null
 Write-Host "The worker is running and will start at every sign-in. Log: $env:LOCALAPPDATA\MerryFarmsWorker\worker.log"
 if (-not (Have "claude")) { Write-Host "Claude Code is not installed: suggestions from this laptop will use the manual (copy) way." -ForegroundColor Yellow }
 Step "Done"

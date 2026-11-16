@@ -138,7 +138,14 @@ export interface FeedbackNote {
   done?: boolean
 }
 
+/** The free Tamil voices (samples in the link: voices/<id>.mp3, made by tools/voice_samples.py). */
 export const VOICES: { id: string; label: string; note: string }[] = [
-  { id: "pallavi", label: "Pallavi", note: "Tamil, female (Microsoft)" },
-  { id: "valluvar", label: "Valluvar", note: "Tamil, male (Microsoft)" },
+  { id: "pallavi", label: "Pallavi", note: "woman, India" },
+  { id: "valluvar", label: "Valluvar", note: "man, India" },
+  { id: "saranya", label: "Saranya", note: "woman, Sri Lanka" },
+  { id: "kumar", label: "Kumar", note: "man, Sri Lanka" },
+  { id: "kani", label: "Kani", note: "woman, Malaysia" },
+  { id: "surya", label: "Surya", note: "man, Malaysia" },
+  { id: "venba", label: "Venba", note: "woman, Singapore" },
+  { id: "anbu", label: "Anbu", note: "man, Singapore" },
 ]

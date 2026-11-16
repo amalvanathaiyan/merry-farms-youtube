@@ -43,7 +43,11 @@ from clips import resolve
 from common import FFPROBE, FONTS, ROOT, duration, ffmpeg, rel, srt_to_ass, subtitle_filter
 from render import render
 
-VOICES = {"pallavi": "ta-IN-PallaviNeural", "valluvar": "ta-IN-ValluvarNeural"}
+# The free Tamil voices (Microsoft Edge read-aloud, through edge-tts; no account needed)
+VOICES = {"pallavi": "ta-IN-PallaviNeural", "valluvar": "ta-IN-ValluvarNeural",
+          "saranya": "ta-LK-SaranyaNeural", "kumar": "ta-LK-KumarNeural",
+          "kani": "ta-MY-KaniNeural", "surya": "ta-MY-SuryaNeural",
+          "venba": "ta-SG-VenbaNeural", "anbu": "ta-SG-AnbuNeural"}
 CHANNELS = {
     "merryfarms": {"dir": ROOT / "MerryFarms", "title_bg": "#A8262B", "en_fg": "#1F6B3A", "en_bg": "#FFF6D6"},
     "nivajoynithin": {"dir": ROOT / "NivaJoyNithin", "title_bg": "#8A4A22", "en_fg": "#3D7A33", "en_bg": "#FFF9E8"},
