@@ -10,7 +10,7 @@ settings. The heavy work is done by a laptop worker (`../tools/worker.py`); the 
 | | Link | How |
 |---|---|---|
 | **On a laptop** (works today) | the worker's link folder | `.env.local`: `LINK_FOLDER=G:/My Drive/Merry-Farms-App` (the folder in the worker's `%LOCALAPPDATA%\MerryFarmsWorker\config.json`), then `npm run dev` and open http://localhost:3000. No sign-in: it is this laptop. Phones on the same Wi-Fi: `npm run dev -- -H 0.0.0.0` and open http://<laptop-ip>:3000 |
-| **On Vercel** (any phone, anywhere) | Supabase | New free Supabase project → run `supabase/schema.sql` → add the family's emails to `members` → Authentication: enable Google. Vercel: new project from this repo, **Root Directory `web`**, env `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` (see `.env.example`). The worker needs the Supabase link too (not built yet). |
+| **On Vercel** (any phone, anywhere) | Supabase | Step by step: `../docs/setup-supabase.md` (project "Merry Farms Studio"). In short: run `supabase/schema.sql`, add the family's emails to `members`, enable Google sign-in. Vercel: new project from this repo, **Root Directory `web`**, env `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` (see `.env.example`). The worker needs the Supabase link too (not built yet). |
 
 `npm run build` must pass before pushing (Vercel runs the same).
 

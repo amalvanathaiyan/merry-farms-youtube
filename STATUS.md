@@ -73,6 +73,8 @@ ordering or selling for now.
 
 ## Waiting on people
 
+- **Supabase project "Merry Farms Studio" + Vercel project `merry-farms-studio`** (root `web`): steps in `docs/setup-supabase.md`.
+
 - Google Drive setup for clips: **working 16 Nov 2026**. Laptop path `G:\My Drive\Merry-Farms-Clips`. First upload (`20261116/feeder_set_up_20261116.mp4`) arrived but is **not original quality** (480×1040, ~1 Mbps, no recording time in the file), so it was likely shared through another app. Joy must upload from the Drive app's **+ → Upload**, picking clips from the camera folder, without renaming. Day folders may be named by date (`20261116`) or `dayNN`.
 
 - Merry Farms channel: upload art, watermark, Managers, phone verification (steps in the feasibility study).

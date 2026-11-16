@@ -1,5 +1,5 @@
--- Merry Farms video app: the "supabase" link (docs/app-plan.md, option A). Run once in the Supabase SQL editor of
--- a NEW free project (separate from Farm For You).
+-- Merry Farms Studio: the "supabase" link (docs/app-plan.md, option A). Run in the SQL editor of the Supabase
+-- project "Merry Farms Studio" (separate from Farm For You). Steps: docs/setup-supabase.md. Safe to run again.
 --
 -- One table mirrors the link's names (laptops/<name>.json, episodes/<id>/edit.json …): JSON in `data`;
 -- for files (videos, pictures, text) the row says {"file": true, "size": …} and the bytes are in Storage, bucket
@@ -31,7 +31,10 @@ drop policy if exists "members use kv" on public.kv;
 create policy "members use kv" on public.kv for all using (public.is_member()) with check (public.is_member());
 
 -- live updates in the app
-alter publication supabase_realtime add table public.kv;
+do $$ begin
+  alter publication supabase_realtime add table public.kv;
+exception when duplicate_object then null;
+end $$;
 
 -- files
 insert into storage.buckets (id, name, public) values ('link', 'link', false) on conflict (id) do nothing;
@@ -41,6 +44,4 @@ create policy "members use link files" on storage.objects for all
   using (bucket_id = 'link' and public.is_member())
   with check (bucket_id = 'link' and public.is_member());
 
--- Who may sign in (the owner, Joy, Nithin) and the laptops' worker account. Replace with the real addresses:
--- insert into public.members (email, name) values ('owner@example.com', 'Owner'), ('joy@example.com', 'Joy'),
---   ('nithin@example.com', 'Nithin'), ('worker@example.com', 'Laptop worker');
+-- Who may sign in: run separately with the real addresses (kept out of git), see docs/setup-supabase.md step 3.
