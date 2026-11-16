@@ -7,13 +7,18 @@ const api = (name: string) => `/api/local/${name.split("/").map(encodeURICompone
 export const localLink: Link = {
   kind: "local",
   async readJson(name) {
-    const r = await fetch(api(name), { cache: "no-store" })
-    if (!r.ok) return null
-    try {
-      return await r.json()
-    } catch {
-      return null
+    // a file being replaced by the worker can fail to read for a moment: try again before saying it is not there
+    for (let attempt = 0; attempt < 4; attempt++) {
+      const r = await fetch(api(name), { cache: "no-store" })
+      if (r.status === 404) return null
+      if (r.ok) {
+        try {
+          return await r.json()
+        } catch {}
+      }
+      await new Promise((res) => setTimeout(res, 150 * (attempt + 1)))
     }
+    return null
   },
   async writeJson(name, data) {
     await localLink.writeText(name, JSON.stringify(data, null, 1))

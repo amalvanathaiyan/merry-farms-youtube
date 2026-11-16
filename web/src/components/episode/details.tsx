@@ -17,7 +17,7 @@ export function DetailsCard({ id }: { id: string }) {
   const link = useLink()
   const toast = useToast()
   const name = `episodes/${id}/edit.json`
-  const [saved, reload] = useJson<Edit>(name)
+  const [saved, reload, loading] = useJson<Edit>(name)
   const [info] = useJson<EpisodeInfo>(`episodes/${id}/episode.json`)
   const [chapters] = useJson<Chapter[]>(`episodes/${id}/chapters.json`)
   const [build] = useJson<Build>(`episodes/${id}/build.json`)
@@ -40,6 +40,7 @@ export function DetailsCard({ id }: { id: string }) {
     toast("Filled in: check and save", "info")
   }
 
+  if (loading) return <p className="text-muted">Loading…</p>
   return (
     <>
       <Card title="Titles and day">

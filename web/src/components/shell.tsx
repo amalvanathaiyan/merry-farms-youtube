@@ -69,7 +69,7 @@ function Header() {
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/icon-192.png" alt="" className="size-11 shrink-0 rounded-xl border border-line object-cover" />
           <span className="min-w-0">
-            <span className="block text-lg leading-snug font-bold text-ink">Merry Frames Studio</span>
+            <span className="block text-lg leading-snug font-bold text-ink">Merry Frames<span className="max-[380px]:hidden"> Studio</span></span>
             <span className="block truncate text-sm leading-snug text-muted">{user}</span>
           </span>
         </Link>

@@ -38,7 +38,12 @@ export async function GET(req: Request, { params }: { params: Promise<{ path: st
         ...(m ? { "content-range": `bytes ${start}-${end}/${size}` } : {}), "cache-control": "no-store" },
     })
   }
-  return new Response(new Uint8Array(await readFile(p)), { headers: { "content-type": type, "cache-control": "no-store" } })
+  try {
+    return new Response(new Uint8Array(await readFile(p)), { headers: { "content-type": type, "cache-control": "no-store" } })
+  } catch {
+    // the worker is replacing the file this very moment (Windows locks it): ask the app to try again
+    return new Response("busy", { status: 503 })
+  }
 }
 
 export async function PUT(req: Request, { params }: { params: Promise<{ path: string[] }> }) {
