@@ -19,7 +19,7 @@ feedback, approvals) there are two options. Both are free; we build whichever tu
 
 | | **A. Supabase** (a second free project, separate from Farm For You) | **B. Google Drive** (folder `Merry-Farms-App/`) |
 |---|---|---|
-| Sign-in | Supabase sign-in, limited to the owner, Joy and Nithin | Google sign-in with limited Drive access (`drive.file` + Drive picker) |
+| Sign-in | Supabase email sign-in (link or code), limited to the owner, Joy and Nithin | Google sign-in with limited Drive access (`drive.file` + Drive picker) |
 | Clip list in the PWA | the laptop sends it (new clips appear once the laptop has seen them) | the PWA reads Drive directly |
 | Progress | live ("analysing", "building v2", "ready") | the laptop checks Drive about every 20 s |
 | Previews | Supabase Storage, 1 GB: keep only the latest preview per video, delete after publishing | Drive (15 GB, shared with clips) |
