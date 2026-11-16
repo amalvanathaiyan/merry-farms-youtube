@@ -1,6 +1,7 @@
 """The laptop worker: picks up jobs from the PWA through the link and does the heavy work (docs/app-plan.md).
 
-    PY tools/worker.py setup [--name "Amal laptop"] [--link-folder "G:/My Drive/Merry-Farms-App"]
+    PY tools/worker.py setup [--name "Amal laptop"]          Supabase link (asks the worker password once)
+    PY tools/worker.py setup --link folder [--link-folder "G:/My Drive/Merry-Farms-App"]   folder link instead
     PY tools/worker.py run                 keep working until stopped (heartbeat every 20 s, clip scan every 5 min)
     PY tools/worker.py once                do the waiting jobs, then stop (for testing)
     PY tools/worker.py job <episode> <type> [key=value …]   queue a job, as the PWA will (for testing)
@@ -351,7 +352,9 @@ def main() -> None:
     sub = ap.add_subparsers(dest="cmd", required=True)
     s = sub.add_parser("setup")
     s.add_argument("--name", default=platform.node())
-    s.add_argument("--link-folder", help="folder both sides see (default: Merry-Farms-App next to the clips)")
+    s.add_argument("--link", choices=["supabase", "folder"], default="supabase")
+    s.add_argument("--link-folder", help="folder link: the folder both sides see (default: Merry-Farms-App next to the clips)")
+    s.add_argument("--email", help="Supabase: the laptops' user (default merryfarms4u+worker@gmail.com)")
     sub.add_parser("run")
     sub.add_parser("once")
     j = sub.add_parser("job")
@@ -367,6 +370,23 @@ def main() -> None:
         install(remove=a.cmd == "uninstall")
         return
 
+    if a.cmd == "setup" and a.link == "supabase":
+        import getpass
+        from link_supabase import DEFAULT_EMAIL, DEFAULT_KEY, DEFAULT_URL, SupabaseLink, protect
+        email = a.email or DEFAULT_EMAIL
+        password = os.environ.get("MF_WORKER_PASSWORD") or getpass.getpass(f"Password of {email} (not shown): ")
+        test = SupabaseLink(DEFAULT_URL, DEFAULT_KEY, email, password)
+        try:
+            test.heartbeat(a.name, state="off", job=None, version=VERSION)
+        except Exception as e:
+            sys.exit(f"Could not sign in to Supabase as {email}: {e}")
+        HOME.mkdir(parents=True, exist_ok=True)
+        cfg = {"name": a.name, "link": "supabase", "supabase_url": DEFAULT_URL, "supabase_key": DEFAULT_KEY,
+               "email": email, "password": protect(password)}
+        CONFIG.write_text(json.dumps(cfg, indent=1), encoding="utf-8")
+        print(f"set up as '{a.name}' on Supabase ({email}); the password is stored encrypted for this Windows user")
+        print(f"settings: {CONFIG}")
+        return
     if a.cmd == "setup":
         folder = a.link_folder
         if not folder:

@@ -61,6 +61,7 @@ else {
 if ($NoWorker) { Step "Done (tools only)"; exit 0 }
 
 Step "Worker for '$Name'"
+Write-Host "Sign in the worker to Supabase (password of merryfarms4u+worker@gmail.com, from the password manager):"
 & $py (Join-Path $PSScriptRoot "worker.py") setup --name $Name
 & $py (Join-Path $PSScriptRoot "worker.py") install
 schtasks /Run /TN MerryFarmsWorker | Out-Null

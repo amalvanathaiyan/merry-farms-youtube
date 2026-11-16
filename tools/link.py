@@ -5,6 +5,8 @@ Supabase (option A) or Google Drive (option B) without touching the rest. Implem
 
 - FolderLink: a folder both sides can see. On a laptop this is Google Drive for desktop's synced
   `G:\\My Drive\\Merry-Farms-App` (the laptop side of option B); any local folder works for testing.
+- SupabaseLink (tools/link_supabase.py): the "Merry Farms Studio" Supabase project (option A), used by the app on
+  Vercel.
 
 Layout (the same names are used as table/storage keys by the Supabase link):
 
@@ -136,4 +138,7 @@ def open_link(cfg: dict) -> Link:
     kind = cfg.get("link", "folder")
     if kind == "folder":
         return FolderLink(Path(cfg["link_folder"]))
-    raise ValueError(f"link '{kind}' is not built yet (folder only so far)")
+    if kind == "supabase":
+        from link_supabase import SupabaseLink, unprotect
+        return SupabaseLink(cfg["supabase_url"], cfg["supabase_key"], cfg["email"], unprotect(cfg["password"]))
+    raise ValueError(f"unknown link '{kind}'")

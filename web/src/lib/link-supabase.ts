@@ -39,7 +39,9 @@ export const supabaseLink: Link = {
     await supabaseLink.writeJson(name, { file: true, size: blob.size })
   },
   async list(prefix) {
-    const { data } = await supabase().from("kv").select("name").like("name", `${prefix}%`)
+    // LIKE treats _ and % as wildcards; clip names have underscores
+    const literal = prefix.replace(/[\\%_]/g, (c) => `\\${c}`)
+    const { data } = await supabase().from("kv").select("name").like("name", `${literal}%`).limit(10000)
     return (data ?? []).map((r) => r.name as string)
   },
   async fileUrl(name) {
