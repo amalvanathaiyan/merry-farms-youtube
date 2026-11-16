@@ -131,6 +131,11 @@ Goal: a normal day's video needs **no Claude at all**. Claude is a button, not a
   - The pasted or automatic answer goes through the same check before it changes `edit.json`, so both ways give the
     same result.
 - Consider a Claude subscription only if automatic requests keep waiting for resets (the PWA counts them).
+- **Claude usage meter on every edit** (decided 16 Nov 2026): each episode shows what Claude did for it — each
+  request (what for, automatic or manual, when, which laptop), its size (tokens in and out, from Claude Code's
+  `--output-format json` result; for manual mode the size of what was copied) and a running total for the episode.
+  The PWA header shows the same for the month across all episodes, and "Claude is resting until hh:mm" when a limit
+  was reached. Kept in the link (`episodes/<id>/claude.json`, `claude-usage.json`).
 - Settings also has an **"AI off"** switch (the buttons are hidden; everything else still works) and a count of
   Claude uses this month. Each use is one request per episode with small frames (one per clip), and the answer is
   saved so the same clips are never analysed twice.

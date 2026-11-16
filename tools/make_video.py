@@ -8,12 +8,14 @@ line for each. Everything else comes from the channels' folders: opening, ending
 {
   "title": {"ta": "தீவனத் தட்டுகள் தயார்!", "en": "Feeders are ready"},
   "voice": {"name": "pallavi", "rate": "+0%"},
-  "long":  {"segments": [{"src": "G:/My Drive/Merry-Farms-Clips/20261120/a.mp4", "in": 2, "out": 12,
+  "long":  {"segments": [{"src": "drive:20261120/a.mp4", "in": 2, "out": 12,
                           "line": "இன்று குஞ்சுகளுக்கு ...", "clip_volume": 0.25}]},
   "short": {"segments": [ ...same shape... ]},
   "thumbnail": {"segment": 0, "at": 3.0}
 }
 
+- `src`: `drive:<day>/<file>` is a clip in Merry-Farms-Clips, found on any laptop (tools/clips.py); a plain path
+  is a file relative to the project folder or absolute.
 - `long` (landscape, 1920×1080) and `short` (portrait, 1080×1920) are both optional.
 - A clip filmed the other way round is placed on a blurred copy of itself instead of being cut off.
 - `line` is optional. When the voice is longer than the clip, the clip's last picture is held until the voice ends.
@@ -34,6 +36,7 @@ from pathlib import Path
 
 import edge_tts
 
+from clips import resolve
 from common import FFPROBE, FONTS, ROOT, duration, ffmpeg, rel, srt_to_ass, subtitle_filter
 from render import render
 
@@ -48,6 +51,11 @@ VOICE_TAIL = 0.4    # seconds of clip after the voice ends
 ENDING_FADE = 0.3
 ENC_V = ["-c:v", "libx264", "-preset", "medium", "-crf", "20", "-pix_fmt", "yuv420p", "-r", "30"]
 ENC_A = ["-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2"]
+
+
+def source(src: str) -> Path:
+    p = resolve(src)
+    return p if p.is_absolute() else ROOT / p
 
 
 def has_audio(p: Path) -> bool:
@@ -90,9 +98,7 @@ def fit_filter(src_wh: tuple[int, int], w: int, h: int) -> str:
 def build_segment(i: int, seg: dict, kind: str, voice: dict, work: Path) -> tuple[Path, float, float | None]:
     """One clip, trimmed, sized, with its voice line mixed in. Returns (file, length, voice length or None)."""
     w, h = SIZES[kind]
-    src = Path(seg["src"])
-    if not src.is_absolute():
-        src = ROOT / src
+    src = source(seg["src"])
     t_in, t_out = float(seg.get("in", 0)), float(seg.get("out", duration(src)))
     span = t_out - t_in
     line = (seg.get("line") or "").strip()
@@ -277,7 +283,7 @@ def main() -> None:
         if kind == "long":
             th = edit.get("thumbnail", {})
             seg = edit["long"]["segments"][th.get("segment", 0)]
-            src = Path(seg["src"]) if Path(seg["src"]).is_absolute() else ROOT / seg["src"]
+            src = source(seg["src"])
             t_in, t_out = float(seg.get("in", 0)), float(seg.get("out", duration(src)))
             at = t_in + float(th.get("at", (t_out - t_in) / 2))
             for key in CHANNELS:

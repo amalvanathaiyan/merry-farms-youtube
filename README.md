@@ -29,6 +29,8 @@ Run from this folder. `PY` means `resources/python/Scripts/python.exe`.
 | Do this | Command |
 |---|---|
 | **Both channels' videos, Shorts, subtitles, thumbnails from an edit file** | `PY tools/make_video.py episodes/<…>/edit.json` (`--preview` adds small 720p copies; `--only short`). The edit file's format is at the top of the script |
+| Laptop worker (jobs from the app) | `PY tools/worker.py setup`, then `PY tools/worker.py run` (`once`, `status`, `job <episode> <type>` for testing) |
+| Check every clip in Merry-Farms-Clips | `PY tools/clips.py` |
 | AI voice-over + subtitles from a script | `PY tools/voice.py episodes/<…>/script.ta.txt --voice pallavi` (or `valluvar`; `--rate=-10%` is calmer) |
 | Subtitles from your own speech | `PY tools/subtitles.py episodes/<…>/raw/clip.mp4 --lang ta` (`--model large-v3` for the best Tamil) |
 | Openings and endings (both channels) | `node tools/build_animations.cjs` (or one: `mf-opening`, `njn-ending` …) |

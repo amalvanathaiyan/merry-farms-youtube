@@ -51,7 +51,12 @@ ordering or selling for now.
 
 1. **Openings and endings: BUILT 15 Nov 2026** (`tools/build_animations.cjs`, needs puppeteer-core in `resources/node`; HTML sources in each channel's `animations/`, MP4s rebuilt from them; silent for now, sounds to add). Planned in `docs/animations.md` (ending words for both: நன்றி! / Thanks for watching / See you next time). Merry Farms tagline: எங்கள் பண்ணைப் பயணம் · Our farm journey (banner rebuilt 15 Nov 2026).
 2. **Render command BUILT 16 Nov 2026** (`tools/make_video.py`, phase 1 of `docs/app-plan.md`): `edit.json` → each channel's long video (opening + body + ending with fade) and Short, burned-in Tamil subtitles plus `.srt` for captions, loudness −14 LUFS, thumbnails from the channel frames, `--preview` 720p copies. First episode: `episodes/20261116-feeder/` (Joy's portrait feeder clip as a Short; the voice line is a placeholder to review). Shorts badges BUILT 16 Nov 2026 (`node tools/build_animations.cjs mf-badge njn-badge`), added to every Short automatically. Voices still via edge-tts until the Azure free key is set up.
-3. Laptop worker, then the PWA on Vercel, then publishing (phases 2–4).
+3. **Laptop worker STARTED 16 Nov 2026** (phase 2): `tools/worker.py` (setup / run / once / job / status) with
+   `tools/link.py` (the link layer; folder link built: Drive for desktop's `Merry-Farms-App`, Supabase/Drive API
+   later) and `tools/clips.py` (finds clips on any laptop as `drive:<day>/<file>`, checks resolution, bitrate,
+   recording time, orientation, brightness). Jobs built: `scan`, `build` (previews, subtitles, thumbnails to the link).
+   Still in phase 2: analysis and the Claude suggest job (automatic/manual, usage meter per edit), start with
+   Windows, one-step setup on a new laptop. Then the PWA on Vercel, then publishing (phases 3–4).
 
 ## Waiting on people
 
