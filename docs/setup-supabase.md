@@ -60,7 +60,7 @@ Cloud. Only addresses added as users here can sign in, and only those also in `m
 
    Subject: **Merry Farms Studio sign-in**. **Save**.
 4. **Authentication** → **URL Configuration**:
-   - Site URL: the Vercel address once it exists (step 7), e.g. `https://merry-farms-studio.vercel.app`.
+   - Site URL: the Vercel address once it exists (step 7), e.g. `https://merry-frames-studio.vercel.app`.
    - Redirect URLs: add that address and `http://localhost:3000`.
 
 The free plan sends only a few sign-in emails an hour; enough for a family (a phone stays signed in).
@@ -88,7 +88,7 @@ Each laptop's worker signs in with this (asked once by `tools/worker.py setup`, 
 ## 7. Vercel
 
 1. https://vercel.com → **Add New** → **Project** → import the GitHub repo `merry-farms-youtube`.
-2. Project name: **merry-farms-studio**. **Root Directory: `web`** (Framework: Next.js, found by itself).
+2. Project name: **merry-frames-studio** (the app is called Merry Frames Studio; the Supabase project keeps its name). **Root Directory: `web`** (Framework: Next.js, found by itself).
 3. **Environment Variables**:
    - `NEXT_PUBLIC_SUPABASE_URL` = the Project URL
    - `NEXT_PUBLIC_SUPABASE_ANON_KEY` = the publishable (or anon) key
@@ -108,7 +108,7 @@ secret key. Then the laptop worker is switched to Supabase and tested.
 - [ ] Family addresses and the `+worker` address in `members`
 - [ ] Email provider on; owner added as a user; Magic Link email shows the code
 - [ ] Worker user created (auto-confirmed)
-- [ ] Vercel project `merry-farms-studio`, root `web`, two env variables, deployed
+- [ ] Vercel project `merry-frames-studio`, root `web`, two env variables, deployed
 - [ ] Vercel address in Supabase URL Configuration
 - [ ] Sign-in works on a phone
 - [ ] Project URL, publishable key and Vercel address sent to Claude

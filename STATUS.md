@@ -89,8 +89,15 @@ ordering or selling for now.
 
 ## Next big steps (plan: docs/editing-and-packaging.md)
 
-1. Long footage: automatic trim + crisp picture and sound. 2. YouTube packaging (thumbnails, hook, name strap,
-   descriptions with chapters, tags, playlists). 3. The rich editor. 4. Publishing (phase 4). 5. Tamil for the app.
+1. Long footage: automatic trim + crisp picture and sound.
+2. YouTube packaging (thumbnail choices, hook, name strap, descriptions with chapters, tags, playlists).
+3. The rich editor (clip previews on the phone, timeline, trim by watching, hear a line, text on screen, music).
+4. Publishing (phase 4): YouTube API upload and scheduling on both channels from the Upload list.
+5. Tamil for the whole app.
+6. **To do (16 Nov 2026): sign-in the Farm For You way** (`../MerryFarms/src/app/login/`): the owner with email or
+   username + password, family members with an ID + password handed to them, "Forgot password", instead of today's
+   email link/code. Kept on the list; not started.
+7. Online for phones: Vercel project `merry-frames-studio` (root `web`) once the code is on GitHub (pushed 16 Nov 2026).
 
 ## Waiting on people
 
