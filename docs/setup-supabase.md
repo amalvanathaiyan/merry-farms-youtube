@@ -30,36 +30,41 @@ In **SQL Editor** → **New query**, with the real addresses:
 
 ```sql
 insert into public.members (email, name) values
-  ('<owner's Google address>', 'Owner'),
-  ('<Joy's Google address>', 'Joy'),
-  ('<Nithin's Google address>', 'Nithin'),
+  ('<owner's email>', 'Owner'),
+  ('<Joy's email>', 'Joy'),
+  ('<Nithin's email>', 'Nithin'),
   ('<Merry Farms Gmail address, with +worker before the @>', 'Laptop worker');
 ```
 
 The last one is the laptops' own login (step 6). Gmail delivers `name+worker@gmail.com` to `name@gmail.com`, so no
 new mailbox is needed. Anyone not in this list can open the app but sees nothing and can change nothing.
 
-## 4. Google sign-in
+## 4. Email sign-in (decided 16 Nov 2026, instead of Google)
 
-**4a. In Google Cloud** (the Merry Farms account's project, the same one that will upload to YouTube):
+People sign in with their email: Supabase sends a link and a code; tapping the link (in a browser) or typing the
+code (in the app on the home screen) signs them in, and the phone stays signed in. No passwords, nothing in Google
+Cloud. Only addresses added as users here can sign in, and only those also in `members` (step 3) see anything.
 
-1. https://console.cloud.google.com → pick the Merry Farms project → **APIs & Services** → **OAuth consent screen**
-   (now called **Google Auth Platform** → **Branding**).
-   - App name: **Merry Farms Studio**; support email: the Merry Farms address; Audience: **External**; save.
-2. **Clients** (or **Credentials**) → **Create client** → type **Web application**, name **Merry Farms Studio**.
-   - Authorized redirect URIs: `https://<project-ref>.supabase.co/auth/v1/callback`
-     (Supabase shows this exact address in step 4b; copy it from there).
-   - **Create**, then copy the **Client ID** and **Client secret**.
-3. **Audience**: while the app is in "Testing", add the owner's, Joy's and Nithin's addresses as **Test users**
-   (or press **Publish app**: sign-in only asks for name and email, so Google does not need to review it).
+1. **Authentication** → **Sign In / Providers** → **Email**: **Enable Email provider** on; **Confirm email** on;
+   **Save**. (Everything else off: no Google, no "Allow new users to sign up" needed.)
+2. **Authentication** → **Users** → **Add user** → **Create new user**, for each person who may sign in
+   (now: merryfarms4u@gmail.com): their email, a long generated password (never used; sign-in is by email),
+   tick **Auto Confirm User**, **Create user**.
+3. **Authentication** → **Emails** → **Magic Link**: so the email also carries a code, replace the body with:
 
-**4b. In Supabase:**
+   ```html
+   <h2>Sign in to Merry Farms Studio</h2>
+   <p><a href="{{ .ConfirmationURL }}">Tap here to sign in</a></p>
+   <p>Or type this code in the app: <b>{{ .Token }}</b></p>
+   ```
 
-1. **Authentication** → **Sign In / Providers** → **Google** → turn on, paste Client ID and Client secret, **Save**.
-   The "Callback URL" shown there is the one for step 4a.2.
-2. **Authentication** → **URL Configuration**:
+   Subject: **Merry Farms Studio sign-in**. **Save**.
+4. **Authentication** → **URL Configuration**:
    - Site URL: the Vercel address once it exists (step 7), e.g. `https://merry-farms-studio.vercel.app`.
    - Redirect URLs: add that address and `http://localhost:3000`.
+
+The free plan sends only a few sign-in emails an hour; enough for a family (a phone stays signed in).
+Adding Joy or Nithin later: step 3 (members) + step 4.2 (user).
 
 ## 5. Copy the app's keys
 
@@ -87,7 +92,8 @@ Each laptop's worker signs in with this (asked once by `tools/worker.py setup`, 
 3. **Environment Variables**:
    - `NEXT_PUBLIC_SUPABASE_URL` = the Project URL
    - `NEXT_PUBLIC_SUPABASE_ANON_KEY` = the publishable (or anon) key
-4. **Deploy**. Then put the Vercel address into Supabase (step 4b.2) and open it on a phone: **Sign in with Google**.
+4. **Deploy**. Then put the Vercel address into Supabase (step 4.4) and open it on a phone: type the email, then
+   tap the link or type the code from the email.
    On Android: Chrome menu → **Add to Home screen**; on iPhone: Share → **Add to Home Screen**.
 
 ## 8. Tell Claude
@@ -100,7 +106,7 @@ secret key. Then the laptop worker is switched to Supabase and tested.
 - [ ] Project "Merry Farms Studio" created (Mumbai, Free)
 - [ ] `schema.sql` run; `kv`, `members`, bucket `link` exist
 - [ ] Family addresses and the `+worker` address in `members`
-- [ ] Google client made; Google provider on in Supabase; test users added or app published
+- [ ] Email provider on; owner added as a user; Magic Link email shows the code
 - [ ] Worker user created (auto-confirmed)
 - [ ] Vercel project `merry-farms-studio`, root `web`, two env variables, deployed
 - [ ] Vercel address in Supabase URL Configuration
