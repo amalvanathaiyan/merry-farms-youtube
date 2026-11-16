@@ -6,8 +6,10 @@ Decided 16 Nov 2026. Replaces the earlier "PWA on the laptop" idea.
 
 - **Free tools only.** No paid APIs or subscriptions beyond what the family already has.
 - **The PWA is where people work** (owner, Joy, Nithin; phone or any browser). Hosted on **Vercel** (Hobby plan, free).
-- **The laptop does the heavy work** (analysis, voice-over, editing, rendering, uploading). Nobody needs to sit at it:
+- **A laptop does the heavy work** (analysis, voice-over, editing, rendering, uploading). Nobody needs to sit at it:
   it runs a background worker that starts with Windows.
+- **Not tied to one laptop** (decided 16 Nov 2026). Any Windows laptop with the worker installed and signed in can do
+  the work; nothing lives only on one laptop (see "Any laptop" below).
 
 ## How the parts talk: two options, kept open
 
@@ -63,7 +65,39 @@ always builds the video from it the same way, so any version can be rebuilt.
    into `edit.json` changes by Claude Code when you press "Ask Claude". Each round is a new version; compare versions.
 7. **Publish** (PWA → laptop): approve, set date and time per channel; the laptop uploads as private with a publish
    time and sets the thumbnail (YouTube Data API, free quota). Video list: scheduled / live / paused (private) /
-   delete. Afterwards the day's clips are cleared from Drive and its Trash.
+   delete. The day's clips are cleared from Drive and its Trash only **after the video is published** (any laptop may
+   need them to rebuild until then).
+
+## Any laptop
+
+- **Install once per laptop:** one setup script fetches the free tools (ffmpeg, Python with the voice and speech
+  tools, the Chrome helper for animations) into the worker's folder. Chrome or Edge is already on Windows.
+- **Sign in once per laptop:** the worker shows a short code; someone signed in to the PWA approves it under
+  Settings → Laptops. The worker then gets its own access to the link (Supabase or Drive), Google Drive (clips) and
+  YouTube. Tokens are stored encrypted on that laptop; "Remove laptop" in the PWA cuts it off.
+- **Clips are fetched from Drive by the worker itself** (Drive API), so a laptop needs no Drive for desktop. A laptop
+  that has Drive for desktop may read the synced folder instead (faster, no download).
+- **Nothing lives only on a laptop:** `edit.json`, previews, job state and settings are in the link; full-quality
+  videos can always be rebuilt from `edit.json` + the clips, and the clips stay in Drive until publishing.
+- **Several laptops on at once:** each job is claimed by one laptop (its name shows on the job); the PWA lists the
+  laptops with "last seen". If a laptop stops mid-job, the job goes back to the queue after a few minutes.
+- **Claude, automatic mode:** uses the Claude Code sign-in of the laptop that takes the job; a laptop without it
+  hands the job over to manual mode (or to a laptop that has it).
+
+## The channels from the app (YouTube Data API, free)
+
+| In the PWA | Through the API |
+|---|---|
+| Upload, schedule, pause (private), delete videos; titles, descriptions, tags, captions (`.srt`), playlists | Yes |
+| Custom thumbnails | Yes, once the channel is phone-verified |
+| **Banner** (from each channel's `brand/banner-2560x1440.png`, or a new one) | Yes (`channelBanners.insert` + `channels.update`) |
+| **Watermark** on videos | Yes (`watermarks.set` / `unset`) |
+| Channel description, keywords, links to other channel | Description and keywords yes (`brandingSettings`) |
+| Comments: read, reply, hide | Yes |
+| Views, watch time, subscribers per video and channel | Yes (YouTube Analytics API) |
+| **Profile picture (logo)**, channel name and handle, inviting Managers, phone verification | **No**: YouTube Studio only; the PWA links to the right Studio page |
+
+Free quota: 10,000 units a day per Cloud project; an upload costs about 1,600, so about 6 uploads a day, plenty.
 
 ## Keeping AI use to a minimum
 
@@ -129,7 +163,8 @@ video.
 1. **Render command** on the laptop: clips + `edit.json` → both channel videos, Short, thumbnails.
 2. **Laptop worker**: the link layer (option A or B), watches for jobs, analyses clips, suggests the script (Claude Code headless), renders previews.
 3. **PWA on Vercel**: shoot plan, clip picker, script and voice choice, preview and feedback.
-4. **Publishing**: upload, schedule, pause, delete, video list.
+4. **Publishing and channel**: upload, schedule, pause, delete, video list; banner, watermark, description, comments,
+   stats.
 5. Optional: Joy uploads through the PWA, tagging each clip to its shot, with a quality check at upload.
 
 ## Decided 16 Nov 2026

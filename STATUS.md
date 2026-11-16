@@ -30,7 +30,10 @@ ordering or selling for now.
   everything (shoot plan, pick clips from Drive, review or type the voice-over script, choose a voice, preview, feedback,
   approve and schedule); the **laptop is a background worker** (analysis, voice-over, editing, upload). Clips always
   travel by Drive; between the PWA and the laptop, **Supabase or Drive is kept open** behind one link layer (whichever
-  proves easier). A normal video needs no AI; Claude only on request. **Free tools only:** scripts suggested by Claude Code in headless mode on the
+  proves easier). A normal video needs no AI; Claude only on request.
+  **Any laptop (16 Nov 2026):** the worker installs and signs in on any Windows laptop; nothing lives only on one
+  laptop; clips stay in Drive until the video is published. **Channel control from the PWA:** videos, banner,
+  watermark, description, comments, stats yes; profile picture, name, handle, Managers only in YouTube Studio. **Free tools only:** scripts suggested by Claude Code in headless mode on the
   existing plan; voices from Azure Speech free tier, Google Cloud TTS free amount, Indic Parler-TTS and IndicF5 (laptop).
   ElevenLabs (Mandira) not used: its free plan has no commercial licence.
 - **Filming (16 Nov 2026):** long videos in landscape, portrait clips become Shorts (the first feeder clip is a Short).
