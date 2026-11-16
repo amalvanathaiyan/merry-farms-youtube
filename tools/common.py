@@ -15,7 +15,8 @@ FONTS = SHARED / "fonts"
 import re
 import sys
 
-sys.stdout.reconfigure(encoding="utf-8")  # Tamil in the Windows console
+if sys.stdout:  # none when started without a window (pythonw)
+    sys.stdout.reconfigure(encoding="utf-8")  # Tamil in the Windows console
 
 # Subtitles burned onto the video: the app's font, white on a soft dark box, near the bottom. Sizes are pixels
 # of a 1920×1080 (or 1080×1920) picture.

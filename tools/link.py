@@ -69,11 +69,12 @@ class Link:
         return sorted(out, key=lambda j: (j.get("created", ""), j.get("seq", 0)))
 
     def claim_next(self, laptop: str) -> dict | None:
-        """Take the oldest waiting job, or one whose laptop stopped answering."""
+        """Take the oldest waiting job, one whose laptop stopped answering, or one resting until a time now past."""
         for j in self.jobs():
             waiting = j["state"] == "queued"
             abandoned = j["state"] == "running" and age(j.get("heartbeat")) > STALE_AFTER
-            if waiting or abandoned:
+            rested = j["state"] == "resting" and age(j.get("retry_at")) >= 0
+            if waiting or abandoned or rested:
                 j.update(state="running", laptop=laptop, claimed=now(), heartbeat=now(), message="starting")
                 self.write_json(j["_name"], {k: v for k, v in j.items() if k != "_name"})
                 time.sleep(1.5)  # another laptop may have claimed it at the same moment: the last write wins

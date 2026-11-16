@@ -31,6 +31,7 @@ Run from this folder. `PY` means `resources/python/Scripts/python.exe`.
 | **Both channels' videos, Shorts, subtitles, thumbnails from an edit file** | `PY tools/make_video.py episodes/<…>/edit.json` (`--preview` adds small 720p copies; `--only short`). The edit file's format is at the top of the script |
 | Laptop worker (jobs from the app) | `PY tools/worker.py setup`, then `PY tools/worker.py run` (`once`, `status`, `job <episode> <type>` for testing) |
 | Check every clip in Merry-Farms-Clips | `PY tools/clips.py` |
+| Look at one clip (scenes, movement, dark, speech, pictures) | `PY tools/analyse.py drive:<day>/<file> [pictures_folder]` |
 | AI voice-over + subtitles from a script | `PY tools/voice.py episodes/<…>/script.ta.txt --voice pallavi` (or `valluvar`; `--rate=-10%` is calmer) |
 | Subtitles from your own speech | `PY tools/subtitles.py episodes/<…>/raw/clip.mp4 --lang ta` (`--model large-v3` for the best Tamil) |
 | Openings and endings (both channels) | `node tools/build_animations.cjs` (or one: `mf-opening`, `njn-ending` …) |
@@ -39,7 +40,10 @@ Run from this folder. `PY` means `resources/python/Scripts/python.exe`.
 Tamil subtitles go through ASS with libass "complex" shaping; plain `subtitles=` draws Tamil vowel signs in the
 wrong place.
 
-## Set up `resources/` again (new laptop)
+## Set up a laptop
+
+One step (installs everything free, sets up the worker, starts it at every sign-in):
+`powershell -ExecutionPolicy Bypass -File tools\setup-laptop.ps1` (`-NoWorker` for the tools only). By hand:
 
 1. ffmpeg: download `ffmpeg-n8.1-latest-win64-gpl-8.1.zip` from github.com/BtbN/FFmpeg-Builds/releases and put
    the `bin/*.exe` files in `resources/ffmpeg/`.

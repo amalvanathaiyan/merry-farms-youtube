@@ -3,6 +3,9 @@ resources/
 
 # Video and audio are too big for git: back them up to Google Drive or a drive
 *.mp4
+# …except the channels' openings, endings and Shorts badges, so any laptop has them (rebuilding needs the app repo)
+!MerryFarms/animations/*.mp4
+!NivaJoyNithin/animations/*.mp4
 *.mov
 *.mkv
 *.mp3

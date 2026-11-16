@@ -5,6 +5,7 @@
     PY tools/worker.py once                do the waiting jobs, then stop (for testing)
     PY tools/worker.py job <episode> <type> [key=value …]   queue a job, as the PWA will (for testing)
     PY tools/worker.py status              laptops and jobs
+    PY tools/worker.py install             start the worker by itself at every Windows sign-in (uninstall: undo)
 
 Any laptop can run it: its settings live in %LOCALAPPDATA%\\MerryFarmsWorker\\config.json, its working copies in
 the same folder; everything shared is in the link. Job types so far:
@@ -12,6 +13,16 @@ the same folder; everything shared is in the link. Job types so far:
     scan    refresh clips.json: every clip by day with its checks (also runs by itself every 5 minutes)
     build   fetch the episode's edit.json, build both channels' videos with tools/make_video.py, and put the 720p
             previews, subtitles and thumbnails into the link (episodes/<id>/out/) with episodes/<id>/build.json
+    analyse look at the episode's clips without AI (tools/analyse.py): analysis/<day>/<clip>.json + pictures
+    suggest ask Claude for a first edit (tools/suggest.py) -> episodes/<id>/suggestion.json for the app to review.
+            Automatic (Claude Code on this laptop) when settings.json says so or params mode=automatic; otherwise,
+            or without Claude Code here, a manual request pack in episodes/<id>/claude/<request>/ and the job waits
+            for the answer. A reached usage limit makes the job rest for 30 minutes, then retry.
+    answer  read the pasted manual answer (episodes/<id>/claude/<request>/answer.txt, params request=...) and
+            make the suggestion from it
+
+The episode's clips: episodes/<id>/episode.json {"clips": ["drive:...", ...], "context": "day 10, ..."}, or else the
+clips its edit.json uses.
 """
 import argparse
 import json
@@ -26,25 +37,54 @@ import traceback
 from pathlib import Path
 
 import clips
+import suggest
+from analyse import analyse
 from common import ROOT
 from link import Link, now, open_link
 
-VERSION = "0.1"
+VERSION = "0.2"
 HOME = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "MerryFarmsWorker"
 CONFIG = HOME / "config.json"
 HEARTBEAT = 20
 SCAN_EVERY = 5 * 60
 PY = sys.executable
 
-sys.stdout.reconfigure(encoding="utf-8")
+if sys.stdout:
+    sys.stdout.reconfigure(encoding="utf-8")
 
 
 def log(*a) -> None:
     line = f"{time.strftime('%Y-%m-%d %H:%M:%S')} " + " ".join(str(x) for x in a)
-    print(line, flush=True)
+    if sys.stdout:
+        print(line, flush=True)
     HOME.mkdir(parents=True, exist_ok=True)
     with open(HOME / "worker.log", "a", encoding="utf-8") as f:
         f.write(line + "\n")
+
+
+def keep_awake(on: bool) -> None:
+    """Stop Windows from sleeping while a job runs (the screen may still turn off)."""
+    if os.name != "nt":
+        return
+    import ctypes
+    ES_CONTINUOUS, ES_SYSTEM_REQUIRED = 0x80000000, 0x00000001
+    ctypes.windll.kernel32.SetThreadExecutionState(ES_CONTINUOUS | (ES_SYSTEM_REQUIRED if on else 0))
+
+
+TASK = "MerryFarmsWorker"
+
+
+def install(remove: bool = False) -> None:
+    """A Task Scheduler task that runs `worker.py run` without a window at every sign-in of this Windows user."""
+    if remove:
+        subprocess.run(["schtasks", "/Delete", "/F", "/TN", TASK], check=True)
+        print("removed: the worker no longer starts by itself")
+        return
+    pyw = Path(sys.executable).with_name("pythonw.exe")
+    action = f'"{pyw}" "{Path(__file__).resolve()}" run'
+    subprocess.run(["schtasks", "/Create", "/F", "/SC", "ONLOGON", "/TN", TASK, "/TR", action, "/RL", "LIMITED"],
+                   check=True)
+    print(f"installed: the worker starts at every sign-in (task '{TASK}'); start it now with: schtasks /Run /TN {TASK}")
 
 
 def load_config() -> dict:
@@ -94,7 +134,127 @@ def do_build(link: Link, job: dict, cfg: dict, progress) -> str:
     return f"version {build['version']} ready ({len(shared)} files)"
 
 
-HANDLERS = {"scan": lambda link, job, cfg, progress: do_scan(link, job, cfg), "build": do_build}
+class Outcome(Exception):
+    """A job that ends in a state other than done/failed (waiting for an answer, resting)."""
+
+    def __init__(self, state: str, message: str, **fields):
+        super().__init__(message)
+        self.state, self.message, self.fields = state, message, fields
+
+
+def episode_clips(link: Link, ep: str) -> tuple[list[str], str]:
+    info = link.read_json(f"episodes/{ep}/episode.json", {}) or {}
+    srcs = list(info.get("clips", []))
+    if not srcs:
+        edit = link.read_json(f"episodes/{ep}/edit.json", {}) or {}
+        for kind in ("long", "short"):
+            for seg in (edit.get(kind) or {}).get("segments", []):
+                if seg["src"] not in srcs:
+                    srcs.append(seg["src"])
+    if not srcs:
+        raise RuntimeError("no clips chosen for this episode yet")
+    return srcs, info.get("context", "")
+
+
+def analysis_name(src: str) -> tuple[str, str]:
+    day, file = src.split(":", 1)[-1].split("/", 1)
+    return day, Path(file).stem
+
+
+def do_analyse(link: Link, job: dict, cfg: dict, progress) -> str:
+    srcs, _ = episode_clips(link, job["episode"])
+    for src in srcs:
+        day, stem = analysis_name(src)
+        name = f"analysis/{day}/{stem}.json"
+        if link.read_json(name) and not job.get("params", {}).get("again"):
+            continue
+        progress(f"looking at {stem}")
+        local = HOME / "analysis" / day
+        a = analyse(src, local)
+        link.write_json(name, a)
+        for pic in a["pictures"]:
+            link.put_file(local / pic["file"], f"analysis/{day}/{pic['file']}")
+    link.write_json(f"episodes/{job['episode']}/analysis.json", {"clips": [list(analysis_name(s)) for s in srcs]})
+    return f"{len(srcs)} clips analysed"
+
+
+def load_analyses(link: Link, job: dict, progress) -> tuple[list[dict], Path, str]:
+    srcs, context = episode_clips(link, job["episode"])
+    do_analyse(link, {**job, "params": {}}, {}, progress)
+    analyses, pics = [], HOME / "pictures" / job["episode"]
+    for src in srcs:
+        day, stem = analysis_name(src)
+        a = link.read_json(f"analysis/{day}/{stem}.json")
+        for pic in a["pictures"]:
+            link.get_file(f"analysis/{day}/{pic['file']}", pics / pic["file"])
+        analyses.append(a)
+    return analyses, pics, context
+
+
+def save_suggestion(link: Link, job: dict, analyses: list[dict], answer: str, usage: dict, mode: str, cfg: dict,
+                    request: str) -> str:
+    entry = {"request": request, "for": "suggest edit", "mode": mode, "at": now(), "laptop": cfg["name"], **usage}
+    suggest.record_usage(link, job["episode"], entry)
+    s = suggest.parse_answer(answer, {a["src"] for a in analyses}, {a["src"]: a["seconds"] for a in analyses})
+    s.update(made=now(), mode=mode, request=request)
+    link.write_json(f"episodes/{job['episode']}/suggestion.json", s)
+    parts = [k for k in ("long", "short") if k in s]
+    return f"suggestion ready ({', '.join(parts)}); check it in the app"
+
+
+def do_suggest(link: Link, job: dict, cfg: dict, progress) -> str:
+    ep = job["episode"]
+    settings = (link.read_json("settings.json", {}) or {}).get("claude", {})
+    mode = job.get("params", {}).get("mode") or ("automatic" if settings.get("automatic") else "manual")
+    analyses, pics, context = load_analyses(link, job, progress)
+    request = job.get("params", {}).get("request") or job["id"]
+    req_dir = HOME / "claude" / ep / request
+    prompt = suggest.build_request(analyses, pics, req_dir, context)
+    if mode == "automatic" and not shutil.which("claude"):
+        mode = "manual"
+        progress("Claude Code is not on this laptop: preparing a manual request")
+    if mode == "manual":
+        for f in ("prompt.txt", "sheet.jpg"):
+            link.put_file(req_dir / f, f"episodes/{ep}/claude/{request}/{f}")
+        link.write_json(f"episodes/{ep}/claude/{request}/prompt.json", {"tokens_est": len(prompt) // 3 + 1600})
+        raise Outcome("waiting_for_answer", "copy the request into claude.ai, then paste the answer in the app",
+                      request=request)
+    progress("asking Claude (automatic)")
+    try:
+        answer, usage = suggest.run_automatic(req_dir, prompt, settings.get("model", "sonnet"))
+    except suggest.Resting as e:
+        allm = link.read_json("claude-usage.json", {}) or {}
+        retry = time.strftime("%Y-%m-%dT%H:%M:%S+00:00", time.gmtime(time.time() + 30 * 60))
+        allm.setdefault(now()[:7], {})["resting_until"] = retry
+        link.write_json("claude-usage.json", allm)
+        raise Outcome("resting", f"Claude is resting (usage limit); trying again at {retry[11:16]} UTC. {e}"[:300],
+                      retry_at=retry)
+    (req_dir / "answer.txt").write_text(answer, encoding="utf-8")
+    link.put_file(req_dir / "answer.txt", f"episodes/{ep}/claude/{request}/answer.txt")
+    return save_suggestion(link, job, analyses, answer, usage, "automatic", cfg, request)
+
+
+def do_answer(link: Link, job: dict, cfg: dict, progress) -> str:
+    ep, request = job["episode"], job.get("params", {}).get("request")
+    if not request:
+        raise RuntimeError("which request? (params request=...)")
+    local = HOME / "claude" / ep / request / "answer.txt"
+    if not link.get_file(f"episodes/{ep}/claude/{request}/answer.txt", local):
+        raise RuntimeError("no answer pasted yet")
+    analyses, _, _ = load_analyses(link, job, progress)
+    answer = local.read_text(encoding="utf-8")
+    est = link.read_json(f"episodes/{ep}/claude/{request}/prompt.json") or {}
+    usage = {"tokens_in": est.get("tokens_est", 0), "tokens_out": len(answer) // 3, "cost_usd_list": 0,
+             "model": "claude.ai (manual)"}
+    result = save_suggestion(link, job, analyses, answer, usage, "manual", cfg, request)
+    for j in link.jobs():  # the suggest job that waited for this answer is now done
+        if j["episode"] == ep and j.get("request") == request and j["state"] == "waiting_for_answer":
+            link.update_job(j, state="done", finished=now(), message=result)
+    return result
+
+
+HANDLERS = {"scan": lambda link, job, cfg, progress: do_scan(link, job, cfg), "build": do_build,
+            "analyse": do_analyse, "suggest": do_suggest, "answer": do_answer}
 
 
 class Worker:
@@ -133,6 +293,7 @@ class Worker:
             return False
         with self.lock:
             self.job = job
+        keep_awake(True)
         log(f"job {job['id']} ({job['type']}, episode {job['episode']})")
         try:
             handler = HANDLERS.get(job["type"])
@@ -142,12 +303,17 @@ class Worker:
             with self.lock:
                 self.link.update_job(job, state="done", finished=now(), message=result)
             log("  done:", result)
+        except Outcome as o:
+            with self.lock:
+                self.link.update_job(job, state=o.state, message=o.message, **o.fields)
+            log(f"  {o.state}:", o.message)
         except Exception as e:
             with self.lock:
                 self.link.update_job(job, state="failed", finished=now(), message=str(e))
             log("  failed:", e)
             log(traceback.format_exc())
         finally:
+            keep_awake(False)
             with self.lock:
                 self.job = None
         return True
@@ -193,7 +359,13 @@ def main() -> None:
     j.add_argument("type")
     j.add_argument("params", nargs="*")
     sub.add_parser("status")
+    sub.add_parser("install")
+    sub.add_parser("uninstall")
     a = ap.parse_args()
+
+    if a.cmd in ("install", "uninstall"):
+        install(remove=a.cmd == "uninstall")
+        return
 
     if a.cmd == "setup":
         folder = a.link_folder

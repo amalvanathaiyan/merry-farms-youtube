@@ -55,8 +55,13 @@ ordering or selling for now.
    `tools/link.py` (the link layer; folder link built: Drive for desktop's `Merry-Farms-App`, Supabase/Drive API
    later) and `tools/clips.py` (finds clips on any laptop as `drive:<day>/<file>`, checks resolution, bitrate,
    recording time, orientation, brightness). Jobs built: `scan`, `build` (previews, subtitles, thumbnails to the link).
-   Still in phase 2: analysis and the Claude suggest job (automatic/manual, usage meter per edit), start with
-   Windows, one-step setup on a new laptop. Then the PWA on Vercel, then publishing (phases 3–4).
+   Also built (16 Nov 2026): `analyse` (tools/analyse.py: scenes, movement, dark/shaky, speech, pictures, best
+   stretch), `suggest` and `answer` (tools/suggest.py: Claude automatic via lean `claude -p`, about 7,000 tokens and
+   13 s a request, or manual pack prompt.txt + sheet.jpg for claude.ai; the answer becomes
+   `episodes/<id>/suggestion.json`, never the edit directly), the usage meter (`episodes/<id>/claude.json`,
+   `claude-usage.json`), `worker.py install` (starts at sign-in, keeps the laptop awake during jobs) and
+   `tools/setup-laptop.ps1` (any laptop, one step). Tested with a test link folder; the real link folder is not
+   set up yet. **Phase 2 done.** Next: the PWA on Vercel (phase 3), then publishing (phase 4).
 
 ## Waiting on people
 
