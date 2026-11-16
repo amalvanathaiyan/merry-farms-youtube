@@ -6,12 +6,13 @@ import { useJson, useLink, useWatch } from "@/lib/app-context"
 import { listEpisodes } from "@/lib/episodes"
 import { allJobs, type Job } from "@/lib/link"
 import { STAGE_STYLE, videoStatus, type Status } from "@/lib/status"
-import type { Build, ClipsFile, EpisodeInfo } from "@/lib/types"
+import type { Build, ClipsFile, EpisodeInfo, Final } from "@/lib/types"
 
 export interface VideoRow {
   info: EpisodeInfo
   status: Status
   thumb?: string
+  final?: Final | null
 }
 
 export function useVideos(): [VideoRow[], boolean] {
@@ -22,8 +23,9 @@ export function useVideos(): [VideoRow[], boolean] {
   useWatch("episodes/", async () => {
     const [eps, jobs] = await Promise.all([listEpisodes(link), allJobs(link)])
     const builds = await Promise.all(eps.map((e) => link.readJson<Build>(`episodes/${e.id}/build.json`)))
+    const finals = await Promise.all(eps.map((e) => (e.status === "ready" || e.status === "uploaded" ? link.readJson<Final>(`episodes/${e.id}/final.json`) : null)))
     setRows(eps.map((info, i) => ({
-      info, status: videoStatus(info, jobs.filter((j: Job) => j.episode === info.id).reverse(), builds[i]),
+      info, final: finals[i], status: videoStatus(info, jobs.filter((j: Job) => j.episode === info.id).reverse(), builds[i], finals[i]),
     })))
     setLoading(false)
   })

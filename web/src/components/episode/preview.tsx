@@ -80,7 +80,10 @@ export function PreviewCard({ id, status }: { id: string; status: Status }) {
           className={`mx-auto rounded-xl bg-black ${kind === "short" ? "max-h-[70vh]" : "w-full"}`} />
       )}
 
-      <p className="mt-2 text-center text-xs text-muted">version {build.version} · made {timeAgo(build.built)} on {build.laptop}</p>
+      <p className="mt-2 text-center text-xs text-muted">
+        {build.draft ? "Quick draft (720p) " : ""}version {build.version} · made {timeAgo(build.built)} on {build.laptop}
+        {build.draft ? " · the full quality is made when you mark it ready" : ""}
+      </p>
       <div className="mt-4 flex gap-2">
         <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="A note for this moment, e.g. cut the start"
           className="min-w-0 flex-1 rounded-xl border border-line px-3 py-2" />

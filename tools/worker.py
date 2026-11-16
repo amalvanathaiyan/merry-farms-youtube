@@ -12,8 +12,9 @@ Any laptop can run it: its settings live in %LOCALAPPDATA%\\MerryFarmsWorker\\co
 the same folder; everything shared is in the link. Job types so far:
 
     scan    refresh clips.json: every clip by day with its checks (also runs by itself every 5 minutes)
-    build   fetch the episode's edit.json, build both channels' videos with tools/make_video.py, and put the 720p
-            previews, subtitles and thumbnails into the link (episodes/<id>/out/) with episodes/<id>/build.json
+    build   fetch the episode's edit.json and build both channels' videos with tools/make_video.py: by default a
+            quick 720p draft, whose previews, subtitles, chapters and thumbnails go into the link (episodes/<id>/out/,
+            build.json); with params final=1 the full quality on this laptop (final.json), when marked ready
     analyse look at the episode's clips without AI (tools/analyse.py): analysis/<day>/<clip>.json + pictures
     suggest ask Claude for a first edit (tools/suggest.py) -> episodes/<id>/suggestion.json for the app to review.
             Automatic (Claude Code on this laptop) when settings.json says so or params mode=automatic; otherwise,
@@ -50,7 +51,7 @@ from analyse import analyse
 from common import ROOT, ffmpeg
 from link import Link, now, open_link
 
-VERSION = "0.4"
+VERSION = "0.5"
 HOME = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "MerryFarmsWorker"
 CONFIG = HOME / "config.json"
 HEARTBEAT = 20
@@ -178,10 +179,12 @@ def do_build(link: Link, job: dict, cfg: dict, progress) -> str:
     edit.setdefault("copyright", mark if mark is not None else f"© {time.strftime('%Y')} Merry Frames")
     local.mkdir(parents=True, exist_ok=True)
     (local / "edit.json").write_text(json.dumps(edit, ensure_ascii=False, indent=1), encoding="utf-8")
-    cmd = [PY, str(ROOT / "tools" / "make_video.py"), str(local / "edit.json"), "--preview"]
+    final = bool(job.get("params", {}).get("final"))
+    # a quick 720p draft for checking in the app; the full quality (1440p, steadying …) only for final=1
+    cmd = [PY, str(ROOT / "tools" / "make_video.py"), str(local / "edit.json"), *([] if final else ["--draft"])]
     if job.get("params", {}).get("only"):
         cmd += ["--only", job["params"]["only"]]
-    progress("building the videos")
+    progress("making the full-quality videos" if final else "building a draft to check")
     proc = subprocess.Popen(cmd, cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
                             encoding="utf-8", errors="replace")
     out_lines = []
@@ -191,18 +194,27 @@ def do_build(link: Link, job: dict, cfg: dict, progress) -> str:
             progress(line.strip())
     if proc.wait() != 0:
         raise RuntimeError("make_video failed:\n" + "\n".join(out_lines[-15:]))
-    progress("sending previews to the app")
     out = local / "out"
+    old = link.read_json(f"episodes/{ep}/build.json", {}) or {}
+    if final:
+        files = sorted(p.name for p in out.iterdir() if p.suffix == ".mp4" and "-preview" not in p.name)
+        link.write_json(f"episodes/{ep}/final.json", {
+            "built": now(), "laptop": cfg["name"], "folder": str(out), "files": files, "from_version": old.get("version"),
+            "sizes": {f: (out / f).stat().st_size for f in files}})
+        return f"full quality ready on {cfg['name']} ({len(files)} videos)"
+    progress("sending the draft to the app")
     shared = sorted(p for p in out.iterdir()
                     if p.name.endswith("-preview.mp4") or p.suffix in (".srt", ".png"))
     for p in shared:
         link.put_file(p, f"episodes/{ep}/out/{p.name}")
-    old = link.read_json(f"episodes/{ep}/build.json", {}) or {}
+    chapters = out / "chapters.json"  # JSON goes in as data (every link), not as a file
+    link.write_json(f"episodes/{ep}/chapters.json",
+                    json.loads(chapters.read_text(encoding="utf-8")) if chapters.exists() else [])
     build = {"version": old.get("version", 0) + 1, "built": now(), "laptop": cfg["name"], "job": job["id"],
-             "files": [p.name for p in shared],
-             "full_quality": {"laptop": cfg["name"], "folder": str(out)}}
+             "files": [p.name for p in shared], "draft": True}
     link.write_json(f"episodes/{ep}/build.json", build)
-    return f"version {build['version']} ready ({len(shared)} files)"
+    link.delete(f"episodes/{ep}/final.json")  # an older full-quality version no longer matches this edit
+    return f"draft {build['version']} ready ({len(shared)} files)"
 
 
 class Outcome(Exception):

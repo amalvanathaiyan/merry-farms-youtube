@@ -94,6 +94,17 @@ export interface Build {
   built: string
   laptop: string
   files: string[]
+  draft?: boolean
+}
+
+/** The full-quality videos, made when a video is marked ready (they stay on that laptop for uploading). */
+export interface Final {
+  built: string
+  laptop: string
+  folder: string
+  files: string[]
+  sizes?: Record<string, number>
+  from_version?: number
 }
 
 export interface ClaudeRequest {

@@ -14,7 +14,7 @@ import { Button } from "@/components/ui"
 import { useJson, useLink, useWatch } from "@/lib/app-context"
 import { episodeJobs, newJob, now, type Job } from "@/lib/link"
 import { STAGE_STYLE, videoStatus } from "@/lib/status"
-import type { Analysis, Build, EpisodeInfo } from "@/lib/types"
+import type { Analysis, Build, EpisodeInfo, Final } from "@/lib/types"
 
 type Tab = "watch" | "edit" | "details"
 
@@ -30,6 +30,7 @@ function Video() {
   const base = `episodes/${id}`
   const [info, reloadInfo] = useJson<EpisodeInfo>(`${base}/episode.json`)
   const [build] = useJson<Build>(`${base}/build.json`)
+  const [final] = useJson<Final>(`${base}/final.json`)
   const [jobs, setJobs] = useState<Job[]>([])
   const [analyses, setAnalyses] = useState<Record<string, Analysis>>({})
   const [tab, setTab] = useState<Tab>((q.get("tab") as Tab) || "watch")
@@ -49,13 +50,14 @@ function Video() {
   }, [info])
 
   if (!info) return <p className="text-muted">Loading…</p>
-  const status = videoStatus(info, jobs, build)
+  const status = videoStatus(info, jobs, build, final)
   const setStatus = async (s: EpisodeInfo["status"]) => {
     setBusy(true)
     await link.writeJson(`${base}/episode.json`, { ...info, status: s, ...(s === "ready" ? { ready_at: now() } : {}) })
+    if (s === "ready" && !final) await newJob(link, id, "build", { final: "1" }) // full quality, made once
     await reloadInfo()
     setBusy(false)
-    toast(s === "ready" ? "In the upload list" : "Back to editing")
+    toast(s === "ready" ? "In the upload list; the laptop is making the full quality" : "Back to editing")
   }
   const rebuild = async () => {
     setBusy(true)

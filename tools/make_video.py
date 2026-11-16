@@ -27,11 +27,16 @@ line for each. Everything else comes from the channels' folders: opening, ending
 - `crisp` (default true): the clean-up above, light sharpening, background-noise removal and ducking; final videos at
   high quality (CRF 18); long videos exported at 1440p so YouTube shows them sharper.
 - `thumbnail.at` is seconds into that segment of the long video (default: its middle).
+- `day`: the batch day; drawn as a badge on the thumbnails and in the name strap ("நாள் 10").
+- `hook` (default true): long videos start with the best 2.5 s before the opening; `strap`: the name strap text
+  (default: day and Tamil title) for the first 3 s of the long video.
+- per segment `label`: the chapter name (default: the first words of its line).
 - `copyright`: a small mark on the whole video (top right on long videos, top left on Shorts); the worker fills it
   from the app's settings (default "© <year> Merry Frames").
 
 Writes into episodes/<id>/out/: `<channel>-long.mp4`, `<channel>-short.mp4`, `long.srt`, `short.srt`
-(for uploading as YouTube captions), `<channel>-thumbnail.png`; with --preview also small 720p copies for the app.
+(for uploading as YouTube captions), `chapters.json`, `<channel>-thumbnail-1…3.png` (three choices) and
+`<channel>-thumbnail.png` (the chosen one, `thumbnail.choice`); with --preview also small 720p copies for the app.
 Voice-over lines are cached in out/work/, so changing one line only re-voices that line.
 """
 import argparse
@@ -39,6 +44,7 @@ import hashlib
 import html
 import json
 import re
+import shutil
 import subprocess
 from pathlib import Path
 
@@ -61,9 +67,57 @@ SIZES = {"long": (1920, 1080), "short": (1080, 1920)}
 VOICE_DELAY = 0.25  # seconds of clip before the voice starts
 VOICE_TAIL = 0.4    # seconds of clip after the voice ends
 ENDING_FADE = 0.3
-ENC_V = ["-c:v", "libx264", "-preset", "medium", "-crf", "20", "-pix_fmt", "yuv420p", "-r", "30"]
-# Finished videos: higher quality, since YouTube compresses again
-ENC_FINAL = ["-c:v", "libx264", "-preset", "medium", "-crf", "18", "-pix_fmt", "yuv420p", "-r", "30"]
+# In-between files: fast and nearly lossless (they are encoded again)
+ENC_V = ["-c:v", "libx264", "-preset", "veryfast", "-crf", "16", "-pix_fmt", "yuv420p", "-r", "30"]
+# Finished pieces: high quality, since YouTube compresses again. Every finished piece (hook, opening, body, ending,
+# badge) uses exactly these settings, so they can be joined by copying instead of encoding again.
+ENC_FINAL = ["-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p", "-r", "30",
+             "-profile:v", "high", "-video_track_timescale", "15360"]
+DRAFT = False  # --draft: quick 720p versions for checking in the app (set in main)
+
+
+def draft_mode() -> None:
+    """Drafts: everything at 720p, the fastest encoder settings, no two-pass steadying. About 4× faster; the full
+    quality is made once, when the video is marked ready."""
+    global DRAFT, ENC_V, ENC_FINAL
+    DRAFT = True
+    SIZES.update({"long": (1280, 720), "short": (720, 1280)})
+    ENC_V = ["-c:v", "libx264", "-preset", "ultrafast", "-crf", "20", "-pix_fmt", "yuv420p", "-r", "30"]
+    ENC_FINAL = ["-c:v", "libx264", "-preset", "veryfast", "-crf", "26", "-pix_fmt", "yuv420p", "-r", "30",
+                 "-profile:v", "high", "-video_track_timescale", "15360"]
+CACHE = ROOT / "resources" / "cache"  # openings, endings and badges prepared at the finished settings
+
+
+def final_size(kind: str, crisp: bool) -> tuple[int, int]:
+    """Long videos are finished at 1440p when crisp (YouTube then uses its sharper codec); Shorts at 1080×1920."""
+    return (2560, 1440) if kind == "long" and crisp and not DRAFT else SIZES[kind]
+
+
+def finished(src: Path, out: Path, w: int, h: int, fade_in: bool = False) -> Path:
+    """A piece encoded at the finished settings (same size, frame rate, codec and sound as every other piece)."""
+    vf = f"fps=30,scale={w}:{h}:flags=lanczos,setsar=1,format=yuv420p" + (",fade=in:st=0:d=0.3" if fade_in else "")
+    af = "aresample=48000,aformat=channel_layouts=stereo" + (",afade=in:st=0:d=0.3" if fade_in else "")
+    ffmpeg("-i", rel(src), "-vf", vf, "-af", af, *ENC_FINAL, *ENC_A, rel(out))
+    return out
+
+
+def cached(ch_dir: Path, name: str, w: int, h: int, fade_in: bool = False) -> Path:
+    """The channel's opening, ending or badge at the finished settings, made once and reused."""
+    src = ch_dir / "animations" / f"{name}.mp4"
+    out = CACHE / f"{ch_dir.name}-{name}-{w}x{h}.mp4"
+    if not out.exists() or out.stat().st_mtime < src.stat().st_mtime:
+        CACHE.mkdir(parents=True, exist_ok=True)
+        finished(src, out, w, h, fade_in)
+    return out
+
+
+def join(parts: list[Path], out: Path, work: Path) -> None:
+    """Join finished pieces by copying (no encoding, a few seconds)."""
+    lst = work / f"{out.stem}-join.txt"
+    # ffmpeg's list quotes each path in '…'; an apostrophe inside (as in "Amal's Space") is written '\''
+    quoted = [p.resolve().as_posix().replace("'", "'\\''") for p in parts]
+    lst.write_text("".join(f"file '{q}'\n" for q in quoted), encoding="utf-8")
+    ffmpeg("-f", "concat", "-safe", "0", "-i", rel(lst), "-c", "copy", "-movflags", "+faststart", rel(out))
 ENC_A = ["-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2"]
 
 
@@ -107,7 +161,8 @@ def fit_filter(src_wh: tuple[int, int], w: int, h: int, pre: str = "") -> str:
     head = f"[0:v]{pre}," if pre else "[0:v]"
     if same_way:
         return f"{head}{cover},setsar=1[v0]"
-    return (f"{head}split[a][b];[a]{cover},boxblur=40:2,eq=brightness=-0.08[bg];"
+    small = f"scale={w // 8}:{h // 8}:force_original_aspect_ratio=increase,crop={w // 8}:{h // 8},boxblur=6:2,scale={w}:{h}"
+    return (f"{head}split[a][b];[a]{small},eq=brightness=-0.08[bg];"
             f"[b]scale={w}:{h}:force_original_aspect_ratio=decrease:flags=lanczos[fg];[bg][fg]overlay=(W-w)/2:(H-h)/2,setsar=1[v0]")
 
 
@@ -157,7 +212,7 @@ def build_segment(i: int, seg: dict, kind: str, voice: dict, work: Path, crisp: 
     hold = max(0.0, length - shown)
 
     pre = []
-    if fix.get("stabilize"):
+    if fix.get("stabilize") and not DRAFT:  # the two-pass steadying only for the full-quality version
         pre.append(stabilise(src, t_in, span, work, i, kind))
     if fix.get("brighten"):
         pre += ["hqdn3d=2:2:6:6", "eq=brightness=0.06:contrast=1.08:saturation=1.12:gamma=1.12"]
@@ -232,15 +287,29 @@ def add_mark(ass: Path, text: str, kind: str, seconds: float, w: int, h: int) ->
     ass.write_text(s, encoding="utf-8")
 
 
+def add_strap(ass: Path, text: str, w: int, h: int) -> None:
+    """A name strap for the first seconds of the long video ("நாள் 10 · Feeders are ready"), bottom left."""
+    style = (f"Style: Strap,Baloo Thambi 2,46,&H00FFFFFF,&H00FFFFFF,&H00000000,&HB0203038,1,0,0,0,100,100,0,0,3,18,0,"
+             f"1,70,0,120,1\n")
+    s = ass.read_text(encoding="utf-8")
+    if "Style: Strap" not in s:
+        s = s.replace("\n[Events]", style + "\n[Events]", 1)
+    s += "Dialogue: 2,0:00:00.40,0:00:03.80,Strap,,0,0,0,,{\\fad(250,300)}" + text + "\n"
+    ass.write_text(s, encoding="utf-8")
+
+
 def build_body(kind: str, part: dict, voice: dict, out_dir: Path, work: Path, mark: str = "",
-               crisp: bool = True) -> tuple[Path, Path]:
-    """All segments of one kind, joined, with subtitles burned in and the loudness levelled."""
+               crisp: bool = True, strap: str = "") -> tuple[Path, Path, list[float]]:
+    # (the last pass encodes the body at the finished settings, so it is joined to openings and endings by copying)
+    """All segments of one kind, joined, with subtitles burned in and the loudness levelled.
+    Returns the body, its subtitles and where each piece starts in it (for chapters)."""
     w, h = SIZES[kind]
     limit = 42 if kind == "long" else 26
-    files, cues, t = [], [], 0.0
+    files, cues, t, starts = [], [], 0.0, []
     for i, seg in enumerate(part["segments"]):
         f, length, vlen = build_segment(i, seg, kind, voice, work, crisp)
         files.append(f)
+        starts.append(t)
         if vlen:
             pieces = chunks(seg["line"], limit)
             total = sum(len(p) for p in pieces)
@@ -258,45 +327,39 @@ def build_body(kind: str, part: dict, voice: dict, out_dir: Path, work: Path, ma
     write_srt(cues, srt)
     body = work / f"{kind}-body.mp4"
     vf = "null"
-    if cues or mark:
+    if cues or mark or strap:
         ass = srt_to_ass(srt, work / f"{kind}.ass", w, h)
         if mark:
             add_mark(ass, mark, kind, duration(joined), w, h)
+        if strap and kind == "long":
+            add_strap(ass, strap, w, h)
         vf = subtitle_filter(ass)
-    ffmpeg("-i", rel(joined), "-vf", vf, "-af", "loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000",
-           *ENC_V, *ENC_A, rel(body))
-    return body, srt
+    fw, fh = final_size(kind, crisp)
+    vf += f",scale={fw}:{fh}:flags=lanczos,setsar=1,format=yuv420p" if (fw, fh) != (w, h) else ",setsar=1,format=yuv420p"
+    ffmpeg("-i", rel(joined), "-vf", vf, "-af", "loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000,aformat=channel_layouts=stereo",
+           *ENC_FINAL, *ENC_A, rel(body))
+    return body, srt, starts
 
 
 NORM_V = "fps=30,scale={w}:{h},setsar=1,format=yuv420p,settb=AVTB"
 NORM_A = "aresample=48000,aformat=channel_layouts=stereo"
 
 
-def build_long(body: Path, ch: dict, out: Path, crisp: bool = True) -> None:
-    """Opening (cut) + body + ending (short fade in). Crisp: exported at 1440p, so YouTube serves it with its better
-    codec (VP9) and it looks sharper even on 1080p screens."""
-    opening, ending = ch["dir"] / "animations" / "opening.mp4", ch["dir"] / "animations" / "ending.mp4"
-    nv = NORM_V.format(w=1920, h=1080)
-    first = duration(opening) + duration(body)
-    fc = (f"[0:v]{nv}[ov];[1:v]{nv}[bv];[2:v]{nv}[ev];[0:a]{NORM_A}[oa];[1:a]{NORM_A}[ba];[2:a]{NORM_A}[ea];"
-          f"[ov][oa][bv][ba]concat=n=2:v=1:a=1[mv][ma];"
-          f"[mv][ev]xfade=transition=fade:duration={ENDING_FADE}:offset={first - ENDING_FADE:.3f}"
-          f"{',scale=2560:1440:flags=lanczos' if crisp else ''}[v];"
-          f"[ma][ea]acrossfade=d={ENDING_FADE}[a]")
-    ffmpeg("-i", rel(opening), "-i", rel(body), "-i", rel(ending), "-filter_complex", fc,
-           "-map", "[v]", "-map", "[a]", *ENC_FINAL, *ENC_A, "-movflags", "+faststart", rel(out))
+def build_long(body: Path, ch: dict, out: Path, crisp: bool = True, hook: Path | None = None,
+               work: Path | None = None) -> None:
+    """[Hook: the best 2.5 s, so viewers stay] + opening + body + ending (fading in), joined by copying finished
+    pieces. Crisp: finished at 1440p, so YouTube serves it with its sharper codec (VP9)."""
+    w, h = final_size("long", crisp)
+    parts = ([hook] if hook else []) + [cached(ch["dir"], "opening", w, h), body, cached(ch["dir"], "ending", w, h, True)]
+    join(parts, out, work or out.parent)
 
 
-def build_short(body: Path, ch: dict, out: Path, crisp: bool = True) -> None:
-    """Body + the channel's 1 s badge (cut), when the badge exists."""
+def build_short(body: Path, ch: dict, out: Path, crisp: bool = True, work: Path | None = None) -> None:
+    """Body + the channel's 1 s badge (when it exists), joined by copying."""
     badge = ch["dir"] / "animations" / "short-badge.mp4"
-    if not badge.exists():
-        ffmpeg("-i", rel(body), "-c", "copy", "-movflags", "+faststart", rel(out))
-        return
-    nv = NORM_V.format(w=1080, h=1920)
-    fc = f"[0:v]{nv}[bv];[1:v]{nv}[gv];[0:a]{NORM_A}[ba];[1:a]{NORM_A}[ga];[bv][ba][gv][ga]concat=n=2:v=1:a=1[v][a]"
-    ffmpeg("-i", rel(body), "-i", rel(badge), "-filter_complex", fc, "-map", "[v]", "-map", "[a]",
-           *ENC_FINAL, *ENC_A, "-movflags", "+faststart", rel(out))
+    w, h = final_size("short", crisp)
+    parts = [body] + ([cached(ch["dir"], "short-badge", w, h)] if badge.exists() else [])
+    join(parts, out, work or out.parent)
 
 
 THUMB_HTML = """<!doctype html><html><head><meta charset="utf-8"><style>
@@ -308,28 +371,78 @@ html, body {{ margin: 0; width: 1280px; height: 720px; overflow: hidden; font-fa
       padding: 4px 22px 10px; border-radius: 12px; box-decoration-break: clone; -webkit-box-decoration-break: clone; }}
 .en {{ display: inline-block; margin-top: 14px; background: {en_bg}; color: {en_fg}; font-size: 40px; font-weight: 800;
       padding: 6px 18px; border-radius: 10px; }}
+.day {{ position: absolute; right: 36px; top: 30px; background: #fff; color: {title_bg}; border: 6px solid {title_bg};
+       border-radius: 22px; padding: 2px 18px 6px; font-size: 44px; font-weight: 800; line-height: 1.1; text-align: center; }}
+.day small {{ display: block; font-size: 24px; color: {en_fg}; }}
 </style></head><body>
 <img class="bg" src="{bg}"><img class="frame" src="{frame}">
 <div class="text"><span class="ta">{ta}</span><br><span class="en">{en}</span></div>
+{day}
 </body></html>"""
 
 
-def build_thumbnail(long_body_src: tuple[Path, float], title: dict, ch_key: str, out_dir: Path, work: Path) -> Path:
-    src, at = long_body_src
-    bg = work / "thumb-bg.png"
-    if ch_key == next(iter(CHANNELS)):  # one frame grab serves both channels
+def thumb_moments(edit: dict) -> list[tuple[Path, float]]:
+    """Three candidate frames for the thumbnail: the chosen moment first (if any), then the middles of the longest
+    pieces of the long video (or three moments of a single piece)."""
+    segs = (edit.get("long") or {}).get("segments", [])
+    out = []
+    th = edit.get("thumbnail", {})
+    if "segment" in th and th["segment"] < len(segs):
+        seg = segs[th["segment"]]
+        out.append((source(seg["src"]), float(seg.get("in", 0)) + float(th.get("at", 0))))
+    ranked = sorted(segs, key=lambda s: float(s.get("out", 0)) - float(s.get("in", 0)), reverse=True)
+    for seg in ranked:
+        a, b = float(seg.get("in", 0)), float(seg.get("out", 0))
+        out.append((source(seg["src"]), (a + b) / 2))
+    if len(out) < 3 and segs:
+        seg = ranked[0]
+        a, b = float(seg.get("in", 0)), float(seg.get("out", 0))
+        out += [(source(seg["src"]), a + (b - a) * f) for f in (0.25, 0.75)]
+    seen, unique = set(), []
+    for src, at in out:
+        key = (str(src), round(at))
+        if key not in seen:
+            seen.add(key)
+            unique.append((src, at))
+    return unique[:3]
+
+
+def build_thumbnail(moment: tuple[Path, float], title: dict, ch_key: str, out_dir: Path, work: Path, n: int = 1,
+                    day: int | None = None) -> Path:
+    """One thumbnail choice: the frame at that moment (lifted a little), the channel frame, the titles, a day badge."""
+    src, at = moment
+    bg = work / f"thumb-bg-{n}.png"
+    if ch_key == next(iter(CHANNELS)) or not bg.exists():  # one frame grab serves both channels
         ffmpeg("-ss", f"{at:.3f}", "-i", str(src), "-frames:v", "1",
-               "-vf", "scale=1280:720:force_original_aspect_ratio=increase,crop=1280:720", rel(bg))
+               "-vf", "scale=1280:720:force_original_aspect_ratio=increase:flags=lanczos,crop=1280:720,"
+                      "eq=brightness=0.03:contrast=1.08:saturation=1.15,cas=0.4", rel(bg))
     ch = CHANNELS[ch_key]
-    page = work / f"{ch_key}-thumbnail.html"
+    badge = f'<div class="day">நாள் {day}<small>Day {day}</small></div>' if day else ""
+    page = work / f"{ch_key}-thumbnail-{n}.html"
     page.write_text(THUMB_HTML.format(
         font=(FONTS / "BalooThambi2.ttf").as_uri(), bg=bg.resolve().as_uri(),
         frame=(ch["dir"] / "thumbnails" / "thumbnail-frame.png").resolve().as_uri(),
-        ta=html.escape(title.get("ta", "")), en=html.escape(title.get("en", "")),
+        ta=html.escape(title.get("ta", "")), en=html.escape(title.get("en", "")), day=badge,
         title_bg=ch["title_bg"], en_fg=ch["en_fg"], en_bg=ch["en_bg"]), encoding="utf-8")
-    png = out_dir / f"{ch_key}-thumbnail.png"
+    png = out_dir / f"{ch_key}-thumbnail-{n}.png"
     render(page, png, 1280, 720)
     return png
+
+
+def chapters(edit: dict, starts: list[float], lead: float, body_len: float) -> list[dict]:
+    """YouTube chapters for the long video: 0:00 for the start, then one per piece (pieces under 10 s join the
+    next). YouTube shows them only with at least three chapters of 10 s or more, so otherwise none."""
+    segs = edit["long"]["segments"]
+    marks = [{"t": 0.0, "label": "தொடக்கம் · Intro"}]
+    for i, (seg, t) in enumerate(zip(segs, starts)):
+        at = lead + t
+        line = (seg.get("label") or seg.get("line") or "").strip()
+        label = " ".join(line.split()[:6]) or f"Part {i + 1}"
+        if at - marks[-1]["t"] >= 10:
+            marks.append({"t": round(at, 1), "label": label})
+    end = lead + body_len
+    marks = [m for k, m in enumerate(marks) if (marks[k + 1]["t"] if k + 1 < len(marks) else end) - m["t"] >= 10]
+    return marks if len(marks) >= 3 and marks[0]["t"] == 0 else []
 
 
 def preview(src: Path, out: Path) -> None:
@@ -343,8 +456,12 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("edit", type=Path)
     ap.add_argument("--preview", action="store_true", help="also write small 720p copies for the app")
+    ap.add_argument("--draft", action="store_true",
+                    help="quick 720p versions only, written as <channel>-<kind>-preview.mp4 (for checking in the app)")
     ap.add_argument("--only", choices=["long", "short"], help="build just one kind")
     a = ap.parse_args()
+    if a.draft:
+        draft_mode()
     edit = json.loads(a.edit.read_text(encoding="utf-8"))
     out_dir = a.edit.resolve().parent / "out"
     work = out_dir / "work"
@@ -354,24 +471,49 @@ def main() -> None:
     for kind in ("long", "short"):
         if kind not in edit or (a.only and a.only != kind):
             continue
-        body, srt = build_body(kind, edit[kind], voice, out_dir, work, edit.get("copyright", ""), edit.get("crisp", True))
+        crisp = edit.get("crisp", True)
+        day = edit.get("day")
+        strap = edit.get("strap") or " · ".join(x for x in (f"நாள் {day}" if day else "", (edit.get("title") or {}).get("ta", "")) if x)
+        body, srt, starts = build_body(kind, edit[kind], voice, out_dir, work, edit.get("copyright", ""), crisp, strap)
         written.append(srt)
+        hook = None
+        segs = edit[kind]["segments"]
+        if kind == "long" and edit.get("hook", True) and len(segs) >= 2:
+            # the best moment first: the middle of the longest piece, 2.5 s, with its own sound
+            best = max(segs, key=lambda s: float(s.get("out", 0)) - float(s.get("in", 0)))
+            mid = (float(best.get("in", 0)) + float(best.get("out", 0))) / 2
+            hook_seg = {"src": best["src"], "in": max(0.0, mid - 1.25), "out": mid + 1.25, "line": "", "clip_volume": 1,
+                        "fix": best.get("fix", {})}
+            raw_hook, _, _ = build_segment(99, hook_seg, "long", voice, work, crisp)
+            hook = finished(raw_hook, work / "long-hook.mp4", *final_size("long", crisp))
+        if kind == "long":
+            first_ch = next(iter(CHANNELS.values()))
+            lead = (duration(hook) if hook else 0) + duration(first_ch["dir"] / "animations" / "opening.mp4")
+            marks = chapters(edit, starts, lead, duration(body))
+            (out_dir / "chapters.json").write_text(json.dumps(marks, ensure_ascii=False, indent=1), encoding="utf-8")
+            written.append(out_dir / "chapters.json")
         for key, ch in CHANNELS.items():
-            out = out_dir / f"{key}-{kind}.mp4"
-            (build_long if kind == "long" else build_short)(body, ch, out, edit.get("crisp", True))
+            # a draft is only the small version for the app; the full-quality file keeps its own name
+            out = out_dir / (f"{key}-{kind}-preview.mp4" if DRAFT else f"{key}-{kind}.mp4")
+            if kind == "long":
+                build_long(body, ch, out, crisp, hook, work)
+            else:
+                build_short(body, ch, out, crisp, work)
             written.append(out)
-            if a.preview:
+            if a.preview and not DRAFT:
                 p = out_dir / f"{key}-{kind}-preview.mp4"
                 preview(out, p)
                 written.append(p)
         if kind == "long":
-            th = edit.get("thumbnail", {})
-            seg = edit["long"]["segments"][th.get("segment", 0)]
-            src = source(seg["src"])
-            t_in, t_out = float(seg.get("in", 0)), float(seg.get("out", duration(src)))
-            at = t_in + float(th.get("at", (t_out - t_in) / 2))
-            for key in CHANNELS:
-                written.append(build_thumbnail((src, at), edit.get("title", {}), key, out_dir, work))
+            choice = int((edit.get("thumbnail") or {}).get("choice", 1))
+            for n, moment in enumerate(thumb_moments(edit), 1):
+                for key in CHANNELS:
+                    png = build_thumbnail(moment, edit.get("title", {}), key, out_dir, work, n, day)
+                    written.append(png)
+                    if n == choice:  # the chosen one is also saved as <channel>-thumbnail.png for uploading
+                        chosen = out_dir / f"{key}-thumbnail.png"
+                        shutil.copyfile(png, chosen)
+                        written.append(chosen)
     for f in written:
         extra = f"  {duration(f):.1f} s" if f.suffix == ".mp4" else ""
         print("wrote", rel(f) + extra)
