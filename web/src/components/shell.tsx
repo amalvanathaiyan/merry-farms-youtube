@@ -11,14 +11,15 @@ import { useVideos } from "@/components/videos"
 import { useApp, useLink, useWatch } from "@/lib/app-context"
 import { ageSeconds, allJobs } from "@/lib/link"
 import { supabase } from "@/lib/link-supabase"
-import { usePrefsSync } from "@/lib/prefs"
+import { T, useT } from "@/lib/i18n"
+import { usePrefsSync, savePrefs } from "@/lib/prefs"
 import { MAIN_MENU, menuOf, SECTIONS, type SectionKey } from "@/lib/sections"
 import type { Laptop } from "@/lib/types"
 import { Button } from "./ui"
 
 export function Shell({ children }: { children: React.ReactNode }) {
   const { ready, link, error } = useApp()
-  if (!ready) return <Center>Loading…</Center>
+  if (!ready) return <Center><T>Loading…</T></Center>
   if (!link) return <SignIn error={error} />
   return (
     <ToastProvider>
@@ -58,7 +59,22 @@ export function useLaptops(): Laptop[] {
 
 export const laptopOn = (l: Laptop) => l.state !== "off" && ageSeconds(l.last_seen) < 90
 
+/** தமிழ் / English, each written in its own script; the choice follows the person to every device. */
+function LanguageSwitch() {
+  const { lang, setLang } = useT()
+  const { link, user } = useApp()
+  const next = lang === "ta" ? "en" : "ta"
+  return (
+    <button type="button" onClick={() => { setLang(next); if (link && user) savePrefs(link, user, { lang: next }) }}
+      className="min-h-11 shrink-0 rounded-full border border-line bg-white px-3 text-sm font-semibold text-ink hover:bg-brand-soft"
+      aria-label={next === "ta" ? "தமிழில் காட்டு" : "Show in English"}>
+      {next === "ta" ? "தமிழ்" : "English"}
+    </button>
+  )
+}
+
 function Header() {
+  const { t } = useT()
   const { user } = useApp()
   const laptops = useLaptops()
   const on = laptops.filter(laptopOn)
@@ -73,11 +89,14 @@ function Header() {
             <span className="block truncate text-sm leading-snug text-muted">{user}</span>
           </span>
         </Link>
+        <div className="flex shrink-0 items-center gap-2">
         <Link href="/laptops" className="flex min-h-11 shrink-0 items-center gap-2 rounded-full border border-line bg-white px-3 text-sm font-semibold text-ink hover:bg-brand-soft"
-          title={on.length ? "A laptop is on: videos are made straight away" : "No laptop is on: new videos wait until one is"}>
+          title={t(on.length ? "A laptop is on: videos are made straight away" : "No laptop is on: new videos wait until one is")}>
           <span className={`size-2.5 rounded-full ${on.length ? "bg-green-500" : "bg-slate-400"}`} aria-hidden />
-          {on.length ? "Laptop on" : "Laptop off"}
+          <span className="max-[400px]:sr-only">{t(on.length ? "Laptop on" : "Laptop off")}</span>
         </Link>
+        <LanguageSwitch />
+        </div>
       </div>
     </header>
   )
@@ -93,12 +112,16 @@ function useBadges(): Partial<Record<SectionKey, number>> {
   return { today: toCheck + answers, upload: rows.filter((r) => r.status.stage === "ready").length }
 }
 
+/** Shorter Tamil words for the bottom menu, so none is cut off on a narrow phone. */
+const MENU_TA: Partial<Record<SectionKey, string>> = { today: "இன்று", drive: "டிரைவ்", videos: "வீடியோ", upload: "பதிவேற்று", more: "மேலும்" }
+
 function Nav() {
+  const { t, lang } = useT()
   const path = usePathname()
   const here = menuOf(path)
   const badges = useBadges()
   return (
-    <nav aria-label="Main menu"
+    <nav aria-label={t("Main menu")}
       className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-5 border-t border-line bg-white pb-[env(safe-area-inset-bottom,0px)] lg:sticky lg:top-24 lg:mt-6 lg:flex lg:h-fit lg:w-60 lg:shrink-0 lg:flex-col lg:gap-1.5 lg:self-start lg:rounded-3xl lg:border lg:p-2">
       {MAIN_MENU.map((key) => {
         const s = SECTIONS[key]
@@ -111,7 +134,7 @@ function Nav() {
             <span className={`grid h-9 w-14 shrink-0 place-items-center rounded-full transition-colors lg:size-10 ${on ? "bg-brand text-white" : "bg-brand-soft text-brand"}`}>
               <Icon className="size-6" aria-hidden />
             </span>
-            <span className="max-w-full truncate">{key === "upload" ? "Upload" : s.title}</span>
+            <span className="max-w-full wrap-anywhere">{lang === "ta" ? MENU_TA[key] ?? t(s.title) : key === "upload" ? "Upload" : s.title}</span>
             {badge > 0 && (
               <span className="absolute top-1 left-1/2 ml-3 min-w-5 rounded-full bg-amber-500 px-1 text-center text-[11px] leading-5 font-bold text-white tabular-nums lg:static lg:ml-auto">
                 {badge}
@@ -125,6 +148,7 @@ function Nav() {
 }
 
 function SignIn({ error }: { error: string | null }) {
+  const { t } = useT()
   // Email sign-in: Supabase emails a link and a code. The link suits a browser; the code suits the app installed on
   // the home screen (a tapped link opens the browser instead). Only addresses already added as users can sign in.
   const [email, setEmail] = useState("")
@@ -159,29 +183,29 @@ function SignIn({ error }: { error: string | null }) {
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src="/icon-192.png" alt="" className="mx-auto size-16 rounded-2xl border border-line" />
         <h1 className="text-3xl font-extrabold text-ink">Merry Frames Studio</h1>
-        <p className="text-muted">From Joy&apos;s clips to both YouTube channels.</p>
+        <p className="text-muted"><T>{"From Joy's clips to both YouTube channels."}</T></p>
         {error ? <p className="rounded-lg bg-red-50 p-3 text-sm text-red-800">{error}</p> : !sent ? (
           <form onSubmit={send} className="space-y-3 text-left">
             <label className="block">
-              <span className="font-semibold">Your email</span>
+              <span className="font-semibold"><T>Your email</T></span>
               <input type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)}
                 className="mt-1 w-full rounded-xl border border-line px-3 py-2" />
             </label>
-            <Button type="submit" disabled={busy || !email.includes("@")}>{busy ? "Sending…" : "Email me a sign-in link"}</Button>
+            <Button type="submit" disabled={busy || !email.includes("@")}><T>{busy ? "Sending…" : "Email me a sign-in link"}</T></Button>
           </form>
         ) : (
           <form onSubmit={verify} className="space-y-3 text-left">
-            <p>We sent an email to <b>{email}</b>. Tap the link in it, or type the code from it here:</p>
+            <p><T vars={{ email }}>{"We sent an email to {email}. Tap the link in it, or type the code from it here:"}</T></p>
             <input inputMode="numeric" autoComplete="one-time-code" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
-              placeholder="Code" maxLength={10} className="w-full rounded-xl border border-line px-3 py-2 text-center text-2xl tracking-widest" />
+              placeholder={t("Code")} maxLength={10} className="w-full rounded-xl border border-line px-3 py-2 text-center text-2xl tracking-widest" />
             <div className="flex flex-wrap gap-2">
-              <Button type="submit" disabled={busy || code.length < 6}>Sign in</Button>
-              <Button kind="ghost" onClick={() => { setSent(false); setCode("") }}>Use another email / send again</Button>
+              <Button type="submit" disabled={busy || code.length < 6}><T>Sign in</T></Button>
+              <Button kind="ghost" onClick={() => { setSent(false); setCode("") }}><T>Use another email / send again</T></Button>
             </div>
           </form>
         )}
-        {problem && <p className="rounded-lg bg-red-50 p-3 text-sm text-red-800">{problem}</p>}
-        <p className="text-xs text-muted">Only the family&apos;s addresses can sign in.</p>
+        {problem && <p className="rounded-lg bg-red-50 p-3 text-sm text-red-800">{t(problem)}</p>}
+        <p className="text-xs text-muted"><T>{"Only the family's addresses can sign in."}</T></p>
       </div>
     </Center>
   )

@@ -12,6 +12,7 @@ import { SectionHeader } from "@/components/section-header"
 import { useToast } from "@/components/toast"
 import { Button } from "@/components/ui"
 import { useJson, useLink, useWatch } from "@/lib/app-context"
+import { T, useT } from "@/lib/i18n"
 import { episodeJobs, newJob, now, type Job } from "@/lib/link"
 import { STAGE_STYLE, videoStatus } from "@/lib/status"
 import type { Analysis, Build, EpisodeInfo, Final } from "@/lib/types"
@@ -36,6 +37,7 @@ function Video() {
   const [tab, setTab] = useState<Tab>((q.get("tab") as Tab) || "watch")
   const [busy, setBusy] = useState(false)
   const toast = useToast()
+  const { t } = useT()
 
   useWatch(`${base}/jobs/`, async () => setJobs(await episodeJobs(link, id)))
   useWatch("analysis/", async () => {
@@ -57,7 +59,7 @@ function Video() {
     if (s === "ready" && !final) await newJob(link, id, "build", { final: "1" }) // full quality, made once
     await reloadInfo()
     setBusy(false)
-    toast(s === "ready" ? "In the upload list; the laptop is making the full quality" : "Back to editing")
+    toast(t(s === "ready" ? "In the upload list; the laptop is making the full quality" : "Back to editing"))
   }
   const rebuild = async () => {
     setBusy(true)
@@ -65,7 +67,7 @@ function Video() {
     setJobs(await episodeJobs(link, id))
     setBusy(false)
     setTab("watch")
-    toast("Sent to the laptop: building the new version", "info")
+    toast(t("Sent to the laptop: building the new version"), "info")
   }
 
   return (
@@ -76,8 +78,8 @@ function Video() {
           { key: "edit", label: "Edit", icon: PencilLine },
           { key: "details", label: "Details", icon: FileText },
         ]}>
-        <span className={`inline-block rounded-full px-2 py-0.5 text-xs font-semibold ${STAGE_STYLE[status.stage]}`}>{status.label}</span>
-        <span className="ml-2 text-sm text-muted">{status.hint}</span>
+        <span className={`inline-block rounded-full px-2 py-0.5 text-xs font-semibold ${STAGE_STYLE[status.stage]}`}>{t(status.label)}</span>
+        <span className="ml-2 text-sm text-muted">{t(status.hint)}</span>
         <ol className="mt-3 flex items-center gap-1 text-xs font-semibold">
           {["Build", "Check and edit", "Ready to upload"].map((s, i) => {
             const n = i + 1
@@ -88,7 +90,7 @@ function Video() {
                 <span className={`flex size-6 shrink-0 items-center justify-center rounded-full ${done ? "bg-leaf text-white" : on ? "bg-brand text-white" : "bg-white text-muted"}`}>
                   {done ? "✓" : n}
                 </span>
-                <span className={on ? "text-ink" : "text-muted"}>{s}</span>
+                <span className={on ? "text-ink" : "text-muted"}>{t(s)}</span>
               </li>
             )
           })}
@@ -107,21 +109,21 @@ function Video() {
       <div className="fixed inset-x-0 bottom-[76px] z-10 border-t border-line bg-cream/95 backdrop-blur lg:bottom-0">
         <div className="mx-auto flex max-w-3xl items-center justify-end gap-2 px-4 py-3">
           {(status.stage === "new" || status.stage === "problem") && (
-            <Button disabled={busy} onClick={rebuild}>{status.stage === "problem" ? "Try again" : "Build video"}</Button>
+            <Button disabled={busy} onClick={rebuild}><T>{status.stage === "problem" ? "Try again" : "Build video"}</T></Button>
           )}
           {(status.stage === "building" || status.stage === "waiting") && (
-            <Button disabled>{status.stage === "building" ? "Building…" : "Waiting for the laptop…"}</Button>
+            <Button disabled><T>{status.stage === "building" ? "Building…" : "Waiting for the laptop…"}</T></Button>
           )}
           {status.stage === "check" && (
             <>
-              {tab !== "edit" && <Button kind="ghost" onClick={() => setTab("edit")}>Change something</Button>}
-              <Button kind="secondary" disabled={busy} onClick={() => setStatus("ready")}>Ready to upload ✓</Button>
+              {tab !== "edit" && <Button kind="ghost" onClick={() => setTab("edit")}><T>Change something</T></Button>}
+              <Button kind="secondary" disabled={busy} onClick={() => setStatus("ready")}><T>Ready to upload ✓</T></Button>
             </>
           )}
           {status.stage === "ready" && (
             <>
-              <Button kind="ghost" disabled={busy} onClick={() => setStatus("editing")}>Back to editing</Button>
-              <Button onClick={() => router.push("/uploads")}>Upload list</Button>
+              <Button kind="ghost" disabled={busy} onClick={() => setStatus("editing")}><T>Back to editing</T></Button>
+              <Button onClick={() => router.push("/uploads")}><T>Upload list</T></Button>
             </>
           )}
         </div>

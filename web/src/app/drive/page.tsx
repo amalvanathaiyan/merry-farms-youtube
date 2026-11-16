@@ -10,6 +10,7 @@ import { useToast } from "@/components/toast"
 import { dayLabel, timeAgo } from "@/components/ui"
 import { useVideos } from "@/components/videos"
 import { useJson, useLink, useWatch } from "@/lib/app-context"
+import { T, useT } from "@/lib/i18n"
 import { CLIP_STATE, clipUses, type ClipState, type ClipUse } from "@/lib/library"
 import { episodeJobs, newJob, type Job } from "@/lib/link"
 import type { ClipsFile } from "@/lib/types"
@@ -17,6 +18,7 @@ import type { ClipsFile } from "@/lib/types"
 type Filter = "waiting" | "used" | "uploaded" | "all"
 
 export default function DrivePage() {
+  const { t } = useT()
   const link = useLink()
   const router = useRouter()
   const toast = useToast()
@@ -45,14 +47,14 @@ export default function DrivePage() {
 
       <div className="flex flex-wrap gap-2">
         <Link href="/new" className="flex min-h-12 flex-1 items-center justify-center gap-2 rounded-2xl bg-brand px-4 font-bold text-white hover:bg-brand-dark">
-          <PlusCircle className="size-5" aria-hidden /> New video
+          <PlusCircle className="size-5" aria-hidden /> {t("New video")}
         </Link>
         <button type="button" disabled={checking} onClick={async () => {
           await newJob(link, "_app", "scan")
           setChecks(await episodeJobs(link, "_app"))
-          toast("Checking Drive for new clips", "info")
+          toast(t("Checking Drive for new clips"), "info")
         }} className="flex min-h-12 items-center gap-2 rounded-2xl border-2 border-line bg-white px-4 font-semibold disabled:opacity-50">
-          <RefreshCw className={`size-5 ${checking ? "motion-safe:animate-spin" : ""}`} aria-hidden /> {checking ? "Checking…" : "Check Drive"}
+          <RefreshCw className={`size-5 ${checking ? "motion-safe:animate-spin" : ""}`} aria-hidden /> {t(checking ? "Checking…" : "Check Drive")}
         </button>
       </div>
 
@@ -67,16 +69,16 @@ export default function DrivePage() {
       ))}
       {!shown.length && (
         <p className="rounded-2xl border border-dashed border-line p-6 text-center text-muted">
-          {filter === "waiting" ? "Every clip is already in a video." : "Nothing here yet."}
+          {t(filter === "waiting" ? "Every clip is already in a video." : "Nothing here yet.")}
         </p>
       )}
 
       {picked.length > 0 && (
         <div className="fixed inset-x-0 bottom-[76px] z-10 border-t border-line bg-cream/95 backdrop-blur lg:bottom-0">
           <div className="mx-auto flex max-w-3xl items-center justify-between gap-2 px-4 py-3">
-            <span className="font-semibold">{picked.length} chosen</span>
+            <span className="font-semibold">{t("{n} chosen", { n: picked.length })}</span>
             <button type="button" onClick={() => router.push(`/new?clips=${encodeURIComponent(picked.join("|"))}`)}
-              className="rounded-xl bg-brand px-4 py-2.5 font-semibold text-white">Make a video</button>
+              className="rounded-xl bg-brand px-4 py-2.5 font-semibold text-white">{t("Make a video")}</button>
           </div>
         </div>
       )}
@@ -108,15 +110,15 @@ function ClipCard({ use, picked, onPick }: { use: ClipUse; picked: boolean; onPi
         )}
       </div>
       <div className="min-w-0 flex-1">
-        <div className="font-semibold break-words">{clip.name}</div>
+        <div className="font-semibold wrap-anywhere">{clip.name}</div>
         <div className="text-sm text-muted">
-          {clip.orientation === "portrait" ? "Upright (Short)" : "Sideways (long video)"} · {Math.round(clip.seconds ?? 0)} s
+          <T>{clip.orientation === "portrait" ? "Upright (Short)" : "Sideways (long video)"}</T> · {Math.round(clip.seconds ?? 0)} s
           {clip.size ? ` · ${(clip.size / 1e6).toFixed(1)} MB` : ""}
         </div>
-        <span className={`mt-1 inline-block rounded-full px-2 py-0.5 text-xs font-semibold ${CLIP_STATE[state].style}`}>{CLIP_STATE[state].label}</span>
+        <span className={`mt-1 inline-block rounded-full px-2 py-0.5 text-xs font-semibold ${CLIP_STATE[state].style}`}><T>{CLIP_STATE[state].label}</T></span>
         {videos.map((v) => (
           <Link key={v.info.id} href={`/episodes/${v.info.id}`} className="mt-1 block text-sm font-semibold text-brand">
-            {v.info.name} · {v.status.label.toLowerCase()} →
+            {v.info.name} · <T>{v.status.label}</T> →
           </Link>
         ))}
         {clip.warnings.map((w) => <div key={w} className="mt-1 text-sm text-amber-800">⚠ {w}</div>)}

@@ -3,6 +3,7 @@
 import Link from "next/link"
 import { useEffect, useState } from "react"
 import { useJson, useLink, useWatch } from "@/lib/app-context"
+import { useT } from "@/lib/i18n"
 import { listEpisodes } from "@/lib/episodes"
 import { allJobs, type Job } from "@/lib/link"
 import { STAGE_STYLE, videoStatus, type Status } from "@/lib/status"
@@ -36,6 +37,7 @@ export function useVideos(): [VideoRow[], boolean] {
 }
 
 export function VideoCard({ row }: { row: VideoRow }) {
+  const { t } = useT()
   const link = useLink()
   const [url, setUrl] = useState("")
   useEffect(() => {
@@ -52,9 +54,9 @@ export function VideoCard({ row }: { row: VideoRow }) {
       <div className="min-w-0 flex-1">
         <div className="truncate text-base font-bold text-ink">{row.info.name}</div>
         <span className={`mt-1 inline-block rounded-full px-2 py-0.5 text-xs font-semibold ${STAGE_STYLE[row.status.stage]}`}>
-          {row.status.label}
+          {t(row.status.label)}
         </span>
-        <div className="mt-1 truncate text-sm text-muted">{row.status.hint}</div>
+        <div className="mt-1 truncate text-sm text-muted">{t(row.status.hint)}</div>
       </div>
       <span className="self-center text-xl text-muted">›</span>
     </Link>

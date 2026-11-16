@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next"
 import { Baloo_Thambi_2 } from "next/font/google"
 import { Shell } from "@/components/shell"
 import { AppProvider } from "@/lib/app-context"
+import { LangProvider } from "@/lib/i18n"
 import { PALETTE_BOOT } from "@/lib/palette"
 import "./globals.css"
 
@@ -24,9 +25,11 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         <script dangerouslySetInnerHTML={{ __html: PALETTE_BOOT }} />
       </head>
       <body className={`${baloo.variable} font-sans antialiased`}>
-        <AppProvider>
-          <Shell>{children}</Shell>
-        </AppProvider>
+        <LangProvider>
+          <AppProvider>
+            <Shell>{children}</Shell>
+          </AppProvider>
+        </LangProvider>
       </body>
     </html>
   )

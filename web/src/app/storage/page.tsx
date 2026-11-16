@@ -117,7 +117,7 @@ export default function StoragePage() {
           <ul className="mt-3 flex flex-col gap-2">
             {archivable.map((v) => (
               <li key={v.info.id} className="flex items-center justify-between gap-2 rounded-xl bg-cream p-2.5">
-                <span className="min-w-0"><span className="block font-semibold break-words">{v.info.name}</span>
+                <span className="min-w-0"><span className="block font-semibold wrap-anywhere">{v.info.name}</span>
                   <span className="text-xs text-muted">{v.status.label}</span></span>
                 <button type="button" onClick={async () => { await newJob(link, v.info.id, "archive"); toast("The laptop is archiving it", "info") }}
                   className="shrink-0 rounded-xl border-2 border-line bg-white px-3 py-2 text-sm font-semibold">Archive</button>
