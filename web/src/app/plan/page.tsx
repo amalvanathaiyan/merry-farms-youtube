@@ -39,7 +39,7 @@ export default function PlanPage() {
                   return (
                     <li key={key}>
                       <label className="flex items-start gap-3">
-                        <input type="checkbox" checked={!!ticks?.[key]} className="mt-1 h-5 w-5 accent-[#a8262b]"
+                        <input type="checkbox" checked={!!ticks?.[key]} className="mt-1 h-5 w-5"
                           onChange={async (e) => { await link.writeJson("plan-ticks.json", { ...ticks, [key]: e.target.checked }); reloadTicks() }} />
                         <span lang="ta">{s.n}. {s.ta}{s.short && <span className="ml-1 text-xs font-semibold text-brand">Short</span>}</span>
                       </label>

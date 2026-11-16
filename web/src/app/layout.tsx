@@ -13,7 +13,7 @@ export const metadata: Metadata = {
   appleWebApp: { capable: true, title: "MF Studio", statusBarStyle: "default" },
 }
 
-export const viewport: Viewport = { themeColor: "#a8262b", width: "device-width", initialScale: 1 }
+export const viewport: Viewport = { themeColor: "#2563eb", width: "device-width", initialScale: 1 }
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (

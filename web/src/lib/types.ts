@@ -13,6 +13,7 @@ export interface ClipInfo {
   brightness?: number
   audio?: boolean
   warnings: string[]
+  thumb?: string // link name of a small picture
 }
 
 export interface ClipsFile {
@@ -46,6 +47,7 @@ export interface Edit {
   long?: { segments: Segment[] }
   short?: { segments: Segment[] }
   thumbnail?: { segment?: number; at?: number }
+  request?: string // the Claude suggestion this edit came from
   description?: { merryfarms?: string; nivajoynithin?: string }
   tags?: string[]
 }
@@ -63,6 +65,8 @@ export interface EpisodeInfo {
   context: string
   created: string
   plan_day?: number
+  status?: "editing" | "ready" | "uploaded"
+  ready_at?: string
 }
 
 export interface Analysis {

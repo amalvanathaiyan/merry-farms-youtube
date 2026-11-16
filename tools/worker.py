@@ -40,7 +40,7 @@ from pathlib import Path
 import clips
 import suggest
 from analyse import analyse
-from common import ROOT
+from common import ROOT, ffmpeg
 from link import Link, now, open_link
 
 VERSION = "0.2"
@@ -97,6 +97,22 @@ def load_config() -> dict:
 # ── Jobs ─────────────────────────────────────────────────────────────────────
 def do_scan(link: Link, job: dict | None, cfg: dict) -> str:
     data = clips.scan(cache=link.read_json("clips.json", {}))
+    base = clips.clips_dir()
+    for day, items in data["days"].items():  # a small picture of each clip, so the app can show what it is
+        for c in items:
+            if c.get("thumb") or not base:
+                continue
+            thumb = HOME / "thumbs" / day / (Path(c["name"]).stem + ".jpg")
+            try:
+                thumb.parent.mkdir(parents=True, exist_ok=True)
+                at = min(2.0, (c.get("seconds") or 4) / 2)
+                ffmpeg("-ss", f"{at:.2f}", "-i", str(base / day / c["name"]), "-frames:v", "1",
+                       "-vf", "scale=320:-2", "-q:v", "5", str(thumb))
+                name = f"thumbs/{day}/{thumb.name}"
+                link.put_file(thumb, name)
+                c["thumb"] = name
+            except Exception as e:
+                log("  no picture for", c["name"], e)
     data.update(scanned_by=cfg["name"], scanned=now())
     link.write_json("clips.json", data)
     n = sum(len(v) for v in data["days"].values())
@@ -108,7 +124,9 @@ def do_build(link: Link, job: dict, cfg: dict, progress) -> str:
     local = HOME / "episodes" / ep
     edit = link.read_json(f"episodes/{ep}/edit.json")  # JSON is data in every link, not a file
     if not edit:
-        raise RuntimeError("edit.json is missing for this episode")
+        progress("making a plain edit (no AI)")
+        edit = plain_edit(link, job, progress)
+        link.write_json(f"episodes/{ep}/edit.json", edit)
     local.mkdir(parents=True, exist_ok=True)
     (local / "edit.json").write_text(json.dumps(edit, ensure_ascii=False, indent=1), encoding="utf-8")
     cmd = [PY, str(ROOT / "tools" / "make_video.py"), str(local / "edit.json"), "--preview"]
@@ -180,6 +198,25 @@ def do_analyse(link: Link, job: dict, cfg: dict, progress) -> str:
             link.put_file(local / pic["file"], f"analysis/{day}/{pic['file']}")
     link.write_json(f"episodes/{job['episode']}/analysis.json", {"clips": [list(analysis_name(s)) for s in srcs]})
     return f"{len(srcs)} clips analysed"
+
+
+def plain_edit(link: Link, job: dict, progress) -> dict:
+    """The first edit without AI: every clip once (portrait ones in the Short, landscape ones in the long video),
+    the whole clip if it is short, else its best stretch; no voice-over, so the clip keeps its own sound."""
+    analyses, _, _ = load_analyses(link, job, progress)
+    info = link.read_json(f"episodes/{job['episode']}/episode.json", {}) or {}
+    long, short = [], []
+    for a in analyses:
+        secs = a["seconds"]
+        cut = [0, round(secs, 2)] if secs <= 15 else a["best"]
+        seg = {"src": a["src"], "in": cut[0], "out": cut[1], "line": ""}
+        (short if a.get("orientation") == "portrait" else long).append(seg)
+    edit = {"title": {"ta": "", "en": info.get("name", "")}, "voice": {"name": "pallavi", "rate": "+0%"}}
+    if long:
+        edit["long"] = {"segments": long}
+    if short:
+        edit["short"] = {"segments": short}
+    return edit
 
 
 def load_analyses(link: Link, job: dict, progress) -> tuple[list[dict], Path, str]:

@@ -70,6 +70,12 @@ ordering or selling for now.
    manual Claude answer pasted in the app). `npm run build` passes. **Still in phase 3:** the Supabase link for the
    worker, Supabase project "Merry Farms Studio" (created 16 Nov 2026, https://cwgjwbhjlxnlbhmyqlnn.supabase.co, org "Merry Farms Studio"; schema run, owner + worker members; email sign-in; locked when signed out: checked), Vercel project (root `web`), plan.json from the 30-day plan,
    "Ask Claude" to apply notes. Then publishing (phase 4).
+   **Redesigned 16 Nov 2026 (blue, simpler):** four tabs: Videos (list with picture, status, next step), + New
+   (1. choose clips by picture, 2. name, Build: the laptop makes a plain edit itself, no AI), Upload list (videos
+   marked "Ready to upload"; uploading is phase 4), More (plan, clip check, settings, laptops, Claude use). A video:
+   steps Build → Check and edit → Ready to upload; tabs Watch / Edit (voice, pieces, Claude) / Details (titles,
+   descriptions, tags); one main action at the bottom. Worker: clip pictures in the clip check; build without an
+   edit makes a plain one.
 
 ## Waiting on people
 

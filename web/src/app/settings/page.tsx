@@ -90,7 +90,7 @@ export default function SettingsPage() {
 function Toggle({ label, note, on, set }: { label: string; note: string; on: boolean; set: (v: boolean) => void }) {
   return (
     <label className="flex cursor-pointer items-start gap-3">
-      <input type="checkbox" checked={on} onChange={(e) => set(e.target.checked)} className="mt-1 h-5 w-5 accent-[#a8262b]" />
+      <input type="checkbox" checked={on} onChange={(e) => set(e.target.checked)} className="mt-1 h-5 w-5" />
       <span><span className="font-semibold">{label}</span><br /><span className="text-sm text-muted">{note}</span></span>
     </label>
   )

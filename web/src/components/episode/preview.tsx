@@ -4,11 +4,12 @@ import { useEffect, useRef, useState } from "react"
 import { Button, Card, fmtTime, timeAgo } from "@/components/ui"
 import { useApp, useJson, useLink } from "@/lib/app-context"
 import { now } from "@/lib/link"
+import type { Status } from "@/lib/status"
 import type { Build, FeedbackNote } from "@/lib/types"
 
 const CHANNEL = { merryfarms: "Merry Farms", nivajoynithin: "NivaJoyNithin" } as Record<string, string>
 
-export function PreviewCard({ id }: { id: string }) {
+export function PreviewCard({ id, status }: { id: string; status: Status }) {
   const link = useLink()
   const { user } = useApp()
   const base = `episodes/${id}`
@@ -31,7 +32,17 @@ export function PreviewCard({ id }: { id: string }) {
     })()
   }, [build, link, base])
 
-  if (!build) return <Card title="Preview"><p className="text-muted">Build the videos to see them here.</p></Card>
+  if (!build) {
+    return (
+      <Card>
+        <div className="flex flex-col items-center gap-3 py-10 text-center">
+          {(status.stage === "building" || status.stage === "waiting") && <span className="h-10 w-10 animate-spin rounded-full border-4 border-brand-soft border-t-brand" />}
+          <p className="font-semibold">{status.label}</p>
+          <p className="max-w-xs text-sm text-muted">{status.stage === "building" ? "A short video takes about 2–3 minutes." : status.hint}</p>
+        </div>
+      </Card>
+    )
+  }
   const [channel, kind] = tab.replace("-preview.mp4", "").split("-")
   const notes = notesFile?.notes ?? []
 
@@ -49,14 +60,17 @@ export function PreviewCard({ id }: { id: string }) {
   }
 
   return (
-    <Card title="Preview" right={<span className="text-sm text-muted">version {build.version} · {timeAgo(build.built)} · {build.laptop}</span>}>
+    <Card>
+      {(status.stage === "building" || status.stage === "waiting") && (
+        <p className="mb-3 rounded-xl bg-sky-50 px-3 py-2 text-sm text-sky-900">{status.label}: a new version is on its way. This is the previous one.</p>
+      )}
       <div className="mb-3 flex flex-wrap gap-2">
         {previews.map((f) => {
           const [c, k] = f.replace("-preview.mp4", "").split("-")
           return (
             <button key={f} onClick={() => setTab(f)}
-              className={`rounded-full px-3 py-1 text-sm font-semibold ${tab === f ? "bg-brand text-white" : "bg-white border border-line"}`}>
-              {CHANNEL[c] ?? c} · {k === "short" ? "Short" : "long"}
+              className={`rounded-full px-3 py-1.5 text-sm font-semibold ${tab === f ? "bg-brand text-white" : "border border-line bg-white"}`}>
+              {CHANNEL[c] ?? c} · {k === "short" ? "Short" : "long video"}
             </button>
           )
         })}
@@ -66,7 +80,8 @@ export function PreviewCard({ id }: { id: string }) {
           className={`mx-auto rounded-xl bg-black ${kind === "short" ? "max-h-[70vh]" : "w-full"}`} />
       )}
 
-      <div className="mt-3 flex gap-2">
+      <p className="mt-2 text-center text-xs text-muted">version {build.version} · made {timeAgo(build.built)} on {build.laptop}</p>
+      <div className="mt-4 flex gap-2">
         <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="A note for this moment, e.g. cut the start"
           className="min-w-0 flex-1 rounded-xl border border-line px-3 py-2" />
         <Button disabled={!note.trim()} onClick={addNote}>Add note</Button>
@@ -75,7 +90,7 @@ export function PreviewCard({ id }: { id: string }) {
         <ul className="mt-3 space-y-1 text-sm">
           {notes.map((n) => (
             <li key={n.id} className={`flex items-start gap-2 ${n.done ? "text-muted line-through" : ""}`}>
-              <input type="checkbox" checked={!!n.done} onChange={() => toggleDone(n)} className="mt-1 accent-[#a8262b]" />
+              <input type="checkbox" checked={!!n.done} onChange={() => toggleDone(n)} className="mt-1" />
               <button className="font-semibold text-brand" onClick={() => {
                 setTab(`${n.channel}-${n.kind}-preview.mp4`)
                 setTimeout(() => { if (video.current) video.current.currentTime = n.at }, 300)
@@ -85,7 +100,7 @@ export function PreviewCard({ id }: { id: string }) {
           ))}
         </ul>
       )}
-      <p className="mt-2 text-xs text-muted">Make the changes in the script above and build again. Asking Claude to apply typed notes comes next.</p>
+      <p className="mt-2 text-xs text-muted">Notes are reminders for you and the family. To change the video, use the Edit tab.</p>
 
       {thumbs.length > 0 && (
         <div className="mt-4 grid grid-cols-2 gap-2">
