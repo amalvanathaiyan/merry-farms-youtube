@@ -1,32 +1,92 @@
 "use client"
-/* What YouTube will show: titles, a description per channel, tags. Saved into the edit (edit.json). */
-import { useState } from "react"
+/* What YouTube will show, and how the long video opens: titles, the batch day, a thumbnail chosen from three, the
+ * hook and the name strap, a description and tags per channel ("Fill in automatically" from templates, no AI).
+ * Saved into the edit (edit.json); a rebuild draws titles and day on the thumbnails. */
+import { Wand2 } from "lucide-react"
+import { useEffect, useState } from "react"
+import { useToast } from "@/components/toast"
 import { Button, Card } from "@/components/ui"
 import { useJson, useLink } from "@/lib/app-context"
-import type { Edit } from "@/lib/types"
+import { describe, footer, tagsFor, type Chapter } from "@/lib/packaging"
+import type { Build, Edit, EpisodeInfo } from "@/lib/types"
+
+type Fields = Pick<Edit, "title" | "description" | "tags" | "day" | "hook" | "strap" | "thumbnail">
+const KEYS: (keyof Fields)[] = ["title", "description", "tags", "day", "hook", "strap", "thumbnail"]
 
 export function DetailsCard({ id }: { id: string }) {
   const link = useLink()
+  const toast = useToast()
   const name = `episodes/${id}/edit.json`
   const [saved, reload] = useJson<Edit>(name)
-  const [draft, setDraft] = useState<Pick<Edit, "title" | "description" | "tags"> | null>(null)
+  const [info] = useJson<EpisodeInfo>(`episodes/${id}/episode.json`)
+  const [chapters] = useJson<Chapter[]>(`episodes/${id}/chapters.json`)
+  const [build] = useJson<Build>(`episodes/${id}/build.json`)
+  const [draft, setDraft] = useState<Fields | null>(null)
   const [busy, setBusy] = useState(false)
-  const d = draft ?? { title: saved?.title, description: saved?.description, tags: saved?.tags }
-  const set = (patch: Partial<typeof d>) => setDraft({ ...d, ...patch })
+  const d: Fields = draft ?? Object.fromEntries(KEYS.map((k) => [k, saved?.[k]])) as Fields
+  const set = (patch: Partial<Fields>) => setDraft({ ...d, ...patch })
+  const isShortOnly = !!saved?.short && !saved?.long
+
+  const fill = () => {
+    if (!saved || !info) return
+    const edit = { ...saved, ...d }
+    set({
+      description: {
+        merryfarms: describe("merryfarms", edit, info, chapters ?? [], isShortOnly),
+        nivajoynithin: describe("nivajoynithin", edit, info, chapters ?? [], isShortOnly),
+      },
+      tags: [...new Set([...tagsFor("merryfarms", edit, info), ...tagsFor("nivajoynithin", edit, info)])].slice(0, 30),
+    })
+    toast("Filled in: check and save", "info")
+  }
 
   return (
-    <Card title="Details for YouTube">
-      <div className="space-y-3">
-        <Field label="Title in Tamil" value={d.title?.ta ?? ""} onChange={(v) => set({ title: { ...d.title, ta: v } })} />
-        <Field label="Title in English" value={d.title?.en ?? ""} onChange={(v) => set({ title: { ...d.title, en: v } })} />
-        <Area label="Description on Merry Farms" value={d.description?.merryfarms ?? ""}
-          onChange={(v) => set({ description: { ...d.description, merryfarms: v } })} />
-        <Area label="Description on NivaJoyNithin" value={d.description?.nivajoynithin ?? ""}
-          onChange={(v) => set({ description: { ...d.description, nivajoynithin: v } })} />
-        <Field label="Tags (separated by commas)" value={(d.tags ?? []).join(", ")}
-          onChange={(v) => set({ tags: v.split(",").map((t) => t.trim()).filter(Boolean) })} />
-      </div>
-      <div className="mt-4 flex items-center gap-2">
+    <>
+      <Card title="Titles and day">
+        <div className="space-y-3">
+          <Field label="Title in Tamil (on the thumbnail)" value={d.title?.ta ?? ""} onChange={(v) => set({ title: { ...d.title, ta: v } })} />
+          <Field label="Title in English" value={d.title?.en ?? ""} onChange={(v) => set({ title: { ...d.title, en: v } })} />
+          <label className="block">
+            <span className="text-sm font-semibold">Batch day (badge on the thumbnail, &quot;நாள் 10&quot;)</span>
+            <input type="number" min={1} value={d.day ?? ""} onChange={(e) => set({ day: e.target.value ? Number(e.target.value) : undefined })}
+              className="mt-1 w-28 rounded-xl border border-line px-3 py-2" />
+          </label>
+        </div>
+      </Card>
+
+      {!isShortOnly && (
+        <Card title="Thumbnail">
+          <Thumbs id={id} build={build} chosen={d.thumbnail?.choice ?? 1} onChoose={(n) => set({ thumbnail: { ...d.thumbnail, choice: n } })} />
+        </Card>
+      )}
+
+      {!isShortOnly && (
+        <Card title="Start of the long video">
+          <label className="flex cursor-pointer items-start gap-3">
+            <input type="checkbox" checked={d.hook !== false} onChange={(e) => set({ hook: e.target.checked })} className="mt-1 size-6 shrink-0" />
+            <span><span className="font-semibold">Start with the best moment</span><br />
+              <span className="text-sm text-muted">2.5 seconds of the liveliest piece before the opening, so viewers stay.</span></span>
+          </label>
+          <Field label="Name strap for the first 3 seconds (empty: the day and the Tamil title)" value={d.strap ?? ""} onChange={(v) => set({ strap: v || undefined })} />
+          {chapters && chapters.length >= 3 && (
+            <p className="mt-2 text-sm text-muted">Chapters (added to the description): {chapters.map((c) => c.label).join(" · ")}</p>
+          )}
+        </Card>
+      )}
+
+      <Card title="Descriptions and tags" right={<Button small kind="secondary" onClick={fill}><span className="flex items-center gap-1"><Wand2 className="size-4" aria-hidden /> Fill in automatically</span></Button>}>
+        <div className="space-y-3">
+          <Area label="Description on Merry Farms" value={d.description?.merryfarms ?? ""}
+            onChange={(v) => set({ description: { ...d.description, merryfarms: v } })} />
+          <Area label="Description on NivaJoyNithin" value={d.description?.nivajoynithin ?? ""}
+            onChange={(v) => set({ description: { ...d.description, nivajoynithin: v } })} />
+          <Field label="Tags (separated by commas)" value={(d.tags ?? []).join(", ")}
+            onChange={(v) => set({ tags: v.split(",").map((t) => t.trim()).filter(Boolean) })} />
+          <p className="text-xs text-muted">{(d.tags ?? []).join(",").length} of 500 characters. Every description ends with &quot;{footer()}&quot;.</p>
+        </div>
+      </Card>
+
+      <div className="flex items-center gap-2">
         <Button disabled={!draft || busy} onClick={async () => {
           setBusy(true)
           const latest = (await link.readJson<Edit>(name)) ?? {}
@@ -34,20 +94,50 @@ export function DetailsCard({ id }: { id: string }) {
           await reload()
           setDraft(null)
           setBusy(false)
-        }}>Save</Button>
-        {draft && <span className="text-sm font-semibold text-amber-700">not saved</span>}
+          toast("Details saved")
+        }}>Save details</Button>
+        {draft && <><span className="text-sm font-semibold text-amber-700">not saved</span><Button kind="ghost" onClick={() => setDraft(null)}>Undo</Button></>}
       </div>
-      <p className="mt-2 text-xs text-muted">
-        The Tamil title is also drawn on the long video&apos;s thumbnail (rebuild to update it). Every description ends with
-        &quot;© {new Date().getFullYear()} Merry Frames. All rights reserved. Please do not re-upload.&quot;, added when the video is sent to YouTube.
-      </p>
-    </Card>
+      <p className="text-xs text-muted">Titles, day, strap and the chosen thumbnail show in the next build (Edit → Rebuild).</p>
+    </>
+  )
+}
+
+function Thumbs({ id, build, chosen, onChoose }: { id: string; build: Build | null; chosen: number; onChoose: (n: number) => void }) {
+  const link = useLink()
+  const [urls, setUrls] = useState<Record<string, string>>({})
+  const files = (build?.files ?? []).filter((f) => /^merryfarms-thumbnail-\d\.png$/.test(f))
+  useEffect(() => {
+    ;(async () => {
+      const out: Record<string, string> = {}
+      for (const f of files) out[f] = `${await link.fileUrl(`episodes/${id}/out/${f}`)}${link.kind === "local" ? `?v=${build?.version}` : ""}`
+      setUrls(out)
+    })()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [build?.version, link, id])
+  if (!files.length) return <p className="text-sm text-muted">Three choices appear here after the next build of the long video.</p>
+  return (
+    <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+      {files.map((f) => {
+        const n = Number(f.match(/-(\d)\.png$/)![1])
+        return (
+          <button key={f} type="button" onClick={() => onChoose(n)} aria-pressed={chosen === n}
+            className={`overflow-hidden rounded-xl border-4 ${chosen === n ? "border-brand" : "border-transparent"}`}>
+            {urls[f] && (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={urls[f]} alt={`Choice ${n}`} className="w-full" />
+            )}
+            <span className="block bg-white py-1 text-sm font-semibold">{chosen === n ? "✓ Chosen" : `Choice ${n}`}</span>
+          </button>
+        )
+      })}
+    </div>
   )
 }
 
 function Field({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
   return (
-    <label className="block">
+    <label className="mt-2 block">
       <span className="text-sm font-semibold">{label}</span>
       <input value={value} onChange={(e) => onChange(e.target.value)} className="mt-1 w-full rounded-xl border border-line px-3 py-2" />
     </label>
@@ -58,7 +148,7 @@ function Area({ label, value, onChange }: { label: string; value: string; onChan
   return (
     <label className="block">
       <span className="text-sm font-semibold">{label}</span>
-      <textarea value={value} onChange={(e) => onChange(e.target.value)} rows={4} className="mt-1 w-full rounded-xl border border-line px-3 py-2" />
+      <textarea value={value} onChange={(e) => onChange(e.target.value)} rows={7} className="mt-1 w-full rounded-xl border border-line px-3 py-2 text-sm" />
     </label>
   )
 }

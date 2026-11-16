@@ -48,7 +48,10 @@ export interface Edit {
   voice?: { name?: string; rate?: string }
   long?: { segments: Segment[] }
   short?: { segments: Segment[] }
-  thumbnail?: { segment?: number; at?: number }
+  thumbnail?: { segment?: number; at?: number; choice?: number }
+  day?: number
+  hook?: boolean
+  strap?: string
   request?: string // the Claude suggestion this edit came from
   crisp?: boolean
   description?: { merryfarms?: string; nivajoynithin?: string }
