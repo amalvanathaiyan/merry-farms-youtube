@@ -13,9 +13,10 @@ export function episodeId(name: string, day: string): string {
   return `${day}-${slug || "video"}-${Math.random().toString(36).slice(2, 5)}`
 }
 
-export async function createEpisode(link: Link, name: string, day: string, clips: string[], context: string) {
+export async function createEpisode(link: Link, name: string, day: string, clips: string[], context: string,
+  target?: EpisodeInfo["target"]) {
   const id = episodeId(name, day)
-  const info: EpisodeInfo = { id, name, clips, context, created: now() }
+  const info: EpisodeInfo = { id, name, clips, context, created: now(), ...(target ? { target } : {}) }
   await link.writeJson(`episodes/${id}/episode.json`, info)
   await newJob(link, id, "analyse") // pictures and the best stretch of each clip, no AI
   return id

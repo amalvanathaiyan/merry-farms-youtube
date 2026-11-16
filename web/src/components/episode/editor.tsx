@@ -5,7 +5,7 @@ import { Volume2 } from "lucide-react"
 import { useState } from "react"
 import { Button, Card } from "@/components/ui"
 import { useJson, useLink } from "@/lib/app-context"
-import type { Job } from "@/lib/link"
+import { newJob, type Job } from "@/lib/link"
 import { VOICES, type Analysis, type Edit, type EpisodeInfo, type Segment, type Suggestion } from "@/lib/types"
 
 const WORDS_PER_SECOND = 1.5 // Pallavi and Valluvar speak about 1.5–1.6 Tamil words a second
@@ -30,7 +30,7 @@ export function EditorCard({ id, info, analyses, jobs, onRebuild }: {
   const save = async () => {
     if (!draft) return
     const latest = (await link.readJson<Edit>(name)) ?? {} // keep what the Details tab saved meanwhile
-    await link.writeJson(name, { ...latest, voice: draft.voice, long: draft.long, short: draft.short, request: draft.request })
+    await link.writeJson(name, { ...latest, voice: draft.voice, long: draft.long, short: draft.short, request: draft.request, crisp: draft.crisp })
     await reload()
     setDraft(null)
   }
@@ -75,6 +75,12 @@ export function EditorCard({ id, info, analyses, jobs, onRebuild }: {
         </label>
       </div>
 
+      <label className="mt-4 flex cursor-pointer items-start gap-3 rounded-xl bg-cream p-3">
+        <input type="checkbox" checked={edit.crisp !== false} onChange={(ev) => change((e) => { e.crisp = ev.target.checked })} className="mt-1 size-6 shrink-0" />
+        <span><span className="font-semibold">Make it crisp</span><br />
+          <span className="text-sm text-muted">Steadies shaky pieces, brightens dark ones, sharpens a little, cleans background noise and lowers the clip&apos;s sound while the voice speaks.</span></span>
+      </label>
+
       {(["short", "long"] as const).map((kind) => (edit[kind] || draft) && (
         <Pieces key={kind} kind={kind} segs={edit[kind]?.segments ?? []} clips={info.clips} analyses={analyses}
           onChange={(segs) => change((e) => { if (segs.length) e[kind] = { segments: segs }; else delete e[kind] })} />
@@ -88,6 +94,7 @@ export function EditorCard({ id, info, analyses, jobs, onRebuild }: {
           setBusy(false)
         }}>{building ? "Building…" : draft ? "Save and rebuild" : "Rebuild"}</Button>
         {draft && <Button kind="ghost" onClick={() => setDraft(null)}>Undo changes</Button>}
+        {!draft && !building && <RetrimButton onRetrim={() => newJob(link, id, "build", { fresh: "1" }).then(() => undefined)} />}
       </div>
     </Card>
   )
@@ -103,7 +110,7 @@ function Pieces({ kind, segs, clips, analyses, onChange }: {
     s.splice(i + d, 0, x)
     onChange(s)
   }
-  const total = segs.reduce((t, s) => t + Math.max(s.out - s.in, words(s.line) / WORDS_PER_SECOND + 0.65), 0)
+  const total = segs.reduce((t, s) => t + Math.max((s.out - s.in) / (s.speed || 1), words(s.line) / WORDS_PER_SECOND + 0.65), 0)
   return (
     <div className="mt-6">
       <div className="flex items-baseline justify-between">
@@ -114,7 +121,7 @@ function Pieces({ kind, segs, clips, analyses, onChange }: {
       </div>
       <ol className="mt-2 space-y-3">
         {segs.map((s, i) => {
-          const secs = s.out - s.in
+          const secs = (s.out - s.in) / (s.speed || 1)
           const need = words(s.line) / WORDS_PER_SECOND
           const max = analyses[s.src]?.seconds
           return (
@@ -142,12 +149,20 @@ function Pieces({ kind, segs, clips, analyses, onChange }: {
                 <span className={need > secs + 0.5 ? "text-amber-700" : "text-muted"}>
                   {s.line ? `${words(s.line)} words ≈ ${need.toFixed(1)} s of voice${need > secs + 0.5 ? " (longer than the clip: its last picture is held)" : ""}${/\[.*?\]/.test(s.line) ? " · fill in the [brackets]" : ""}` : ""}
                 </span>
+                <span className="flex flex-wrap items-center gap-3">
+                <label className="flex items-center gap-1 text-muted">speed
+                  <select value={String(s.speed ?? 1)} onChange={(e) => set(i, { speed: Number(e.target.value) })}
+                    className="rounded-lg border border-line bg-white px-1 py-0.5">
+                    {[0.5, 1, 1.5, 2, 3, 4].map((v) => <option key={v} value={v}>{v === 1 ? "normal" : `${v}×`}</option>)}
+                  </select>
+                </label>
                 <label className="flex items-center gap-1 text-muted">clip sound
                   <select value={String(s.clip_volume ?? (s.line ? 0.25 : 1))} onChange={(e) => set(i, { clip_volume: Number(e.target.value) })}
                     className="rounded-lg border border-line bg-white px-1 py-0.5">
                     {[0, 0.25, 0.5, 1].map((v) => <option key={v} value={v}>{v === 0 ? "off" : v === 1 ? "full" : `${v * 100}%`}</option>)}
                   </select>
                 </label>
+                </span>
               </div>
             </li>
           )
@@ -191,5 +206,18 @@ function ListenButton({ voice }: { voice: string }) {
     }} className="flex shrink-0 items-center gap-1.5 rounded-xl border-2 border-line bg-white px-3 font-semibold disabled:opacity-60">
       <Volume2 className="size-5 text-brand" aria-hidden /> {playing ? "Playing" : "Listen"}
     </button>
+  )
+}
+
+/** Throws away the pieces and lets the laptop trim the clips again (titles, voice and descriptions are kept). */
+function RetrimButton({ onRetrim }: { onRetrim: () => Promise<void> }) {
+  const [asking, setAsking] = useState(false)
+  if (!asking) return <Button kind="ghost" onClick={() => setAsking(true)}>Trim again automatically</Button>
+  return (
+    <span className="flex flex-wrap items-center gap-2 rounded-xl bg-amber-50 p-2 text-sm">
+      Your pieces and lines are replaced by a new automatic trim.
+      <Button small onClick={async () => { await onRetrim(); setAsking(false) }}>Yes, trim again</Button>
+      <Button small kind="ghost" onClick={() => setAsking(false)}>Cancel</Button>
+    </span>
   )
 }

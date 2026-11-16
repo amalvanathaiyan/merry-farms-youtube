@@ -26,6 +26,11 @@ function NewVideo() {
   const [step, setStep] = useState<1 | 2>(1)
   const [name, setName] = useState("")
   const [context, setContext] = useState("")
+  const [shortLen, setShortLen] = useState(40)
+  const [longLen, setLongLen] = useState(240)
+  const chosen = Object.values(clips?.days ?? {}).flat().filter((c) => picked.includes(c.src))
+  const hasShort = chosen.some((c) => c.orientation === "portrait")
+  const hasLong = chosen.some((c) => c.orientation !== "portrait")
   const [busy, setBusy] = useState(false)
   const days = Object.entries(clips?.days ?? {})
   const toggle = (src: string) => setPicked((p) => (p.includes(src) ? p.filter((x) => x !== src) : [...p, src]))
@@ -33,7 +38,8 @@ function NewVideo() {
   const build = async () => {
     setBusy(true)
     const day = picked[0].split(":")[1].split("/")[0]
-    const id = await createEpisode(link, name.trim() || `Video ${dayLabel(day)}`, day, picked, context.trim())
+    const id = await createEpisode(link, name.trim() || `Video ${dayLabel(day)}`, day, picked, context.trim(),
+      { short: shortLen, long: longLen })
     await newJob(link, id, "build") // no edit yet: the laptop makes a plain one (each clip once, its best part)
     toast("Sent to the laptop: building your video", "info")
     router.push(`/episodes/${id}`)
@@ -72,6 +78,15 @@ function NewVideo() {
               <input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Feeders are ready" autoFocus
                 className="mt-1 w-full rounded-xl border border-line px-3 py-3 text-lg" />
             </label>
+            {hasShort && (
+              <Choice label="Length of the Short" value={shortLen} onChange={setShortLen}
+                options={[[30, "30 s"], [40, "40 s"], [60, "1 min"]]} />
+            )}
+            {hasLong && (
+              <Choice label="Length of the long video" value={longLen} onChange={setLongLen}
+                options={[[120, "2 min"], [240, "4 min"], [360, "6 min"], [600, "10 min"]]} />
+            )}
+            <p className="text-xs text-muted">The laptop keeps the moving and talking parts and drops dark, shaky and still stretches to fit. Short clips are used whole.</p>
             <label className="block">
               <span className="font-semibold">What happened <span className="font-normal text-muted">(optional)</span></span>
               <textarea value={context} onChange={(e) => setContext(e.target.value)} rows={3}
@@ -132,5 +147,21 @@ function BottomBar({ children }: { children: React.ReactNode }) {
     <div className="fixed inset-x-0 bottom-[76px] z-10 border-t border-line bg-cream/95 backdrop-blur lg:bottom-0">
       <div className="mx-auto flex max-w-3xl items-center justify-between gap-2 px-4 py-3">{children}</div>
     </div>
+  )
+}
+
+function Choice({ label, value, onChange, options }: {
+  label: string; value: number; onChange: (v: number) => void; options: [number, string][]
+}) {
+  return (
+    <fieldset>
+      <legend className="font-semibold">{label}</legend>
+      <div className="mt-1 grid gap-2" style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}>
+        {options.map(([v, text]) => (
+          <button key={v} type="button" onClick={() => onChange(v)} aria-pressed={value === v}
+            className={`min-h-11 rounded-xl border-2 font-semibold ${value === v ? "border-brand bg-brand text-white" : "border-line bg-white"}`}>{text}</button>
+        ))}
+      </div>
+    </fieldset>
   )
 }

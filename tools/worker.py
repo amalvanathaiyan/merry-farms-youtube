@@ -154,9 +154,15 @@ def do_build(link: Link, job: dict, cfg: dict, progress) -> str:
     ep = job["episode"]
     local = HOME / "episodes" / ep
     edit = link.read_json(f"episodes/{ep}/edit.json")  # JSON is data in every link, not a file
-    if not edit:
-        progress("making a plain edit (no AI)")
-        edit = plain_edit(link, job, progress)
+    fresh = job.get("params", {}).get("fresh")
+    if not edit or fresh:
+        progress("trimming the clips automatically (no AI)")
+        new = plain_edit(link, job, progress)
+        if edit and fresh:  # keep what people wrote; only the pieces are new
+            for k in ("title", "voice", "description", "tags", "crisp", "thumbnail"):
+                if k in edit:
+                    new[k] = edit[k]
+        edit = new
         link.write_json(f"episodes/{ep}/edit.json", edit)
     if edit.get("crisp", True):  # mark which pieces need steadying or lifting, from each clip's analysis
         progress("checking which pieces need cleaning up")

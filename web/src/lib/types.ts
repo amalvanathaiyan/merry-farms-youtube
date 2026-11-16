@@ -39,6 +39,8 @@ export interface Segment {
   out: number
   line?: string
   clip_volume?: number
+  speed?: number
+  fix?: { stabilize?: boolean; brighten?: boolean }
 }
 
 export interface Edit {
@@ -48,6 +50,7 @@ export interface Edit {
   short?: { segments: Segment[] }
   thumbnail?: { segment?: number; at?: number }
   request?: string // the Claude suggestion this edit came from
+  crisp?: boolean
   description?: { merryfarms?: string; nivajoynithin?: string }
   tags?: string[]
 }
@@ -66,6 +69,8 @@ export interface EpisodeInfo {
   created: string
   plan_day?: number
   status?: "editing" | "ready" | "uploaded"
+  /** Target lengths in seconds for the automatic trim. */
+  target?: { short?: number; long?: number }
   ready_at?: string
   archived?: { at: string; laptop: string; folder: string }
   /** Planned publish time per channel (local date and time, "2026-11-20T18:00"). */
