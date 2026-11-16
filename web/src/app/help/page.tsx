@@ -12,10 +12,13 @@ const TOPICS: { title: string; body: React.ReactNode }[] = [
         <li><b>Joy uploads</b> the clips to Google Drive: Drive app (Merry Farms account) → Merry-Farms-Clips → the day&apos;s folder →
           <b> + → Upload</b>, chosen from the camera folder. Never share clips from WhatsApp or the gallery: that shrinks them.</li>
         <li>The laptop sees the new clips by itself within a few minutes. They appear under <b>Drive → Not used</b>.</li>
-        <li>Press <b>New video</b>, tap the clips, give it a name, press <b>Build video</b>. The laptop makes it for both channels
-          (about 2–3 minutes for a Short).</li>
-        <li>Open the video, <b>Watch</b> it. If something should change, use <b>Edit</b>, then <b>Save and rebuild</b>.</li>
-        <li>When it is right, press <b>Ready to upload</b>. It moves to the <b>Upload list</b>, where you choose when it goes out.</li>
+        <li>Press <b>New video</b>, tap the clips, choose the length, give it a name, press <b>Build video</b>. The laptop trims the
+          clips by itself (keeps the moving and talking parts) and makes a quick <b>draft</b> for both channels (about a minute
+          for a Short).</li>
+        <li>Open the video, <b>Watch</b> the draft. To change it, use <b>Edit</b> → <b>Open the editor</b>, then <b>Save and build a draft</b>.</li>
+        <li>Fill <b>Details</b> (titles, day, thumbnail, descriptions and tags: <b>Fill in automatically</b> does most of it).</li>
+        <li>When it is right, press <b>Ready to upload</b>. The laptop makes the <b>full quality</b> once (1440p, steadied, cleaned)
+          and the video waits in the <b>Upload list</b>, where you choose when it goes out.</li>
       </ol>
     ),
   },
@@ -32,6 +35,32 @@ const TOPICS: { title: string; body: React.ReactNode }[] = [
     ),
   },
   {
+    title: "The editor",
+    body: (
+      <ul className="space-y-1.5">
+        <li>It plays the real clip (a small copy). <b>Play piece</b> plays just the chosen piece; <b>−1 s</b> / <b>+1 s</b> move a little.</li>
+        <li><b>Start here</b> and <b>End here</b> set the piece&apos;s start and end where the video is now. <b>Split here</b> cuts it in two.</li>
+        <li>The strip under the player shows the pieces in order, as wide as they are long. Tap one to choose it; move it
+          earlier or later, copy or remove it with the buttons above its settings. <b>+</b> adds a piece from another clip.</li>
+        <li>For each piece: the Tamil <b>voice-over line</b> (<b>Hear it</b> plays it in a few seconds), <b>text on screen</b>,
+          <b>speed</b> (slow motion to 4× fast) and how loud the clip&apos;s own sound is.</li>
+        <li><b>Save</b> keeps the changes; <b>Save and build a draft</b> also asks the laptop for a new version to watch.</li>
+      </ul>
+    ),
+  },
+  {
+    title: "Crisp picture and sound",
+    body: (
+      <ul className="space-y-1.5">
+        <li><b>Make it crisp</b> (in Edit, on by default): shaky pieces are steadied, dark ones brightened and cleaned, everything
+          sharpened a little; background noise is reduced and the clip&apos;s sound goes quiet while the voice speaks.</li>
+        <li>Drafts are 720p so they are quick; the full quality (long videos at 1440p, which YouTube shows sharper) is made once,
+          when you press <b>Ready to upload</b>.</li>
+        <li><b>Trim again automatically</b> (in Edit) throws the pieces away and lets the laptop choose again, keeping titles and details.</li>
+      </ul>
+    ),
+  },
+  {
     title: "Editing a video",
     body: (
       <ul className="space-y-1.5">
@@ -40,7 +69,9 @@ const TOPICS: { title: string; body: React.ReactNode }[] = [
         <li><b>Edit</b>: choose the voice and its speed; for each piece, which clip, from which second to which second, and the Tamil
           voice-over line. Empty line = the clip keeps its own sound. Under each line it shows how long the voice takes; if longer
           than the clip, the last picture is held.</li>
-        <li><b>Details</b>: the titles (Tamil and English), a description for each channel, and tags, as YouTube will show them.</li>
+        <li><b>Details</b>: titles, the batch day (a badge on the thumbnail), one of three thumbnails, whether the long video starts
+          with its best moment, the name strap, a description for each channel and tags. <b>Fill in automatically</b> writes the
+          descriptions (with chapters and the copyright line) and tags from templates.</li>
         <li>Every change is only kept after <b>Save</b>; <b>Save and rebuild</b> makes a new version.</li>
       </ul>
     ),
