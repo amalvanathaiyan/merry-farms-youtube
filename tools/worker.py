@@ -26,6 +26,7 @@ the same folder; everything shared is in the link. Job types so far:
             (one video; or params which=uploaded for all on YouTube). Also automatic: every storage report cleans up
             when the link or Drive passes 80 % (settings.json storage.auto/start), oldest first, only videos already
             on YouTube or archived
+    voice   voice one line now for the editor (params text, voice, rate) → episodes/<id>/voice/<hash>.mp3
     answer  read the pasted manual answer (episodes/<id>/claude/<request>/answer.txt, params request=...) and
             make the suggestion from it
 
@@ -51,7 +52,7 @@ from analyse import analyse
 from common import ROOT, ffmpeg
 from link import Link, now, open_link
 
-VERSION = "0.5"
+VERSION = "0.6"
 HOME = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "MerryFarmsWorker"
 CONFIG = HOME / "config.json"
 HEARTBEAT = 20
@@ -145,10 +146,47 @@ def do_scan(link: Link, job: dict | None, cfg: dict) -> str:
                 c["thumb"] = name
             except Exception as e:
                 log("  no picture for", c["name"], e)
+    for day, items in data["days"].items():  # small copies for the editor (play the real clip on the phone)
+        for c in items:
+            if c.get("proxy") or not base:
+                continue
+            try:
+                c["proxy"] = make_proxy(link, base / day / c["name"], day)
+            except Exception as e:
+                log("  no small copy for", c["name"], e)
     data.update(scanned_by=cfg["name"], scanned=now())
     link.write_json("clips.json", data)
     n = sum(len(v) for v in data["days"].values())
     return data.get("error") or f"{n} clips in {len(data['days'])} days"
+
+
+def make_proxy(link: Link, clip: Path, day: str) -> str:
+    """A 360p copy of a clip (about 1 MB per 20 s) so the editor can play it on a phone; same timing as the clip."""
+    local = HOME / "proxies" / day / (clip.stem + ".mp4")
+    local.parent.mkdir(parents=True, exist_ok=True)
+    ffmpeg("-i", str(clip), "-vf", "scale='if(gt(iw,ih),-2,360)':'if(gt(iw,ih),360,-2)',fps=24", "-c:v", "libx264",
+           "-preset", "veryfast", "-crf", "30", "-c:a", "aac", "-b:a", "64k", "-ac", "1", "-movflags", "+faststart",
+           str(local))
+    name = f"proxies/{day}/{local.name}"
+    link.put_file(local, name)
+    return name
+
+
+def do_voice(link: Link, job: dict, cfg: dict, progress) -> str:
+    """Voice one line now, so it can be heard in the editor before building (params text, voice, rate)."""
+    import make_video
+    params = job.get("params", {})
+    text = (params.get("text") or "").strip()
+    if not text:
+        raise RuntimeError("no line to voice")
+    work = HOME / "voices-lines"
+    work.mkdir(parents=True, exist_ok=True)
+    mp3, secs = make_video.voice_line(text, {"name": params.get("voice", "pallavi"), "rate": params.get("rate", "+0%")}, work)
+    name = f"episodes/{job['episode']}/voice/{mp3.name}"
+    link.put_file(mp3, name)
+    job["voice_file"] = name
+    job["voice_seconds"] = round(secs, 2)
+    return f"{secs:.1f} s of voice"
 
 
 def do_build(link: Link, job: dict, cfg: dict, progress) -> str:
@@ -552,7 +590,7 @@ def do_clear(link: Link, job: dict, cfg: dict, progress) -> str:
 
 HANDLERS = {"scan": lambda link, job, cfg, progress: do_scan(link, job, cfg), "build": do_build,
             "analyse": do_analyse, "suggest": do_suggest, "answer": do_answer, "storage": do_storage, "clear": do_clear,
-            "archive": do_archive}
+            "archive": do_archive, "voice": do_voice}
 
 
 class Worker:

@@ -14,6 +14,7 @@ export interface ClipInfo {
   audio?: boolean
   warnings: string[]
   thumb?: string // link name of a small picture
+  proxy?: string // link name of a small 360p copy for the editor
 }
 
 export interface ClipsFile {
@@ -41,6 +42,8 @@ export interface Segment {
   clip_volume?: number
   speed?: number
   fix?: { stabilize?: boolean; brighten?: boolean }
+  text?: string // words on screen for the piece's first 4 s
+  label?: string // chapter name
 }
 
 export interface Edit {

@@ -1,7 +1,8 @@
 "use client"
 /* Edit: the voice, and for the long video and the Short the clip pieces in order, each with its trim and its Tamil
  * voice-over line. Only changes edit.json; "Save and rebuild" asks the laptop for a new version. */
-import { Volume2 } from "lucide-react"
+import { Clapperboard, Volume2 } from "lucide-react"
+import Link from "next/link"
 import { useState } from "react"
 import { Button, Card } from "@/components/ui"
 import { useJson, useLink } from "@/lib/app-context"
@@ -46,6 +47,10 @@ export function EditorCard({ id, info, analyses, jobs, onRebuild }: {
 
   return (
     <Card title="Edit" right={draft ? <span className="text-sm font-semibold text-amber-700">not saved</span> : null}>
+      <Link href={`/episodes/${id}/editor`} className="mb-4 flex min-h-14 items-center justify-center gap-2 rounded-2xl bg-brand px-4 text-lg font-bold text-white hover:bg-brand-dark">
+        <Clapperboard className="size-6" aria-hidden /> Open the editor
+      </Link>
+      <p className="-mt-2 mb-3 text-sm text-muted">The editor plays the real clips: trim by watching, split, reorder, hear each line, add text on screen. Quick changes can also be made below.</p>
       {newSuggestion && (
         <div className="mb-4 flex flex-wrap items-center gap-2 rounded-xl bg-violet-50 p-3 text-sm">
           Claude wrote a version with voice-over lines.

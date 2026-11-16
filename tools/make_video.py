@@ -23,6 +23,7 @@ line for each. Everything else comes from the channels' folders: opening, ending
 - `clip_volume`: the clip's own sound under the voice (default 0.5 with a line and crisp on, dipping further while the
   voice speaks; 0.25 with crisp off; 1.0 without a line).
 - `speed` (per segment, 0.25–4): slow motion or fast forward; the voice is never sped up.
+- `text` (per segment): words on screen, top middle, for the first 4 s of the piece.
 - `fix` (per segment): {"stabilize": true, "brighten": true}; set by the worker from the clip's analysis.
 - `crisp` (default true): the clean-up above, light sharpening, background-noise removal and ducking; final videos at
   high quality (CRF 18); long videos exported at 1440p so YouTube shows them sharper.
@@ -287,6 +288,23 @@ def add_mark(ass: Path, text: str, kind: str, seconds: float, w: int, h: int) ->
     ass.write_text(s, encoding="utf-8")
 
 
+def add_captions(ass: Path, items: list[tuple[float, float, str]], kind: str) -> None:
+    """Text on screen for a piece (a label or a short title), top middle, for up to 4 s from the piece's start."""
+    size = 54 if kind == "long" else 64
+    style = (f"Style: Caption,Baloo Thambi 2,{size},&H00FFFFFF,&H00FFFFFF,&H00000000,&H90102A18,1,0,0,0,100,100,0,0,3,16,0,"
+             f"8,60,60,{70 if kind == 'long' else 260},1\n")
+    s = ass.read_text(encoding="utf-8")
+    if "Style: Caption" not in s:
+        s = s.replace("\n[Events]", style + "\n[Events]", 1)
+    for a, b, text in items:
+        s += f"Dialogue: 3,{ts(a)},{ts(b)},Caption,,0,0,0,," + "{\\fad(200,200)}" + text + "\n"
+    ass.write_text(s, encoding="utf-8")
+
+
+def ts(t: float) -> str:
+    return f"{int(t // 3600)}:{int(t // 60 % 60):02}:{t % 60:05.2f}"
+
+
 def add_strap(ass: Path, text: str, w: int, h: int) -> None:
     """A name strap for the first seconds of the long video ("நாள் 10 · Feeders are ready"), bottom left."""
     style = (f"Style: Strap,Baloo Thambi 2,46,&H00FFFFFF,&H00FFFFFF,&H00000000,&HB0203038,1,0,0,0,100,100,0,0,3,18,0,"
@@ -305,11 +323,13 @@ def build_body(kind: str, part: dict, voice: dict, out_dir: Path, work: Path, ma
     Returns the body, its subtitles and where each piece starts in it (for chapters)."""
     w, h = SIZES[kind]
     limit = 42 if kind == "long" else 26
-    files, cues, t, starts = [], [], 0.0, []
+    files, cues, t, starts, captions = [], [], 0.0, [], []
     for i, seg in enumerate(part["segments"]):
         f, length, vlen = build_segment(i, seg, kind, voice, work, crisp)
         files.append(f)
         starts.append(t)
+        if (seg.get("text") or "").strip():
+            captions.append((t + 0.2, t + min(length, 4.0), seg["text"].strip()))
         if vlen:
             pieces = chunks(seg["line"], limit)
             total = sum(len(p) for p in pieces)
@@ -327,8 +347,10 @@ def build_body(kind: str, part: dict, voice: dict, out_dir: Path, work: Path, ma
     write_srt(cues, srt)
     body = work / f"{kind}-body.mp4"
     vf = "null"
-    if cues or mark or strap:
+    if cues or mark or strap or captions:
         ass = srt_to_ass(srt, work / f"{kind}.ass", w, h)
+        if captions:
+            add_captions(ass, captions, kind)
         if mark:
             add_mark(ass, mark, kind, duration(joined), w, h)
         if strap and kind == "long":
