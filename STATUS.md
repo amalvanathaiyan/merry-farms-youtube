@@ -26,8 +26,12 @@ ordering or selling for now.
 ## Decided
 
 - One shoot feeds both channels; each video is built twice with its own opening, ending and watermark.
-- The app is a **separate PWA on the laptop** (not part of Farm For You): clips copied to a laptop folder, picked in
-  the app, edited and output on the same laptop, published to YouTube from it (upload, schedule, pause, delete).
+- **App (16 Nov 2026, replaces "PWA on the laptop"): plan in `docs/app-plan.md`.** A PWA on **Vercel** where people do
+  everything (shoot plan, pick clips from Drive, review or type the voice-over script, choose a voice, preview, feedback,
+  approve and schedule); the **laptop is a background worker** (analysis, voice-over, editing, upload). They talk
+  through files in the Merry Farms Drive. **Free tools only:** scripts suggested by Claude Code in headless mode on the
+  existing plan; voices from Azure Speech free tier, Google Cloud TTS free amount, Indic Parler-TTS and IndicF5 (laptop).
+  ElevenLabs (Mandira) not used: its free plan has no commercial licence.
 - **LOCKED (15 Nov 2026): clips travel by a shared Google Drive folder.** All in the **Merry Farms Google account** (decided 15 Nov 2026): Joy adds
   that account to the Drive app on her phone and uploads the day's clips (Wi-Fi, original quality) into `Merry-Farms-Clips/dayNN`;
   Google Drive for desktop on the laptop, signed in to the same account, syncs it; the app sorts clips by recording time
@@ -40,8 +44,8 @@ ordering or selling for now.
 ## Next
 
 1. **Openings and endings: BUILT 15 Nov 2026** (`tools/build_animations.cjs`, needs puppeteer-core in `resources/node`; HTML sources in each channel's `animations/`, MP4s rebuilt from them; silent for now, sounds to add). Planned in `docs/animations.md` (ending words for both: நன்றி! / Thanks for watching / See you next time). Merry Farms tagline: எங்கள் பண்ணைப் பயணம் · Our farm journey (banner rebuilt 15 Nov 2026).
-2. One command that turns a clips folder + script into both finished videos, Shorts and thumbnails.
-3. The laptop PWA, then publishing through the YouTube Data API.
+2. Render command: clips + `edit.json` → both finished videos, Short and thumbnails (phase 1 of `docs/app-plan.md`).
+3. Laptop worker, then the PWA on Vercel, then publishing (phases 2–4).
 
 ## Waiting on people
 
@@ -50,3 +54,5 @@ ordering or selling for now.
 - Merry Farms channel: upload art, watermark, Managers, phone verification (steps in the feasibility study).
 - Upload the NivaJoyNithin art in YouTube Studio.
 - Decisions in the feasibility study: who approves videos.
+- Portrait or landscape filming for main shots (first clip was portrait).
+- Voice accounts: Azure free account; billing on for the Merry Farms Cloud project (Google TTS free amount, ₹0 budget alert); Hugging Face account accepting the AI4Bharat terms.
