@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next"
 import { Baloo_Thambi_2 } from "next/font/google"
 import { Shell } from "@/components/shell"
 import { AppProvider } from "@/lib/app-context"
+import { PALETTE_BOOT } from "@/lib/palette"
 import "./globals.css"
 
 // The channels' font; it has Tamil and Latin letters
@@ -17,7 +18,11 @@ export const viewport: Viewport = { themeColor: "#2f4f5f", width: "device-width"
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
+      <head>
+        {/* the colours chosen on this phone, applied before the page shows */}
+        <script dangerouslySetInnerHTML={{ __html: PALETTE_BOOT }} />
+      </head>
       <body className={`${baloo.variable} font-sans antialiased`}>
         <AppProvider>
           <Shell>{children}</Shell>

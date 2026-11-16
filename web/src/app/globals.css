@@ -1,27 +1,52 @@
 @import "tailwindcss";
 
-/* Merry Farms Studio: deep slate-teal on warm off-white, sage for "done" (decided 16 Nov 2026: rich but calm).
- * Token names are used across the app. */
+/* Merry Farms Studio colours. Six palettes, chosen per phone under Settings → Colours (src/lib/palette.ts);
+ * Slate Teal is the default. Components only use the tokens below (bg-brand, text-muted …). */
+:root {
+  --p-brand: #2f4f5f; --p-brand-dark: #243e4b; --p-soft: #e3ecef; --p-leaf: #5b7b5a; --p-leaf-dark: #4a6649;
+  --p-bg: #f7f6f3; --p-bar: #f1efe9; --p-ink: #1f2a30; --p-muted: #6b7378; --p-line: #e2ded6;
+}
+html[data-palette="farm-red"] {
+  --p-brand: #8c2f39; --p-brand-dark: #74252e; --p-soft: #f3e3e5; --p-leaf: #4f6f52; --p-leaf-dark: #405b43;
+  --p-bg: #faf7f2; --p-bar: #f3eee6; --p-ink: #2a1d1f; --p-muted: #76686a; --p-line: #eadfd6;
+}
+html[data-palette="deep-forest"] {
+  --p-brand: #2e5339; --p-brand-dark: #24432d; --p-soft: #e2ece4; --p-leaf: #a07a2f; --p-leaf-dark: #866526;
+  --p-bg: #f6f5f0; --p-bar: #efede5; --p-ink: #1e2620; --p-muted: #68706a; --p-line: #e0ddd2;
+}
+html[data-palette="indigo-ink"] {
+  --p-brand: #3b4a7a; --p-brand-dark: #2f3c64; --p-soft: #e6e9f3; --p-leaf: #5e7f6e; --p-leaf-dark: #4c6859;
+  --p-bg: #f6f6f8; --p-bar: #efeff3; --p-ink: #1f2233; --p-muted: #6a6e7c; --p-line: #e0e0e8;
+}
+html[data-palette="aubergine"] {
+  --p-brand: #5b3a5e; --p-brand-dark: #4a2f4d; --p-soft: #efe6f0; --p-leaf: #6f8a5a; --p-leaf-dark: #5b7249;
+  --p-bg: #f8f6f6; --p-bar: #f1eded; --p-ink: #2a1f2b; --p-muted: #74697a; --p-line: #e6dee4;
+}
+html[data-palette="olive-brass"] {
+  --p-brand: #535b30; --p-brand-dark: #444b27; --p-soft: #eceee0; --p-leaf: #9a7a33; --p-leaf-dark: #80652a;
+  --p-bg: #f7f6ef; --p-bar: #f0eee4; --p-ink: #23251a; --p-muted: #6c6e60; --p-line: #e3e0d1;
+}
+
 @theme inline {
-  --color-brand: #2f4f5f;       /* main buttons, links, active tab */
-  --color-brand-dark: #243e4b;
-  --color-brand-soft: #e3ecef;  /* selected, highlights */
-  --color-leaf: #5b7b5a;        /* second action, "ready" */
-  --color-leaf-dark: #4a6649;
-  --color-cream: #f3f1ec;       /* sticky bars */
+  --color-brand: var(--p-brand);        /* main buttons, links, active tab */
+  --color-brand-dark: var(--p-brand-dark);
+  --color-brand-soft: var(--p-soft);    /* selected, highlights */
+  --color-leaf: var(--p-leaf);          /* second action, "ready" */
+  --color-leaf-dark: var(--p-leaf-dark);
+  --color-cream: var(--p-bar);          /* sticky bars */
   --color-card: #ffffff;
-  --color-ink: #1f2a30;
-  --color-muted: #6b7378;
-  --color-line: #e2ded6;
+  --color-ink: var(--p-ink);
+  --color-muted: var(--p-muted);
+  --color-line: var(--p-line);
   --font-sans: var(--font-baloo), system-ui, sans-serif;
 }
 
 html,
 body {
-  background: #f7f6f3;
-  color: #1f2a30;
+  background: var(--p-bg);
+  color: var(--p-ink);
 }
 
 input[type="checkbox"] {
-  accent-color: #2f4f5f;
+  accent-color: var(--p-brand);
 }

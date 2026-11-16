@@ -10,7 +10,7 @@ import type { ClaudeMonth, Laptop } from "@/lib/types"
 const ITEMS = [
   { href: "/plan", title: "Shooting plan", note: "What Joy films each day" },
   { href: "/clips", title: "Clip check", note: "Every clip in Drive, with quality warnings" },
-  { href: "/settings", title: "Settings", note: "Claude, voices and laptops" },
+  { href: "/settings", title: "Settings", note: "Colours, Claude and laptops" },
 ]
 
 export default function MorePage() {

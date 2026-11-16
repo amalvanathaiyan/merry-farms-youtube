@@ -1,5 +1,6 @@
 "use client"
 import { useState } from "react"
+import { ColoursCard } from "@/components/colours"
 import { Button, Card, fmtTokens, StateChip, timeAgo } from "@/components/ui"
 import { useApp, useJson, useLink, useWatch } from "@/lib/app-context"
 import { ageSeconds } from "@/lib/link"
@@ -25,6 +26,8 @@ export default function SettingsPage() {
 
   return (
     <>
+      <ColoursCard />
+
       <Card title={<span id="claude">Claude</span>}>
         <div className="space-y-3">
           <Toggle label="Use Claude at all" note="Off hides every Claude button; everything else still works."

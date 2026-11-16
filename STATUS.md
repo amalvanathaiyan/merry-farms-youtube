@@ -74,7 +74,8 @@ ordering or selling for now.
    (1. choose clips by picture, 2. name, Build: the laptop makes a plain edit itself, no AI), Upload list (videos
    marked "Ready to upload"; uploading is phase 4), More (plan, clip check, settings, laptops, Claude use). A video:
    steps Build → Check and edit → Ready to upload; tabs Watch / Edit (voice, pieces, Claude) / Details (titles,
-   descriptions, tags); one main action at the bottom. Worker: clip pictures in the clip check; build without an
+   descriptions, tags); one main action at the bottom. **Colours:** six calm palettes (Slate Teal default, Farm Red,
+   Deep Forest, Indigo Ink, Aubergine, Olive & Brass) under Settings → Colours, chosen per phone. Worker: clip pictures in the clip check; build without an
    edit makes a plain one.
 
 ## Waiting on people

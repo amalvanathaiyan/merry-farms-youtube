@@ -74,7 +74,7 @@ function Video() {
             const on = status.step === n && !done
             return (
               <li key={s} className="flex flex-1 items-center gap-1">
-                <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full ${done ? "bg-green-500 text-white" : on ? "bg-brand text-white" : "bg-slate-200 text-muted"}`}>
+                <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full ${done ? "bg-leaf text-white" : on ? "bg-brand text-white" : "bg-slate-200 text-muted"}`}>
                   {done ? "✓" : n}
                 </span>
                 <span className={on ? "text-ink" : "text-muted"}>{s}</span>
