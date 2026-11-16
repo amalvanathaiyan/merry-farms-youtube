@@ -68,7 +68,7 @@ ordering or selling for now.
    thumbnails), plan, settings (Claude automatic/model/AI off, monthly use, laptops). Works today in **local mode**
    (on a laptop, against the worker's link folder; tested end to end with the test worker: build v2 from the app,
    manual Claude answer pasted in the app). `npm run build` passes. **Still in phase 3:** the Supabase link for the
-   worker, Supabase project (created 16 Nov 2026; email sign-in), Vercel project (root `web`), plan.json from the 30-day plan,
+   worker, Supabase project "Merry Farms Studio" (created 16 Nov 2026, https://cwgjwbhjlxnlbhmyqlnn.supabase.co, org "Merry Farms Studio"; schema run, owner + worker members; email sign-in; locked when signed out: checked), Vercel project (root `web`), plan.json from the 30-day plan,
    "Ask Claude" to apply notes. Then publishing (phase 4).
 
 ## Waiting on people
