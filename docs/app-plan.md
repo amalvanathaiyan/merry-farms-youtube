@@ -83,16 +83,23 @@ Goal: a normal day's video needs **no Claude at all**. Claude is a button, not a
 - Every line you write or correct is saved to a phrase library per kind of shot (feeding, water, weighing …) and
   reused on later days.
 - Claude is still worth it for writing the **next month's shoot plan and Tamil lines**: about one session a month.
-- **Which Claude:** start with what the family already has; a subscription only if the usage limits are hit often.
-  - The laptop worker uses **Claude Code** (`claude -p`), which runs on the Claude account signed in on the laptop.
-    The free claude.ai plan does not include Claude Code, so this needs the account the owner already codes with;
-    the app's requests share its limits (they reset every few hours).
-  - **Free fallback, "copy mode":** the PWA prepares the request (frames and text) for pasting into a free claude.ai chat, and
-    the answer is pasted back. Manual, but costs nothing.
-  - When a limit is hit, the request waits and runs after the reset; the PWA says "Claude is resting until hh:mm"
-    and offers copy mode. If that happens often, consider a subscription.
-- Settings: an **"AI off"** switch (everything still works) and a count of Claude uses this month. When used: one
-  request per episode, small frames (one per clip), answer saved so the same clips are never analysed twice.
+- **Two ways to use Claude, chosen in Settings** (decided 16 Nov 2026):
+  - **Automatic** (switch on/off): the laptop worker sends the request through **Claude Code** (`claude -p`) on the
+    Claude account signed in on the laptop (the free claude.ai plan does not include Claude Code). The app's requests
+    share that account's limits, which reset every few hours.
+  - **Manual ("copy mode")**: the PWA prepares the request (frames and text) to copy into any claude.ai chat, including
+    the free plan, and has a box to paste the answer back. Costs nothing.
+- **When a feature needs Claude** ("Suggest lines", "Suggest title", "Ask Claude" on a note, the monthly shoot plan):
+  - Automatic **on** → it runs automatically. If the limit is reached, the request waits for the reset and the PWA
+    shows "Claude is resting until hh:mm", with a button to do it manually now instead.
+  - Automatic **off** → the PWA asks: **"Do it manually"** (opens copy mode) or **"Turn on automatic"** (switches it on
+    in Settings and runs it).
+  - The pasted or automatic answer goes through the same check before it changes `edit.json`, so both ways give the
+    same result.
+- Consider a Claude subscription only if automatic requests keep waiting for resets (the PWA counts them).
+- Settings also has an **"AI off"** switch (the buttons are hidden; everything else still works) and a count of
+  Claude uses this month. Each use is one request per episode with small frames (one per clip), and the answer is
+  saved so the same clips are never analysed twice.
 
 ## Voices (all free, all allowed on YouTube)
 
