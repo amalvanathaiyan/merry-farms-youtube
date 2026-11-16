@@ -9,24 +9,37 @@ Decided 16 Nov 2026. Replaces the earlier "PWA on the laptop" idea.
 - **The laptop does the heavy work** (analysis, voice-over, editing, rendering, uploading). Nobody needs to sit at it:
   it runs a background worker that starts with Windows.
 
-## How the parts talk: Google Drive
+## How the parts talk: two options, kept open
 
-Everything goes through the Merry Farms account's Drive. No server, no open ports, works from anywhere.
+**Google Drive always carries Joy's clips** to the laptop (`Merry-Farms-Clips/<day>/`, synced to
+`G:\My Drive\Merry-Farms-Clips`). For everything else between the PWA and the laptop (jobs, status, previews,
+feedback, approvals) there are two options. Both are free; we build whichever turns out easier and can switch later.
+
+| | **A. Supabase** (a second free project, separate from Farm For You) | **B. Google Drive** (folder `Merry-Farms-App/`) |
+|---|---|---|
+| Sign-in | Supabase sign-in, limited to the owner, Joy and Nithin | Google sign-in with limited Drive access (`drive.file` + Drive picker) |
+| Clip list in the PWA | the laptop sends it (new clips appear once the laptop has seen them) | the PWA reads Drive directly |
+| Progress | live ("analysing", "building v2", "ready") | the laptop checks Drive about every 20 s |
+| Previews | Supabase Storage, 1 GB: keep only the latest preview per video, delete after publishing | Drive (15 GB, shared with clips) |
+| Watch-outs | 2 free projects per account (Farm For You + this); a free project pauses after 7 days unused | Google's permission screens; slower updates |
+
+Both work with the laptop off for reviewing; new builds wait until it is back on. The PWA shows when the laptop was
+last seen.
+
+**To keep the choice open, the PWA and the laptop talk only through one small "link" layer** with the same
+operations in both options: list clips, send a job, report progress, save a file (`edit.json`, previews), read
+feedback and approvals. Option A or B is a setting, not a rewrite. What it stores, either way:
 
 ```
-Merry-Farms-Clips/<day>/        Joy's clips (uploaded from the camera folder with the Drive app)
-Merry-Farms-App/
-  plan/                         shoot plan, shot ticks
-  episodes/<id>/
-    job-*.json                  requests from the PWA (analyse, build, publish …)
-    analysis.json               what the laptop found in the clips
-    edit.json                   THE edit: clips, trims, order, voice lines, music, per-channel settings
-    preview-vN.mp4              720p previews (full-quality videos stay on the laptop)
-    feedback-vN.json            notes from the PWA
-  status.json                   laptop heartbeat ("last seen"), job progress
+plan                    shoot plan, shot ticks
+episodes/<id>/
+  jobs                  requests from the PWA (analyse, build, publish …) and their progress
+  analysis.json         what the laptop found in the clips
+  edit.json             THE edit: clips, trims, order, voice lines, music, per-channel settings
+  preview-vN.mp4        720p previews (full-quality videos stay on the laptop)
+  feedback-vN.json      notes from the PWA
+status                  laptop heartbeat ("last seen")
 ```
-
-The laptop checks Drive about every 20 s. If it is off, jobs wait; the PWA shows when it was last seen.
 
 **`edit.json` is the centre.** The suggested script, typed changes and feedback all only change this file; the laptop
 always builds the video from it the same way, so any version can be rebuilt.
@@ -35,21 +48,43 @@ always builds the video from it the same way, so any version can be rebuilt.
 
 1. **Shoot plan** (PWA): today's day number, shots to film, tips; Joy ticks shots. The plan's facts (birds, age,
    feed) feed the script.
-2. **Pick clips** (PWA): Google Drive picker → choose a day folder or clips → name the episode. Each clip is checked:
+2. **Pick clips** (PWA): clips listed by day → choose a day or single clips, for a plan day or a one-off video → name
+   the episode. Each clip is checked:
    resolution, bitrate, recording time, portrait/landscape, too dark/shaky.
-3. **Analyse** (laptop): ffmpeg scene changes and frames, faster-whisper for speech, loudness. Then **Claude Code in
-   headless mode** (`claude -p`, on the existing Claude plan, no API cost) reads the frames, transcript and the day's
-   plan and suggests: clip order and trims, the Short's best 30–50 s, Tamil voice-over lines timed to clips
+3. **Analyse** (laptop): ffmpeg scene changes and frames, faster-whisper for speech, loudness. Only when asked
+   ("Suggest lines"; see "Keeping AI use to a minimum"), **Claude Code in headless mode** (`claude -p`, on the existing
+   Claude plan, no API cost) reads the frames, transcript and the day's plan and suggests: clip order and trims, the Short's best 30–50 s, Tamil voice-over lines timed to clips
    ([bracketed] facts it can't see), titles/descriptions/tags for both channels, a thumbnail frame.
 4. **Script** (PWA): review line by line beside clip thumbnails; edit, add, delete, or type the whole script yourself.
    Choose the voice (list below), with samples to listen to.
-5. **Build** (laptop): voice-over, both channel versions, Short, thumbnails. A 720p preview goes to Drive.
+5. **Build** (laptop): voice-over, both channel versions, Short, thumbnails. A 720p preview is saved through the link layer.
 6. **Preview and feedback** (PWA): tabs per channel and Short; quick controls (trim, reorder, drop clip, voice speed,
-   music volume, edit a line) and notes pinned to a time ("at 0:42 …"), which Claude Code turns into `edit.json`
-   changes. Each round is a new version; compare versions.
+   music volume, edit a line) change `edit.json` directly; a free-typed note pinned to a time ("at 0:42 …") is turned
+   into `edit.json` changes by Claude Code when you press "Ask Claude". Each round is a new version; compare versions.
 7. **Publish** (PWA → laptop): approve, set date and time per channel; the laptop uploads as private with a publish
    time and sets the thumbnail (YouTube Data API, free quota). Video list: scheduled / live / paused (private) /
    delete. Afterwards the day's clips are cleared from Drive and its Trash.
+
+## Keeping AI use to a minimum
+
+Goal: a normal day's video needs **no Claude at all**. Claude is a button, not a step in the flow.
+
+| Step | Done without AI | Claude only when |
+|---|---|---|
+| Voice-over script | The shoot plan holds each day's shots and Tamil lines. The app fills the [bracketed] facts from a short form (day, birds, age, feed, weight) and puts each line on its shot's clip. | A clip matches no planned shot, or you press "Suggest lines" |
+| Matching clips to shots | Plan shot order + recording time; later, Joy tags clips to shots at upload (phase 5) | — |
+| Trims and timing | ffmpeg finds scene changes, dark and shaky parts; each clip is fitted to its voice line's length | — |
+| Short | The plan's "best shot" of the day, else the clip with the most movement | — |
+| Thumbnail | Sharpest, brightest frame of the best shot + the channel's brand template | — |
+| Titles, descriptions, tags | Templates per channel from the plan's day title, e.g. `நாள் {n}: {title_ta} · Day {n}: {title_en}` | You press "Suggest title" |
+| Feedback | Buttons and sliders change `edit.json` directly | A free-typed note sent with "Ask Claude" |
+| Family voices (NivaJoyNithin) | faster-whisper on the laptop (local, free) | — |
+
+- Every line you write or correct is saved to a phrase library per kind of shot (feeding, water, weighing …) and
+  reused on later days.
+- Claude is still worth it for writing the **next month's shoot plan and Tamil lines**: about one session a month.
+- Settings: an **"AI off"** switch (everything still works) and a count of Claude uses this month. When used: one
+  request per episode, small frames (one per clip), answer saved so the same clips are never analysed twice.
 
 ## Voices (all free, all allowed on YouTube)
 
@@ -60,7 +95,8 @@ always builds the video from it the same way, so any version can be rebuilt.
 | Indic Parler-TTS (AI4Bharat, Apache 2.0) | laptop | none (slow on CPU) | Jaya, Kavitha; voice described in words |
 | IndicF5 (AI4Bharat, MIT) | laptop | none | copies a voice from a short recording, **only with that person's permission** (e.g. Nithin or Joy) |
 
-Not used: ElevenLabs (Mandira) — the free plan has no commercial licence; Sarvam — free credit runs out once.
+ElevenLabs (Mandira, voice ID `IC6fkbI5BN65xFmhUCbY`): only for listening tests, not in published videos — the free
+plan is non-commercial and requires crediting ElevenLabs. Not used: Sarvam — free credit runs out once.
 edge-tts (current tool) gives the same Microsoft voices unofficially; it is replaced by Azure F0.
 
 In the PWA every voice has the same Tamil sample line to compare; each channel has a default voice, changeable per
@@ -68,15 +104,15 @@ video.
 
 ## Sign-in and keys
 
-- PWA: Google sign-in, each person separately; Drive access limited to files the app made or picked (`drive.file`
-  plus the picker), so Google does not need to review the app.
-- Laptop worker: signs in once as the Merry Farms account (Drive, YouTube). Tokens and voice keys encrypted on the
-  laptop, never in git or in the PWA.
+- PWA: each person signs in separately (option A: Supabase sign-in; option B: Google sign-in with `drive.file`).
+  Only the owner, Joy and Nithin are allowed.
+- Laptop worker: signs in once as the Merry Farms account (Drive, YouTube), plus the link layer's own key for option
+  A. Tokens and voice keys encrypted on the laptop, never in git or in the PWA.
 
 ## Build order
 
 1. **Render command** on the laptop: clips + `edit.json` → both channel videos, Short, thumbnails.
-2. **Laptop worker**: watches Drive, analyses clips, suggests the script (Claude Code headless), renders previews.
+2. **Laptop worker**: the link layer (option A or B), watches for jobs, analyses clips, suggests the script (Claude Code headless), renders previews.
 3. **PWA on Vercel**: shoot plan, clip picker, script and voice choice, preview and feedback.
 4. **Publishing**: upload, schedule, pause, delete, video list.
 5. Optional: Joy uploads through the PWA, tagging each clip to its shot, with a quality check at upload.
