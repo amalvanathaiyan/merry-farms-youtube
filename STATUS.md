@@ -87,6 +87,11 @@ ordering or selling for now.
    clear, archive jobs; clips found in the archive when no longer in Drive. Worker: clip pictures in the clip check; build without an
    edit makes a plain one.
 
+## Next big steps (plan: docs/editing-and-packaging.md)
+
+1. Long footage: automatic trim + crisp picture and sound. 2. YouTube packaging (thumbnails, hook, name strap,
+   descriptions with chapters, tags, playlists). 3. The rich editor. 4. Publishing (phase 4). 5. Tamil for the app.
+
 ## Waiting on people
 
 - **Supabase project "Merry Farms Studio" + Vercel project `merry-farms-studio`** (root `web`): steps in `docs/setup-supabase.md`.
