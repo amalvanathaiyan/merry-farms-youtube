@@ -1,26 +1,27 @@
 @import "tailwindcss";
 
-/* Merry Farms Studio: a calm blue theme (decided 16 Nov 2026). Token names are used across the app. */
+/* Merry Farms Studio: deep slate-teal on warm off-white, sage for "done" (decided 16 Nov 2026: rich but calm).
+ * Token names are used across the app. */
 @theme inline {
-  --color-brand: #2563eb;       /* main buttons, links, active tab */
-  --color-brand-dark: #1d4ed8;
-  --color-brand-soft: #dbeafe;  /* selected, highlights */
-  --color-leaf: #0e7490;        /* second action */
-  --color-leaf-dark: #155e75;
-  --color-cream: #eff6ff;       /* header and sticky bars */
+  --color-brand: #2f4f5f;       /* main buttons, links, active tab */
+  --color-brand-dark: #243e4b;
+  --color-brand-soft: #e3ecef;  /* selected, highlights */
+  --color-leaf: #5b7b5a;        /* second action, "ready" */
+  --color-leaf-dark: #4a6649;
+  --color-cream: #f3f1ec;       /* sticky bars */
   --color-card: #ffffff;
-  --color-ink: #0f172a;
-  --color-muted: #64748b;
-  --color-line: #dbe4f0;
+  --color-ink: #1f2a30;
+  --color-muted: #6b7378;
+  --color-line: #e2ded6;
   --font-sans: var(--font-baloo), system-ui, sans-serif;
 }
 
 html,
 body {
-  background: #f5f8ff;
-  color: #0f172a;
+  background: #f7f6f3;
+  color: #1f2a30;
 }
 
 input[type="checkbox"] {
-  accent-color: #2563eb;
+  accent-color: #2f4f5f;
 }
