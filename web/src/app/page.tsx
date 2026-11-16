@@ -62,7 +62,9 @@ export default function Home() {
             {jobs.map((j) => (
               <li key={j.id} className="flex flex-wrap items-center gap-2">
                 <StateChip state={j.state} />
-                <Link href={`/episodes/${j.episode}`} className="font-semibold">{j.type} · {j.episode}</Link>
+                {j.episode === "_app"
+                  ? <Link href="/clips" className="font-semibold">clip check</Link>
+                  : <Link href={`/episodes/${j.episode}`} className="font-semibold">{j.type} · {j.episode}</Link>}
                 <span className="text-muted">{j.laptop ? `${j.laptop}, ` : ""}{timeAgo(j.heartbeat ?? j.created)}</span>
               </li>
             ))}

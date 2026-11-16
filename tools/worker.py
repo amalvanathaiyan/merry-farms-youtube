@@ -106,8 +106,11 @@ def do_scan(link: Link, job: dict | None, cfg: dict) -> str:
 def do_build(link: Link, job: dict, cfg: dict, progress) -> str:
     ep = job["episode"]
     local = HOME / "episodes" / ep
-    if not link.get_file(f"episodes/{ep}/edit.json", local / "edit.json"):
+    edit = link.read_json(f"episodes/{ep}/edit.json")  # JSON is data in every link, not a file
+    if not edit:
         raise RuntimeError("edit.json is missing for this episode")
+    local.mkdir(parents=True, exist_ok=True)
+    (local / "edit.json").write_text(json.dumps(edit, ensure_ascii=False, indent=1), encoding="utf-8")
     cmd = [PY, str(ROOT / "tools" / "make_video.py"), str(local / "edit.json"), "--preview"]
     if job.get("params", {}).get("only"):
         cmd += ["--only", job["params"]["only"]]

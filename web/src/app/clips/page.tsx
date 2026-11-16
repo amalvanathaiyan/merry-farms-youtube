@@ -1,8 +1,9 @@
 "use client"
 import { useRouter } from "next/navigation"
 import { useState } from "react"
+import { episodeJobs, type Job } from "@/lib/link"
 import { Button, Card, dayLabel, timeAgo, Warn } from "@/components/ui"
-import { useJson, useLink } from "@/lib/app-context"
+import { useJson, useLink, useWatch } from "@/lib/app-context"
 import { newJob } from "@/lib/link"
 import type { ClipInfo, ClipsFile } from "@/lib/types"
 
@@ -11,13 +12,19 @@ export default function ClipsPage() {
   const router = useRouter()
   const [clips] = useJson<ClipsFile>("clips.json")
   const [picked, setPicked] = useState<string[]>([])
+  const [checks, setChecks] = useState<Job[]>([])
+  useWatch("episodes/_app/jobs/", async () => setChecks(await episodeJobs(link, "_app")))
+  const checking = checks.some((j) => j.state === "queued" || j.state === "running")
   const days = Object.entries(clips?.days ?? {})
   const toggle = (src: string) => setPicked((p) => (p.includes(src) ? p.filter((x) => x !== src) : [...p, src]))
 
   return (
     <>
       <Card title="Clips" right={
-        <Button small kind="ghost" onClick={() => newJob(link, "_app", "scan")}>Check again</Button>}>
+        <Button small kind="ghost" disabled={checking} onClick={async () => {
+          await newJob(link, "_app", "scan")
+          setChecks(await episodeJobs(link, "_app"))
+        }}>{checking ? "Checking…" : "Check again"}</Button>}>
         <p className="text-sm text-muted">
           From Merry-Farms-Clips in Google Drive{clips?.scanned ? `, checked ${timeAgo(clips.scanned)} by ${clips.scanned_by}` : ""}.
           Pick clips, then make a video.
