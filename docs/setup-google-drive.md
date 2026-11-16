@@ -47,9 +47,13 @@ phone, because Joy's phone will also be signed in to it.
 
 ## Check
 
-- [ ] 2-Step Verification on for the Merry Farms account
-- [ ] Merry Farms account added to the Drive app on Joy's phone; `Merry-Farms-Clips` folder created in it
+Working 16 Nov 2026: `G:\My Drive\Merry-Farms-Clips` syncs to the laptop. Day folders may be named by date
+(`20261116`) or `dayNN`. Clips must be uploaded **from the camera folder** (Drive app → + → Upload), never shared
+from WhatsApp or the gallery's share menu, which shrinks them and drops the recording time.
+
+- [x] 2-Step Verification on for the Merry Farms account
+- [x] Merry Farms account added to the Drive app on Joy's phone; `Merry-Farms-Clips` folder created in it
 - [ ] Wi-Fi-only uploads turned on in the phone app
-- [ ] Drive for desktop installed on the laptop, signed in as Merry Farms, set to Stream files
-- [ ] `G:\My Drive\Merry-Farms-Clips` visible in File Explorer
-- [ ] Folder path sent to Claude
+- [x] Drive for desktop installed on the laptop, signed in as Merry Farms, set to Stream files
+- [x] `G:\My Drive\Merry-Farms-Clips` visible in File Explorer
+- [x] Folder path sent to Claude
