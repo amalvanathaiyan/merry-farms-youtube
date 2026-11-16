@@ -20,7 +20,12 @@ line for each. Everything else comes from the channels' folders: opening, ending
 - `long` (landscape, 1920×1080) and `short` (portrait, 1080×1920) are both optional.
 - A clip filmed the other way round is placed on a blurred copy of itself instead of being cut off.
 - `line` is optional. When the voice is longer than the clip, the clip's last picture is held until the voice ends.
-- `clip_volume`: the clip's own sound under the voice (default 0.25 with a line, 1.0 without).
+- `clip_volume`: the clip's own sound under the voice (default 0.5 with a line and crisp on, dipping further while the
+  voice speaks; 0.25 with crisp off; 1.0 without a line).
+- `speed` (per segment, 0.25–4): slow motion or fast forward; the voice is never sped up.
+- `fix` (per segment): {"stabilize": true, "brighten": true}; set by the worker from the clip's analysis.
+- `crisp` (default true): the clean-up above, light sharpening, background-noise removal and ducking; final videos at
+  high quality (CRF 18); long videos exported at 1440p so YouTube shows them sharper.
 - `thumbnail.at` is seconds into that segment of the long video (default: its middle).
 - `copyright`: a small mark on the whole video (top right on long videos, top left on Shorts); the worker fills it
   from the app's settings (default "© <year> Merry Frames").
@@ -57,6 +62,8 @@ VOICE_DELAY = 0.25  # seconds of clip before the voice starts
 VOICE_TAIL = 0.4    # seconds of clip after the voice ends
 ENDING_FADE = 0.3
 ENC_V = ["-c:v", "libx264", "-preset", "medium", "-crf", "20", "-pix_fmt", "yuv420p", "-r", "30"]
+# Finished videos: higher quality, since YouTube compresses again
+ENC_FINAL = ["-c:v", "libx264", "-preset", "medium", "-crf", "18", "-pix_fmt", "yuv420p", "-r", "30"]
 ENC_A = ["-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2"]
 
 
@@ -92,41 +99,89 @@ def voice_line(text: str, voice: dict, work: Path) -> tuple[Path, float]:
     return mp3, duration(mp3)
 
 
-def fit_filter(src_wh: tuple[int, int], w: int, h: int) -> str:
-    """Fill the frame; a clip filmed the other way round sits on a blurred, enlarged copy of itself."""
+def fit_filter(src_wh: tuple[int, int], w: int, h: int, pre: str = "") -> str:
+    """Fill the frame; a clip filmed the other way round sits on a blurred, enlarged copy of itself. `pre` is a chain
+    of clean-up filters (stabilise, brighten …) applied to the clip first. Lanczos keeps upscaled clips sharper."""
     same_way = (src_wh[0] >= src_wh[1]) == (w >= h)
-    cover = f"scale={w}:{h}:force_original_aspect_ratio=increase,crop={w}:{h}"
+    cover = f"scale={w}:{h}:force_original_aspect_ratio=increase:flags=lanczos,crop={w}:{h}"
+    head = f"[0:v]{pre}," if pre else "[0:v]"
     if same_way:
-        return f"[0:v]{cover},setsar=1[v0]"
-    return (f"[0:v]split[a][b];[a]{cover},boxblur=40:2,eq=brightness=-0.08[bg];"
-            f"[b]scale={w}:{h}:force_original_aspect_ratio=decrease[fg];[bg][fg]overlay=(W-w)/2:(H-h)/2,setsar=1[v0]")
+        return f"{head}{cover},setsar=1[v0]"
+    return (f"{head}split[a][b];[a]{cover},boxblur=40:2,eq=brightness=-0.08[bg];"
+            f"[b]scale={w}:{h}:force_original_aspect_ratio=decrease:flags=lanczos[fg];[bg][fg]overlay=(W-w)/2:(H-h)/2,setsar=1[v0]")
 
 
-def build_segment(i: int, seg: dict, kind: str, voice: dict, work: Path) -> tuple[Path, float, float | None]:
-    """One clip, trimmed, sized, with its voice line mixed in. Returns (file, length, voice length or None)."""
+def atempo(speed: float) -> str:
+    """atempo takes 0.5–2 per step; chain steps for other speeds."""
+    steps, s = [], speed
+    while s > 2:
+        steps.append("atempo=2")
+        s /= 2
+    while s < 0.5:
+        steps.append("atempo=0.5")
+        s /= 0.5
+    steps.append(f"atempo={s:.4f}")
+    return ",".join(steps)
+
+
+def stabilise(src: Path, t_in: float, span: float, work: Path, i: int, kind: str) -> str:
+    """First pass of vidstab: measure the shake of this piece; returns the transform filter for the second pass."""
+    trf = work / f"{kind}-seg{i:02}.trf"
+    ffmpeg("-ss", f"{t_in:.3f}", "-t", f"{span:.3f}", "-i", str(src), "-vf",
+           f"vidstabdetect=shakiness=6:accuracy=12:result={rel(trf)}", "-an", "-f", "null", "-")
+    return f"vidstabtransform=input={rel(trf)}:smoothing=14:optzoom=1:zoomspeed=0.2:interpol=bicubic"
+
+
+def build_segment(i: int, seg: dict, kind: str, voice: dict, work: Path, crisp: bool = True) -> tuple[Path, float, float | None]:
+    """One clip, trimmed, cleaned up, sized, at its speed, with its voice line mixed in.
+    Returns (file, length, voice length or None).
+
+    seg["fix"] (set by the worker from the clip's analysis, only when crisp is on): stabilize (shaky), brighten
+    (dark: lift + gentle noise reduction). Crisp also sharpens lightly, cleans steady background noise, and lowers
+    the clip's sound under the voice-over (ducking) instead of keeping it low all the time."""
     w, h = SIZES[kind]
     src = source(seg["src"])
     t_in, t_out = float(seg.get("in", 0)), float(seg.get("out", duration(src)))
     span = t_out - t_in
+    speed = max(0.25, min(4.0, float(seg.get("speed", 1) or 1)))
+    shown = span / speed  # how long the piece lasts on screen
     line = (seg.get("line") or "").strip()
+    fix = seg.get("fix", {}) if crisp else {}
     vlen = None
-    length = span
+    length = shown
     inputs = ["-ss", f"{t_in:.3f}", "-t", f"{span:.3f}", "-i", str(src)]
     if line:
         mp3, vlen = voice_line(line, voice, work)
-        length = max(span, VOICE_DELAY + vlen + VOICE_TAIL)
+        length = max(shown, VOICE_DELAY + vlen + VOICE_TAIL)
         inputs += ["-i", str(mp3)]
-    hold = max(0.0, length - span)
-    fc = fit_filter(video_size(src), w, h) + f";[v0]fps=30,tpad=stop_mode=clone:stop_duration={hold:.3f}[v]"
-    vol = float(seg.get("clip_volume", 0.25 if line else 1.0))
+    hold = max(0.0, length - shown)
+
+    pre = []
+    if fix.get("stabilize"):
+        pre.append(stabilise(src, t_in, span, work, i, kind))
+    if fix.get("brighten"):
+        pre += ["hqdn3d=2:2:6:6", "eq=brightness=0.06:contrast=1.08:saturation=1.12:gamma=1.12"]
+    if speed != 1:
+        pre.append(f"setpts=PTS/{speed:.4f}")
+    post = ",cas=0.35" if crisp else ""
+    fc = (fit_filter(video_size(src), w, h, ",".join(pre)) +
+          f";[v0]fps=30{post},tpad=stop_mode=clone:stop_duration={hold:.3f}[v]")
+
+    vol = float(seg.get("clip_volume", (0.5 if crisp else 0.25) if line else 1.0))
     if has_audio(src):
-        fc += f";[0:a]aresample=48000,aformat=channel_layouts=stereo,volume={vol},apad[ca]"
+        clean = ",afftdn=nf=-25" if crisp else ""
+        tempo = f",{atempo(speed)}" if speed != 1 else ""
+        fc += f";[0:a]aresample=48000,aformat=channel_layouts=stereo{clean}{tempo},volume={vol},apad[ca]"
     else:
         fc += ";anullsrc=r=48000:cl=stereo[ca]"
     if line:
         ms = int(VOICE_DELAY * 1000)
-        fc += (f";[1:a]aresample=48000,aformat=channel_layouts=stereo,adelay={ms}|{ms},apad[va]"
-               f";[ca][va]amix=inputs=2:normalize=0:duration=longest[a]")
+        fc += f";[1:a]aresample=48000,aformat=channel_layouts=stereo,adelay={ms}|{ms},apad[va]"
+        if crisp:  # the clip's sound dips while the voice speaks and comes back between lines
+            fc += (";[va]asplit[vk][vm];[ca][vk]sidechaincompress=threshold=0.02:ratio=10:attack=15:release=350[duck]"
+                   ";[duck][vm]amix=inputs=2:normalize=0:duration=longest[a]")
+        else:
+            fc += ";[ca][va]amix=inputs=2:normalize=0:duration=longest[a]"
     else:
         fc += ";[ca]anull[a]"
     out = work / f"{kind}-seg{i:02}.mp4"
@@ -177,13 +232,14 @@ def add_mark(ass: Path, text: str, kind: str, seconds: float, w: int, h: int) ->
     ass.write_text(s, encoding="utf-8")
 
 
-def build_body(kind: str, part: dict, voice: dict, out_dir: Path, work: Path, mark: str = "") -> tuple[Path, Path]:
+def build_body(kind: str, part: dict, voice: dict, out_dir: Path, work: Path, mark: str = "",
+               crisp: bool = True) -> tuple[Path, Path]:
     """All segments of one kind, joined, with subtitles burned in and the loudness levelled."""
     w, h = SIZES[kind]
     limit = 42 if kind == "long" else 26
     files, cues, t = [], [], 0.0
     for i, seg in enumerate(part["segments"]):
-        f, length, vlen = build_segment(i, seg, kind, voice, work)
+        f, length, vlen = build_segment(i, seg, kind, voice, work, crisp)
         files.append(f)
         if vlen:
             pieces = chunks(seg["line"], limit)
@@ -216,20 +272,22 @@ NORM_V = "fps=30,scale={w}:{h},setsar=1,format=yuv420p,settb=AVTB"
 NORM_A = "aresample=48000,aformat=channel_layouts=stereo"
 
 
-def build_long(body: Path, ch: dict, out: Path) -> None:
-    """Opening (cut) + body + ending (short fade in)."""
+def build_long(body: Path, ch: dict, out: Path, crisp: bool = True) -> None:
+    """Opening (cut) + body + ending (short fade in). Crisp: exported at 1440p, so YouTube serves it with its better
+    codec (VP9) and it looks sharper even on 1080p screens."""
     opening, ending = ch["dir"] / "animations" / "opening.mp4", ch["dir"] / "animations" / "ending.mp4"
     nv = NORM_V.format(w=1920, h=1080)
     first = duration(opening) + duration(body)
     fc = (f"[0:v]{nv}[ov];[1:v]{nv}[bv];[2:v]{nv}[ev];[0:a]{NORM_A}[oa];[1:a]{NORM_A}[ba];[2:a]{NORM_A}[ea];"
           f"[ov][oa][bv][ba]concat=n=2:v=1:a=1[mv][ma];"
-          f"[mv][ev]xfade=transition=fade:duration={ENDING_FADE}:offset={first - ENDING_FADE:.3f}[v];"
+          f"[mv][ev]xfade=transition=fade:duration={ENDING_FADE}:offset={first - ENDING_FADE:.3f}"
+          f"{',scale=2560:1440:flags=lanczos' if crisp else ''}[v];"
           f"[ma][ea]acrossfade=d={ENDING_FADE}[a]")
     ffmpeg("-i", rel(opening), "-i", rel(body), "-i", rel(ending), "-filter_complex", fc,
-           "-map", "[v]", "-map", "[a]", *ENC_V, *ENC_A, "-movflags", "+faststart", rel(out))
+           "-map", "[v]", "-map", "[a]", *ENC_FINAL, *ENC_A, "-movflags", "+faststart", rel(out))
 
 
-def build_short(body: Path, ch: dict, out: Path) -> None:
+def build_short(body: Path, ch: dict, out: Path, crisp: bool = True) -> None:
     """Body + the channel's 1 s badge (cut), when the badge exists."""
     badge = ch["dir"] / "animations" / "short-badge.mp4"
     if not badge.exists():
@@ -238,7 +296,7 @@ def build_short(body: Path, ch: dict, out: Path) -> None:
     nv = NORM_V.format(w=1080, h=1920)
     fc = f"[0:v]{nv}[bv];[1:v]{nv}[gv];[0:a]{NORM_A}[ba];[1:a]{NORM_A}[ga];[bv][ba][gv][ga]concat=n=2:v=1:a=1[v][a]"
     ffmpeg("-i", rel(body), "-i", rel(badge), "-filter_complex", fc, "-map", "[v]", "-map", "[a]",
-           *ENC_V, *ENC_A, "-movflags", "+faststart", rel(out))
+           *ENC_FINAL, *ENC_A, "-movflags", "+faststart", rel(out))
 
 
 THUMB_HTML = """<!doctype html><html><head><meta charset="utf-8"><style>
@@ -296,11 +354,11 @@ def main() -> None:
     for kind in ("long", "short"):
         if kind not in edit or (a.only and a.only != kind):
             continue
-        body, srt = build_body(kind, edit[kind], voice, out_dir, work, edit.get("copyright", ""))
+        body, srt = build_body(kind, edit[kind], voice, out_dir, work, edit.get("copyright", ""), edit.get("crisp", True))
         written.append(srt)
         for key, ch in CHANNELS.items():
             out = out_dir / f"{key}-{kind}.mp4"
-            (build_long if kind == "long" else build_short)(body, ch, out)
+            (build_long if kind == "long" else build_short)(body, ch, out, edit.get("crisp", True))
             written.append(out)
             if a.preview:
                 p = out_dir / f"{key}-{kind}-preview.mp4"

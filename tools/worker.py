@@ -43,13 +43,14 @@ import time
 import traceback
 from pathlib import Path
 
+import autotrim
 import clips
 import suggest
 from analyse import analyse
 from common import ROOT, ffmpeg
 from link import Link, now, open_link
 
-VERSION = "0.3"
+VERSION = "0.4"
 HOME = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "MerryFarmsWorker"
 CONFIG = HOME / "config.json"
 HEARTBEAT = 20
@@ -157,6 +158,15 @@ def do_build(link: Link, job: dict, cfg: dict, progress) -> str:
         progress("making a plain edit (no AI)")
         edit = plain_edit(link, job, progress)
         link.write_json(f"episodes/{ep}/edit.json", edit)
+    if edit.get("crisp", True):  # mark which pieces need steadying or lifting, from each clip's analysis
+        progress("checking which pieces need cleaning up")
+        found: dict[str, dict | None] = {}
+        for kind in ("long", "short"):
+            for seg in (edit.get(kind) or {}).get("segments", []):
+                if seg["src"] not in found:
+                    day, stem = analysis_name(seg["src"])
+                    found[seg["src"]] = link.read_json(f"analysis/{day}/{stem}.json")
+                seg["fix"] = autotrim.fixes(found[seg["src"]], float(seg.get("in", 0)), float(seg.get("out", 0)))
     settings = link.read_json("settings.json", {}) or {}
     mark = (settings.get("copyright") or {}).get("mark")
     edit.setdefault("copyright", mark if mark is not None else f"© {time.strftime('%Y')} Merry Frames")
@@ -234,17 +244,19 @@ def do_analyse(link: Link, job: dict, cfg: dict, progress) -> str:
 
 
 def plain_edit(link: Link, job: dict, progress) -> dict:
-    """The first edit without AI: every clip once (portrait ones in the Short, landscape ones in the long video),
-    the whole clip if it is short, else its best stretch; no voice-over, so the clip keeps its own sound."""
+    """The first edit without AI (tools/autotrim.py): portrait clips make the Short, landscape clips the long video;
+    each clip trimmed to its moving and speaking parts, dark, shaky and still stretches dropped, fitted to the target
+    length (episode.json "target": {"short": s, "long": s}; defaults about 40 s and 4 minutes). No voice-over, so
+    the clips keep their own sound."""
     analyses, _, _ = load_analyses(link, job, progress)
     info = link.read_json(f"episodes/{job['episode']}/episode.json", {}) or {}
+    targets = {**autotrim.TARGETS, **(info.get("target") or {})}
     long, short = [], []
-    for a in analyses:
-        secs = a["seconds"]
-        cut = [0, round(secs, 2)] if secs <= 15 else a["best"]
-        seg = {"src": a["src"], "in": cut[0], "out": cut[1], "line": ""}
-        (short if a.get("orientation") == "portrait" else long).append(seg)
-    edit = {"title": {"ta": "", "en": info.get("name", "")}, "voice": {"name": "pallavi", "rate": "+0%"}}
+    for kind, group in (("short", short), ("long", long)):
+        clips_of_kind = [a for a in analyses if (a.get("orientation") == "portrait") == (kind == "short")]
+        for a, x, y in autotrim.plan(clips_of_kind, targets[kind]):
+            group.append({"src": a["src"], "in": x, "out": y, "line": ""})
+    edit = {"title": {"ta": "", "en": info.get("name", "")}, "voice": {"name": "pallavi", "rate": "+0%"}, "crisp": True}
     if long:
         edit["long"] = {"segments": long}
     if short:
