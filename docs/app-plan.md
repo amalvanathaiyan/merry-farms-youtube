@@ -84,6 +84,11 @@ always builds the video from it the same way, so any version can be rebuilt.
 - **Claude, automatic mode:** uses the Claude Code sign-in of the laptop that takes the job; a laptop without it
   hands the job over to manual mode (or to a laptop that has it).
 
+**Phones (16 Nov 2026):** everything people do is in the PWA, so it works on any phone, including manual Claude
+mode (the PWA copies the request and saves the picture sheet; paste both into the Claude app or claude.ai, then paste
+the answer back). The heavy work stays on a laptop: a phone cannot run the worker in the background, and building
+videos in the browser would be slow and drain the battery. The laptop does not need anyone at it.
+
 ## The channels from the app (YouTube Data API, free)
 
 | In the PWA | Through the API |
