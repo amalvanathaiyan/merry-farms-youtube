@@ -6,7 +6,7 @@ that owns the @Merry-Farms channel; its address is kept out of git). One-time se
 ## Why the Merry Farms account
 
 The clips live in the Merry Farms account's Drive and use its free 15 GB. The laptop signs in to that same account,
-so the app can delete clips after copying them and really free the space. Joy's and the owner's personal accounts are
+so the app can delete clips once their video is published and really free the space. Joy's and the owner's personal accounts are
 not used for clips. The same account also owns the Google Cloud project the app uses to upload videos.
 
 Turn on **2-Step Verification** for the Merry Farms account (myaccount.google.com → Security), with the owner's
@@ -40,7 +40,7 @@ phone, because Joy's phone will also be signed in to it.
 
 ## How space is kept free
 
-- After the app copies a day's clips to the laptop, it deletes them from Drive **and empties them from Drive's
+- After a day's video is published, the app deletes that day's clips from Drive **and empties them from Drive's
   Trash** (deleted files still count against the 15 GB for 30 days until the Trash is emptied).
 - Don't send clips through WhatsApp as videos: WhatsApp shrinks them. (Sent as a **Document** they keep full
   quality, as a fallback.)

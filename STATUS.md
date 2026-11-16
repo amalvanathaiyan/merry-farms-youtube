@@ -41,7 +41,7 @@ ordering or selling for now.
 - **LOCKED (15 Nov 2026): clips travel by a shared Google Drive folder.** All in the **Merry Farms Google account** (decided 15 Nov 2026): Joy adds
   that account to the Drive app on her phone and uploads the day's clips (Wi-Fi, original quality) into `Merry-Farms-Clips/dayNN`;
   Google Drive for desktop on the laptop, signed in to the same account, syncs it; the app sorts clips by recording time
-  (no renaming) and clears each day's clips from Drive and its Trash after copying, to stay under the free 15 GB.
+  (no renaming) and clears each day's clips from Drive and its Trash once the video is published (changed 16 Nov 2026, so any laptop can rebuild until then), to stay under the free 15 GB.
 - **Video upload (15 Nov 2026):** the Google Cloud project for the YouTube API is owned by the Merry Farms Google account.
 - **Voice-over (15 Nov 2026):** Joy only films; nobody speaks on camera. The Tamil lines in each day's script are added as an AI voice-over by our tool (edge-tts) during editing; the owner fills the [bracketed] facts first. Family moments may keep the family's own voices.
 - Admin sign-in for the owner and Joy (separate logins recommended); YouTube connected once per channel; tokens
