@@ -11,7 +11,9 @@ Nothing here costs money. Addresses, passwords and keys stay out of git.
    - Organization: your usual one. (A free organization can have **2 active projects**: Farm For You + this one.)
    - Name: **Merry Farms Studio**
    - Database password: **Generate a password**, save it in your password manager (not needed day to day).
-   - Region: **South Asia (Mumbai)**.
+   - Region: **Need a specific region?** → **South Asia (Mumbai)** (not Auto).
+   - GitHub: skip. Security: **Enable Data API** on; **Automatically expose new tables** off (the schema grants
+     access itself); **Enable automatic RLS** on.
    - Plan: Free.
 3. **Create new project**, wait about 2 minutes until it is ready.
 
