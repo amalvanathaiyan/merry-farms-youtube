@@ -3,6 +3,7 @@
  * hook and the name strap, a description and tags per channel ("Fill in automatically" from templates, no AI).
  * Saved into the edit (edit.json); a rebuild draws titles and day on the thumbnails. */
 import { Wand2 } from "lucide-react"
+import { T } from "@/lib/i18n"
 import { useEffect, useState } from "react"
 import { useToast } from "@/components/toast"
 import { Button, Card } from "@/components/ui"
@@ -40,7 +41,7 @@ export function DetailsCard({ id }: { id: string }) {
     toast("Filled in: check and save", "info")
   }
 
-  if (loading) return <p className="text-muted">Loading…</p>
+  if (loading) return <p className="text-muted"><T>{"Loading…"}</T></p>
   return (
     <>
       <Card title="Titles and day">
@@ -48,7 +49,7 @@ export function DetailsCard({ id }: { id: string }) {
           <Field label="Title in Tamil (on the thumbnail)" value={d.title?.ta ?? ""} onChange={(v) => set({ title: { ...d.title, ta: v } })} />
           <Field label="Title in English" value={d.title?.en ?? ""} onChange={(v) => set({ title: { ...d.title, en: v } })} />
           <label className="block">
-            <span className="text-sm font-semibold">Batch day (badge on the thumbnail, &quot;நாள் 10&quot;)</span>
+            <span className="text-sm font-semibold"><T>{"Batch day (badge on the thumbnail, \"நாள் 10\")"}</T></span>
             <input type="number" min={1} value={d.day ?? ""} onChange={(e) => set({ day: e.target.value ? Number(e.target.value) : undefined })}
               className="mt-1 w-28 rounded-xl border border-line px-3 py-2" />
           </label>
@@ -65,7 +66,7 @@ export function DetailsCard({ id }: { id: string }) {
         <Card title="Start of the long video">
           <label className="flex cursor-pointer items-start gap-3">
             <input type="checkbox" checked={d.hook !== false} onChange={(e) => set({ hook: e.target.checked })} className="mt-1 size-6 shrink-0" />
-            <span><span className="font-semibold">Start with the best moment</span><br />
+            <span><span className="font-semibold"><T>{"Start with the best moment"}</T></span><br />
               <span className="text-sm text-muted">2.5 seconds of the liveliest piece before the opening, so viewers stay.</span></span>
           </label>
           <Field label="Name strap for the first 3 seconds (empty: the day and the Tamil title)" value={d.strap ?? ""} onChange={(v) => set({ strap: v || undefined })} />
@@ -75,7 +76,7 @@ export function DetailsCard({ id }: { id: string }) {
         </Card>
       )}
 
-      <Card title="Descriptions and tags" right={<Button small kind="secondary" onClick={fill}><span className="flex items-center gap-1"><Wand2 className="size-4" aria-hidden /> Fill in automatically</span></Button>}>
+      <Card title="Descriptions and tags" right={<Button small kind="secondary" onClick={fill}><span className="flex items-center gap-1"><Wand2 className="size-4" aria-hidden /> <T>{"Fill in automatically"}</T></span></Button>}>
         <div className="space-y-3">
           <Area label="Description on Merry Farms" value={d.description?.merryfarms ?? ""}
             onChange={(v) => set({ description: { ...d.description, merryfarms: v } })} />
@@ -96,10 +97,10 @@ export function DetailsCard({ id }: { id: string }) {
           setDraft(null)
           setBusy(false)
           toast("Details saved")
-        }}>Save details</Button>
-        {draft && <><span className="text-sm font-semibold text-amber-700">not saved</span><Button kind="ghost" onClick={() => setDraft(null)}>Undo</Button></>}
+        }}><T>{"Save details"}</T></Button>
+        {draft && <><span className="text-sm font-semibold text-amber-700">not saved</span><Button kind="ghost" onClick={() => setDraft(null)}><T>{"Undo"}</T></Button></>}
       </div>
-      <p className="text-xs text-muted">Titles, day, strap and the chosen thumbnail show in the next build (Edit → Rebuild).</p>
+      <p className="text-xs text-muted"><T>{"Titles, day, strap and the chosen thumbnail show in the next build (Edit → Rebuild)."}</T></p>
     </>
   )
 }
@@ -116,7 +117,7 @@ function Thumbs({ id, build, chosen, onChoose }: { id: string; build: Build | nu
     })()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [build?.version, link, id])
-  if (!files.length) return <p className="text-sm text-muted">Three choices appear here after the next build of the long video.</p>
+  if (!files.length) return <p className="text-sm text-muted"><T>{"Three choices appear here after the next build of the long video."}</T></p>
   return (
     <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
       {files.map((f) => {

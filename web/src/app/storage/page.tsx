@@ -2,6 +2,7 @@
 /* Storage: space used in Google Drive (Joy's clips), in Supabase (previews and pictures for the app) and on the laptop
  * (full-quality videos), what can be cleared because the video is on YouTube, and what to back up first. */
 import { Archive, Cloud, FolderOpen, HardDrive, RefreshCw, Trash2 } from "lucide-react"
+import { T } from "@/lib/i18n"
 import { useState } from "react"
 import { SectionHeader } from "@/components/section-header"
 import { useToast } from "@/components/toast"
@@ -59,7 +60,7 @@ export default function StoragePage() {
         hint={r ? `Measured ${timeAgo(r.at)} by ${r.laptop}` : "Not measured yet"} />
       <button type="button" onClick={async () => { await newJob(link, "_app", "storage"); toast("Measuring again", "info") }}
         className="flex min-h-12 items-center justify-center gap-2 rounded-2xl border-2 border-line bg-white font-semibold">
-        <RefreshCw className="size-5" aria-hidden /> Measure again
+        <RefreshCw className="size-5" aria-hidden /> <T>{"Measure again"}</T>
       </button>
 
       {r && (
@@ -100,8 +101,8 @@ export default function StoragePage() {
         <div className="flex items-center gap-3">
           <span className="grid size-11 shrink-0 place-items-center rounded-full bg-brand-soft text-brand"><Archive className="size-6" aria-hidden /></span>
           <div className="min-w-0">
-            <h2 className="text-lg leading-tight font-bold">Archive</h2>
-            <p className="text-sm text-muted">Old videos moved to the laptop: clips, full-quality videos and the edit. Frees Drive and Supabase; can be rebuilt.</p>
+            <h2 className="text-lg leading-tight font-bold"><T>{"Archive"}</T></h2>
+            <p className="text-sm text-muted"><T>{"Old videos moved to the laptop: clips, full-quality videos and the edit. Frees Drive and Supabase; can be rebuilt."}</T></p>
           </div>
         </div>
         <label className="mt-3 flex cursor-pointer items-start gap-3">
@@ -110,8 +111,8 @@ export default function StoragePage() {
             await reloadSettings()
             toast(e.target.checked ? "Automatic clean-up on" : "Automatic clean-up off")
           }} />
-          <span><span className="font-semibold">Clean up automatically</span><br />
-            <span className="text-sm text-muted">When Supabase or Drive is 80% full, the laptop frees space down to 70%, oldest first, only from videos already on YouTube or archived.</span></span>
+          <span><span className="font-semibold"><T>{"Clean up automatically"}</T></span><br />
+            <span className="text-sm text-muted"><T>{"When Supabase or Drive is 80% full, the laptop frees space down to 70%, oldest first, only from videos already on YouTube or archived."}</T></span></span>
         </label>
         {archivable.length > 0 ? (
           <ul className="mt-3 flex flex-col gap-2">
@@ -120,11 +121,11 @@ export default function StoragePage() {
                 <span className="min-w-0"><span className="block font-semibold wrap-anywhere">{v.info.name}</span>
                   <span className="text-xs text-muted">{v.status.label}</span></span>
                 <button type="button" onClick={async () => { await newJob(link, v.info.id, "archive"); toast("The laptop is archiving it", "info") }}
-                  className="shrink-0 rounded-xl border-2 border-line bg-white px-3 py-2 text-sm font-semibold">Archive</button>
+                  className="shrink-0 rounded-xl border-2 border-line bg-white px-3 py-2 text-sm font-semibold"><T>{"Archive"}</T></button>
               </li>
             ))}
           </ul>
-        ) : <p className="mt-3 text-sm text-muted">No finished videos to archive yet.</p>}
+        ) : <p className="mt-3 text-sm text-muted"><T>{"No finished videos to archive yet."}</T></p>}
         {archived.length > 0 && <p className="mt-3 text-sm text-muted">Archived: {archived.map((v) => `${v.info.name} (on ${v.info.archived!.laptop})`).join(", ")}.</p>}
         {cleanups?.length ? (
           <details className="mt-3 text-sm">
@@ -135,10 +136,8 @@ export default function StoragePage() {
       </section>
 
       <div className="rounded-2xl bg-white p-4 text-sm leading-relaxed text-muted">
-        <p className="font-semibold text-ink">What is kept where</p>
-        <p>Joy&apos;s clips stay in Google Drive until their video is on YouTube, so any laptop can rebuild it. Previews in Supabase are
-          small copies for watching in the app. Full-quality videos are on the laptop that made them. Nothing is deleted without you
-          pressing a button here, except the automatic clean-up above, which only touches videos already on YouTube or archived.</p>
+        <p className="font-semibold text-ink"><T>{"What is kept where"}</T></p>
+        <p><T>{"Joy's clips stay in Google Drive until their video is on YouTube, so any laptop can rebuild it. Previews in Supabase are\n          small copies for watching in the app. Full-quality videos are on the laptop that made them. Nothing is deleted without you\n          pressing a button here, except the automatic clean-up above, which only touches videos already on YouTube or archived."}</T></p>
       </div>
     </>
   )
@@ -182,7 +181,7 @@ function Line({ label, value, strong }: { label: string; value: number; strong?:
 function Clear({ can, asking, onAsk, onCancel, onYes, label, warn }: {
   can: boolean; asking: boolean; onAsk: () => void; onCancel: () => void; onYes: () => void; label: string; warn: string
 }) {
-  if (!can) return <p className="mt-2 text-sm text-muted">Nothing to clear yet: space is freed only for videos already on YouTube.</p>
+  if (!can) return <p className="mt-2 text-sm text-muted"><T>{"Nothing to clear yet: space is freed only for videos already on YouTube."}</T></p>
   if (!asking) {
     return (
       <button type="button" onClick={onAsk} className="mt-3 flex min-h-11 items-center justify-center gap-2 rounded-xl border-2 border-red-200 font-semibold text-red-700 hover:bg-red-50">
@@ -194,8 +193,8 @@ function Clear({ can, asking, onAsk, onCancel, onYes, label, warn }: {
     <div className="mt-3 rounded-xl bg-red-50 p-3">
       <p className="text-sm text-red-900">{warn}</p>
       <div className="mt-2 flex gap-2">
-        <button type="button" onClick={onYes} className="rounded-xl bg-red-700 px-4 py-2 font-semibold text-white">Yes, clear it</button>
-        <button type="button" onClick={onCancel} className="rounded-xl border border-line bg-white px-4 py-2 font-semibold">Cancel</button>
+        <button type="button" onClick={onYes} className="rounded-xl bg-red-700 px-4 py-2 font-semibold text-white"><T>{"Yes, clear it"}</T></button>
+        <button type="button" onClick={onCancel} className="rounded-xl border border-line bg-white px-4 py-2 font-semibold"><T>{"Cancel"}</T></button>
       </div>
     </div>
   )

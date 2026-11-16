@@ -1,6 +1,7 @@
 "use client"
 /* Claude: use it at all, automatic or by hand, which model, and how much it was used each month. */
 import { SectionHeader } from "@/components/section-header"
+import { T } from "@/lib/i18n"
 import { useToast } from "@/components/toast"
 import { fmtTokens } from "@/components/ui"
 import { useJson, useLink } from "@/lib/app-context"
@@ -31,7 +32,7 @@ export default function ClaudePage() {
             <Toggle label="Automatic" note="On: a laptop asks Claude by itself. Off: you copy the request into claude.ai (free) and paste the answer back."
               on={!!claude.automatic} set={(v) => set({ automatic: v }, v ? "Automatic is on" : "Automatic is off: you'll be asked each time")} />
             <label className="block">
-              <span className="font-semibold">Model for automatic</span>
+              <span className="font-semibold"><T>{"Model for automatic"}</T></span>
               <select value={claude.model ?? "sonnet"} onChange={(e) => set({ model: e.target.value }, "Model saved")}
                 className="mt-1 w-full rounded-xl border border-line bg-white px-3 py-2.5">
                 <option value="sonnet">Sonnet (uses less of the plan)</option>
@@ -44,11 +45,11 @@ export default function ClaudePage() {
       </div>
 
       <div className="rounded-2xl border-2 border-line bg-white p-4">
-        <h2 className="text-lg font-bold">Use by month</h2>
+        <h2 className="text-lg font-bold"><T>{"Use by month"}</T></h2>
         {months.length ? (
           <div className="mt-2 overflow-x-auto">
             <table className="w-full text-sm tabular-nums">
-              <thead><tr className="text-left text-muted"><th className="py-1">Month</th><th>Requests</th><th>Automatic / by hand</th><th>Tokens</th></tr></thead>
+              <thead><tr className="text-left text-muted"><th className="py-1"><T>{"Month"}</T></th><th><T>{"Requests"}</T></th><th><T>{"Automatic / by hand"}</T></th><th><T>{"Tokens"}</T></th></tr></thead>
               <tbody>
                 {months.map(([m, u]) => (
                   <tr key={m} className="border-t border-line">
@@ -59,8 +60,8 @@ export default function ClaudePage() {
               </tbody>
             </table>
           </div>
-        ) : <p className="mt-1 text-muted">Not used yet.</p>}
-        <p className="mt-3 text-sm text-muted">Each video also shows its own use. If automatic requests often have to wait (&quot;Claude is resting&quot;), a Claude subscription may be worth it.</p>
+        ) : <p className="mt-1 text-muted"><T>{"Not used yet."}</T></p>}
+        <p className="mt-3 text-sm text-muted"><T>{"Each video also shows its own use. If automatic requests often have to wait (\"Claude is resting\"), a Claude subscription may be worth it."}</T></p>
       </div>
     </>
   )

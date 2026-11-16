@@ -1,6 +1,7 @@
 "use client"
 /* Laptops: which computers make the videos, whether they are on, and what they are doing. */
 import { SectionHeader } from "@/components/section-header"
+import { T } from "@/lib/i18n"
 import { laptopOn, useLaptops } from "@/components/shell"
 import { timeAgo } from "@/components/ui"
 
@@ -28,9 +29,9 @@ export default function LaptopsPage() {
           </div>
         )
       })}
-      {!laptops.length && <p className="rounded-2xl border border-dashed border-line p-6 text-center text-muted">No laptop has connected yet.</p>}
+      {!laptops.length && <p className="rounded-2xl border border-dashed border-line p-6 text-center text-muted"><T>{"No laptop has connected yet."}</T></p>}
       <div className="rounded-2xl bg-white p-4 text-sm leading-relaxed text-muted">
-        <p>Videos are made on a laptop. When none is on, new videos wait and start by themselves once one is.</p>
+        <p><T>{"Videos are made on a laptop. When none is on, new videos wait and start by themselves once one is."}</T></p>
         <p className="mt-2">Adding a laptop: on that laptop, get the project and run <b>tools\setup-laptop.ps1</b>. It installs the free tools,
           asks for the laptops&apos; password once, and starts the worker at every sign-in.</p>
       </div>

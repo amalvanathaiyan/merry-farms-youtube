@@ -2,6 +2,7 @@
 /* Edit: the voice, and for the long video and the Short the clip pieces in order, each with its trim and its Tamil
  * voice-over line. Only changes edit.json; "Save and rebuild" asks the laptop for a new version. */
 import { Clapperboard, Volume2 } from "lucide-react"
+import { T } from "@/lib/i18n"
 import Link from "next/link"
 import { useState } from "react"
 import { Button, Card } from "@/components/ui"
@@ -48,21 +49,21 @@ export function EditorCard({ id, info, analyses, jobs, onRebuild }: {
   return (
     <Card title="Edit" right={draft ? <span className="text-sm font-semibold text-amber-700">not saved</span> : null}>
       <Link href={`/episodes/${id}/editor`} className="mb-4 flex min-h-14 items-center justify-center gap-2 rounded-2xl bg-brand px-4 text-lg font-bold text-white hover:bg-brand-dark">
-        <Clapperboard className="size-6" aria-hidden /> Open the editor
+        <Clapperboard className="size-6" aria-hidden /> <T>{"Open the editor"}</T>
       </Link>
-      <p className="-mt-2 mb-3 text-sm text-muted">The editor plays the real clips: trim by watching, split, reorder, hear each line, add text on screen. Quick changes can also be made below.</p>
+      <p className="-mt-2 mb-3 text-sm text-muted"><T>{"The editor plays the real clips: trim by watching, split, reorder, hear each line, add text on screen. Quick changes can also be made below."}</T></p>
       {newSuggestion && (
         <div className="mb-4 flex flex-wrap items-center gap-2 rounded-xl bg-violet-50 p-3 text-sm">
-          Claude wrote a version with voice-over lines.
+          <T>{"Claude wrote a version with voice-over lines."}</T>
           <Button small kind="secondary" onClick={() => setDraft({ ...edit, long: suggestion.long, short: suggestion.short, request: suggestion.request })}>
-            Use it
+            <T>{"Use it"}</T>
           </Button>
         </div>
       )}
 
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="block">
-          <span className="text-sm font-semibold">Voice</span>
+          <span className="text-sm font-semibold"><T>{"Voice"}</T></span>
           <span className="mt-1 flex gap-2">
             <select value={edit.voice?.name ?? "pallavi"} onChange={(ev) => change((e) => { e.voice = { ...e.voice, name: ev.target.value } })}
               className="min-w-0 flex-1 rounded-xl border border-line bg-white px-3 py-2">
@@ -72,7 +73,7 @@ export function EditorCard({ id, info, analyses, jobs, onRebuild }: {
           </span>
         </label>
         <label className="block">
-          <span className="text-sm font-semibold">Voice speed</span>
+          <span className="text-sm font-semibold"><T>{"Voice speed"}</T></span>
           <select value={edit.voice?.rate ?? "+0%"} onChange={(ev) => change((e) => { e.voice = { ...e.voice, rate: ev.target.value } })}
             className="mt-1 w-full rounded-xl border border-line bg-white px-3 py-2">
             {["-20%", "-10%", "+0%", "+10%"].map((r) => <option key={r} value={r}>{r === "+0%" ? "normal" : r === "-20%" ? "slow" : r === "-10%" ? "a little slower" : "a little faster"}</option>)}
@@ -82,8 +83,8 @@ export function EditorCard({ id, info, analyses, jobs, onRebuild }: {
 
       <label className="mt-4 flex cursor-pointer items-start gap-3 rounded-xl bg-cream p-3">
         <input type="checkbox" checked={edit.crisp !== false} onChange={(ev) => change((e) => { e.crisp = ev.target.checked })} className="mt-1 size-6 shrink-0" />
-        <span><span className="font-semibold">Make it crisp</span><br />
-          <span className="text-sm text-muted">Steadies shaky pieces, brightens dark ones, sharpens a little, cleans background noise and lowers the clip&apos;s sound while the voice speaks.</span></span>
+        <span><span className="font-semibold"><T>{"Make it crisp"}</T></span><br />
+          <span className="text-sm text-muted"><T>{"Steadies shaky pieces, brightens dark ones, sharpens a little, cleans background noise and lowers the clip's sound while the voice speaks."}</T></span></span>
       </label>
 
       {(["short", "long"] as const).map((kind) => (edit[kind] || draft) && (
@@ -98,7 +99,7 @@ export function EditorCard({ id, info, analyses, jobs, onRebuild }: {
           await onRebuild()
           setBusy(false)
         }}>{building ? "Building…" : draft ? "Save and rebuild" : "Rebuild"}</Button>
-        {draft && <Button kind="ghost" onClick={() => setDraft(null)}>Undo changes</Button>}
+        {draft && <Button kind="ghost" onClick={() => setDraft(null)}><T>{"Undo changes"}</T></Button>}
         {!draft && !building && <RetrimButton onRetrim={() => newJob(link, id, "build", { fresh: "1" }).then(() => undefined)} />}
       </div>
     </Card>
@@ -141,7 +142,7 @@ function Pieces({ kind, segs, clips, analyses, onChange }: {
                 <IconButton label="Remove" onClick={() => onChange(segs.filter((_, k) => k !== i))}>✕</IconButton>
               </div>
               <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
-                <span className="text-muted">Use from</span>
+                <span className="text-muted"><T>{"Use from"}</T></span>
                 <Num value={s.in} max={max} onChange={(v) => set(i, { in: v })} />
                 <span className="text-muted">to</span>
                 <Num value={s.out} max={max} onChange={(v) => set(i, { out: v })} />
@@ -217,12 +218,12 @@ function ListenButton({ voice }: { voice: string }) {
 /** Throws away the pieces and lets the laptop trim the clips again (titles, voice and descriptions are kept). */
 function RetrimButton({ onRetrim }: { onRetrim: () => Promise<void> }) {
   const [asking, setAsking] = useState(false)
-  if (!asking) return <Button kind="ghost" onClick={() => setAsking(true)}>Trim again automatically</Button>
+  if (!asking) return <Button kind="ghost" onClick={() => setAsking(true)}><T>{"Trim again automatically"}</T></Button>
   return (
     <span className="flex flex-wrap items-center gap-2 rounded-xl bg-amber-50 p-2 text-sm">
-      Your pieces and lines are replaced by a new automatic trim.
-      <Button small onClick={async () => { await onRetrim(); setAsking(false) }}>Yes, trim again</Button>
-      <Button small kind="ghost" onClick={() => setAsking(false)}>Cancel</Button>
+      <T>{"Your pieces and lines are replaced by a new automatic trim."}</T>
+      <Button small onClick={async () => { await onRetrim(); setAsking(false) }}><T>{"Yes, trim again"}</T></Button>
+      <Button small kind="ghost" onClick={() => setAsking(false)}><T>{"Cancel"}</T></Button>
     </span>
   )
 }

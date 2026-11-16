@@ -1,5 +1,6 @@
 "use client"
 import { useState } from "react"
+import { T } from "@/lib/i18n"
 import { SectionHeader } from "@/components/section-header"
 import { Card } from "@/components/ui"
 import { useJson, useLink } from "@/lib/app-context"
@@ -19,7 +20,7 @@ export default function PlanPage() {
     return (
       <>
         <SectionHeader section="plan" back={{ href: "/more", label: "More" }} />
-        <p className="rounded-2xl border border-dashed border-line p-6 text-center text-muted">The plan has not been added to the app yet.</p>
+        <p className="rounded-2xl border border-dashed border-line p-6 text-center text-muted"><T>{"The plan has not been added to the app yet."}</T></p>
       </>
     )
   }
@@ -49,7 +50,7 @@ export default function PlanPage() {
                       <label className="flex items-start gap-3">
                         <input type="checkbox" checked={!!ticks?.[key]} className="mt-1 h-5 w-5"
                           onChange={async (e) => { await link.writeJson("plan-ticks.json", { ...ticks, [key]: e.target.checked }); reloadTicks() }} />
-                        <span lang="ta">{s.n}. {s.ta}{s.short && <span className="ml-1 text-xs font-semibold text-brand">Short</span>}</span>
+                        <span lang="ta">{s.n}. {s.ta}{s.short && <span className="ml-1 text-xs font-semibold text-brand"><T>{"Short"}</T></span>}</span>
                       </label>
                     </li>
                   )

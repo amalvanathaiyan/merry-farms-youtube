@@ -1,6 +1,7 @@
 "use client"
 /* Colours and text: this phone's colours and a larger text size (Farm For You's display settings). */
 import { useState } from "react"
+import { T } from "@/lib/i18n"
 import { ColoursCard } from "@/components/colours"
 import { SectionHeader } from "@/components/section-header"
 import { useToast } from "@/components/toast"
@@ -24,7 +25,7 @@ export default function DisplayPage() {
           if (link && user) savePrefs(link, user, { text: next })
           toast(next === "large" ? "Larger text on" : "Normal text")
         }} />
-        <span><span className="text-lg font-bold">Larger text</span><br /><span className="text-sm text-muted">Everything in the app a little bigger, on every device you sign in on.</span></span>
+        <span><span className="text-lg font-bold"><T>{"Larger text"}</T></span><br /><span className="text-sm text-muted"><T>{"Everything in the app a little bigger, on every device you sign in on."}</T></span></span>
       </label>
     </>
   )

@@ -1,6 +1,7 @@
 "use client"
 /* Colours: the six palettes; the choice applies at once and follows the person to every device (src/lib/prefs.ts). */
 import { useState } from "react"
+import { T } from "@/lib/i18n"
 import { Card } from "@/components/ui"
 import { useApp } from "@/lib/app-context"
 import { applyPalette, currentPalette, PALETTES } from "@/lib/palette"
@@ -10,8 +11,8 @@ export function ColoursCard() {
   const { link, user } = useApp()
   const [chosen, setChosen] = useState(() => (typeof window === "undefined" ? "" : currentPalette()))
   return (
-    <Card title={<span id="colours">Colours</span>}>
-      <p className="mb-3 text-sm text-muted">Your colours follow you to every phone and laptop you sign in on. Others keep their own.</p>
+    <Card title={<span id="colours"><T>{"Colours"}</T></span>}>
+      <p className="mb-3 text-sm text-muted"><T>{"Your colours follow you to every phone and laptop you sign in on. Others keep their own."}</T></p>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
         {PALETTES.map((p) => {
           const on = chosen === p.id

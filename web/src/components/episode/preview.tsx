@@ -1,6 +1,7 @@
 "use client"
 /* The latest build's previews per channel, the thumbnails, and notes pinned to a moment of the video. */
 import { useEffect, useRef, useState } from "react"
+import { T } from "@/lib/i18n"
 import { Button, Card, fmtTime, timeAgo } from "@/components/ui"
 import { useApp, useJson, useLink } from "@/lib/app-context"
 import { now } from "@/lib/link"
@@ -87,7 +88,7 @@ export function PreviewCard({ id, status }: { id: string; status: Status }) {
       <div className="mt-4 flex gap-2">
         <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="A note for this moment, e.g. cut the start"
           className="min-w-0 flex-1 rounded-xl border border-line px-3 py-2" />
-        <Button disabled={!note.trim()} onClick={addNote}>Add note</Button>
+        <Button disabled={!note.trim()} onClick={addNote}><T>{"Add note"}</T></Button>
       </div>
       {notes.length > 0 && (
         <ul className="mt-3 space-y-1 text-sm">
@@ -103,7 +104,7 @@ export function PreviewCard({ id, status }: { id: string; status: Status }) {
           ))}
         </ul>
       )}
-      <p className="mt-2 text-xs text-muted">Notes are reminders for you and the family. To change the video, use the Edit tab.</p>
+      <p className="mt-2 text-xs text-muted"><T>{"Notes are reminders for you and the family. To change the video, use the Edit tab."}</T></p>
 
       {thumbs.length > 0 && (
         <div className="mt-4 grid grid-cols-2 gap-2">

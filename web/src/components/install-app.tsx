@@ -2,6 +2,7 @@
 /* "Install the app": the browser offers installing only once, as a page loads, so the catcher keeps that offer for the
  * button on More. iPhones have no offer: they get the two steps in words. (The Farm For You pattern, simplified.) */
 import { Download, Share, SquarePlus } from "lucide-react"
+import { T } from "@/lib/i18n"
 import { useEffect, useState, useSyncExternalStore } from "react"
 
 type InstallEvent = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: "accepted" | "dismissed" }> }
@@ -60,10 +61,10 @@ export function InstallPanel() {
         <Download className="size-6" aria-hidden />
       </span>
       <div className="min-w-0 flex-1">
-        <div className="text-lg leading-tight font-bold">Install the app</div>
+        <div className="text-lg leading-tight font-bold"><T>{"Install the app"}</T></div>
         {m === "button" && (
           <>
-            <p className="text-sm text-muted">Opens from the home screen like any app.</p>
+            <p className="text-sm text-muted"><T>{"Opens from the home screen like any app."}</T></p>
             <button type="button" disabled={busy} onClick={async () => {
               setBusy(true)
               const e = holder().event
@@ -72,15 +73,15 @@ export function InstallPanel() {
                 await e.userChoice
               }
               setBusy(false)
-            }} className="mt-2 rounded-xl bg-brand px-4 py-2.5 font-semibold text-white hover:bg-brand-dark">Install</button>
+            }} className="mt-2 rounded-xl bg-brand px-4 py-2.5 font-semibold text-white hover:bg-brand-dark"><T>{"Install"}</T></button>
           </>
         )}
         {m === "ios" && (
           <p className="text-sm text-muted">
-            In Safari: tap <Share className="inline size-4" aria-label="Share" /> Share, then <SquarePlus className="inline size-4" aria-hidden /> <b>Add to Home Screen</b>.
+            <T>{"In Safari: tap"}</T> <Share className="inline size-4" aria-label="Share" /> <T>{"Share, then"}</T> <SquarePlus className="inline size-4" aria-hidden /> <b>Add to Home Screen</b>.
           </p>
         )}
-        {m === "menu" && <p className="text-sm text-muted">In Chrome: open the ⋮ menu, then <b>Add to Home screen</b> (or <b>Install app</b>).</p>}
+        {m === "menu" && <p className="text-sm text-muted">In Chrome: open the ⋮ menu, then <b>Add to Home screen</b> (or <b><T>{"Install app"}</T></b>).</p>}
       </div>
     </div>
   )

@@ -3,6 +3,7 @@
  * A ready video with a time is sent by a laptop by itself (private until its time, then YouTube makes it public);
  * "Send now", "Pause" and "Delete from YouTube" are here too. Times are kept in UTC so every laptop agrees. */
 import { CalendarClock, ExternalLink, Pause, Send, Trash2 } from "lucide-react"
+import { T } from "@/lib/i18n"
 import Link from "next/link"
 import { useState } from "react"
 import { SectionHeader } from "@/components/section-header"
@@ -76,9 +77,9 @@ export default function UploadsPage() {
       {ready.length > 1 && (
         <div className="flex flex-wrap items-center gap-2 rounded-2xl border-2 border-line bg-white p-3">
           <CalendarClock className="size-6 text-brand" aria-hidden />
-          <span className="font-semibold">One a day at</span>
+          <span className="font-semibold"><T>{"One a day at"}</T></span>
           <input type="time" value={time} onChange={(e) => setTime(e.target.value)} className="rounded-lg border border-line px-2 py-1.5" />
-          <button type="button" onClick={oneADay} className="ml-auto rounded-xl bg-brand px-4 py-2 font-semibold text-white">Fill the empty times</button>
+          <button type="button" onClick={oneADay} className="ml-auto rounded-xl bg-brand px-4 py-2 font-semibold text-white"><T>{"Fill the empty times"}</T></button>
         </div>
       )}
       <section className="flex flex-col gap-3">
@@ -87,7 +88,7 @@ export default function UploadsPage() {
           onSend={async () => { await newJob(link, r.info.id, "publish"); toast("Sending to YouTube", "info") }} />)}
         {!ready.length && (
           <p className="rounded-2xl border border-dashed border-line p-4 text-center text-muted">
-            {loading ? "Loading…" : <>Nothing yet. Open a video, check it, and press <b>Ready to upload</b>. <Link href="/videos" className="text-brand underline">Videos</Link></>}
+            {loading ? "Loading…" : <>Nothing yet. Open a video, check it, and press <b><T>{"Ready to upload"}</T></b>. <Link href="/videos" className="text-brand underline"><T>{"Videos"}</T></Link></>}
           </p>
         )}
       </section>
@@ -121,7 +122,7 @@ function Planned({ row, onSave, onSend }: { row: VideoRow; onSave: (s: Schedule)
         ))}
         <div className="flex flex-wrap gap-2 sm:col-span-2">
           {draft && <button type="button" onClick={async () => { await onSave(draft); setDraft(null) }}
-            className="flex-1 rounded-xl bg-brand px-4 py-2 font-semibold text-white">Save times</button>}
+            className="flex-1 rounded-xl bg-brand px-4 py-2 font-semibold text-white"><T>{"Save times"}</T></button>}
           {!draft && has && <button type="button" onClick={onSend} disabled={!row.final}
             className="flex flex-1 items-center justify-center gap-2 rounded-xl border-2 border-line bg-white px-4 py-2 font-semibold disabled:opacity-50">
             <Send className="size-4" aria-hidden /> {row.final ? "Send to YouTube now" : "Waiting for the full quality"}</button>}
@@ -151,16 +152,16 @@ function OnYouTube({ row }: { row: VideoRow }) {
         )))}
         <div className="flex flex-wrap gap-2">
           <button type="button" onClick={async () => { await newJob(link, row.info.id, "unpublish"); toast("Pausing on YouTube", "info") }}
-            className="flex items-center gap-1.5 rounded-xl border-2 border-line bg-white px-3 py-2 font-semibold"><Pause className="size-4" aria-hidden /> Pause (make private)</button>
+            className="flex items-center gap-1.5 rounded-xl border-2 border-line bg-white px-3 py-2 font-semibold"><Pause className="size-4" aria-hidden /> <T>{"Pause (make private)"}</T></button>
           {!asking ? (
             <button type="button" onClick={() => setAsking(true)} className="flex items-center gap-1.5 rounded-xl border-2 border-red-200 bg-white px-3 py-2 font-semibold text-red-700">
-              <Trash2 className="size-4" aria-hidden /> Delete from YouTube</button>
+              <Trash2 className="size-4" aria-hidden /> <T>{"Delete from YouTube"}</T></button>
           ) : (
             <span className="flex flex-wrap items-center gap-2 rounded-xl bg-red-50 p-2">
-              Its views and comments on YouTube are lost.
+              <T>{"Its views and comments on YouTube are lost."}</T>
               <button type="button" onClick={async () => { await newJob(link, row.info.id, "remove"); setAsking(false); toast("Deleting from YouTube", "info") }}
-                className="rounded-lg bg-red-700 px-3 py-1.5 font-semibold text-white">Yes, delete</button>
-              <button type="button" onClick={() => setAsking(false)} className="rounded-lg border border-line bg-white px-3 py-1.5 font-semibold">Cancel</button>
+                className="rounded-lg bg-red-700 px-3 py-1.5 font-semibold text-white"><T>{"Yes, delete"}</T></button>
+              <button type="button" onClick={() => setAsking(false)} className="rounded-lg border border-line bg-white px-3 py-1.5 font-semibold"><T>{"Cancel"}</T></button>
             </span>
           )}
         </div>

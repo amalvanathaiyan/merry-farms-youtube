@@ -7,6 +7,7 @@ import {
   ArrowLeft, ArrowRight, ChevronLeft, Copy, Pause, Play, Plus, Rewind, Scissors, FastForward, Trash2, Volume2,
 } from "lucide-react"
 import Link from "next/link"
+import { T } from "@/lib/i18n"
 import { useParams } from "next/navigation"
 import { useEffect, useMemo, useRef, useState } from "react"
 import { useToast } from "@/components/toast"
@@ -66,11 +67,11 @@ export default function EditorPage() {
     return (
       <p className="rounded-2xl border border-dashed border-line p-6 text-center text-muted">
         Nothing to edit yet: the laptop makes the first version when the video is built.{" "}
-        <Link href={`/episodes/${id}`} className="font-semibold text-brand underline">Back to the video</Link>
+        <Link href={`/episodes/${id}`} className="font-semibold text-brand underline"><T>{"Back to the video"}</T></Link>
       </p>
     )
   }
-  if (!edit || !info) return <p className="text-muted">Loading…</p>
+  if (!edit || !info) return <p className="text-muted"><T>{"Loading…"}</T></p>
   const total = segs.reduce((t, s) => t + Math.max((s.out - s.in) / (s.speed || 1), words(s.line) / WORDS_PER_SECOND + 0.65), 0)
 
   return (
@@ -96,7 +97,7 @@ export default function EditorPage() {
           change((s) => [...s.slice(0, sel), { ...seg, out: round(t) }, { ...seg, in: round(t), line: "", text: "" }, ...s.slice(sel + 1)])
           toast("Split in two")
         }} />
-        : <p className="rounded-2xl border border-dashed border-line p-6 text-center text-muted">No pieces yet. Add one below.</p>}
+        : <p className="rounded-2xl border border-dashed border-line p-6 text-center text-muted"><T>{"No pieces yet. Add one below."}</T></p>}
 
       {/* timeline: one block per piece, as wide as it is long */}
       <div className="flex items-center justify-between px-1 text-sm">
@@ -133,13 +134,13 @@ export default function EditorPage() {
             <IconBtn label="Remove" onClick={() => { change((s) => s.filter((_, i) => i !== sel)); setSel(Math.max(0, sel - 1)) }}><Trash2 className="size-5 text-red-700" /></IconBtn>
           </div>
           <div className="flex flex-wrap items-center gap-2 text-sm">
-            <span className="text-muted">From</span><Num value={seg.in} onChange={(v) => setSeg({ in: v })} />
+            <span className="text-muted"><T>{"From"}</T></span><Num value={seg.in} onChange={(v) => setSeg({ in: v })} />
             <span className="text-muted">to</span><Num value={seg.out} onChange={(v) => setSeg({ out: v })} />
             <span className="text-muted">s of {Math.round(clipBySrc[seg.src]?.seconds ?? 0)}</span>
           </div>
           <LineEditor id={id} seg={seg} voice={edit.voice} onChange={(line) => setSeg({ line })} />
           <label className="block">
-            <span className="text-sm font-semibold">Text on screen <span className="font-normal text-muted">(first 4 seconds of the piece)</span></span>
+            <span className="text-sm font-semibold"><T>{"Text on screen"}</T> <span className="font-normal text-muted">(first 4 seconds of the piece)</span></span>
             <input value={seg.text ?? ""} onChange={(e) => setSeg({ text: e.target.value })} lang="ta" placeholder="e.g. நாள் 10"
               className="mt-1 w-full rounded-xl border border-line px-3 py-2" />
           </label>
@@ -153,8 +154,8 @@ export default function EditorPage() {
       )}
 
       <div className="sticky bottom-[76px] z-10 flex gap-2 rounded-2xl border border-line bg-cream/95 p-2 backdrop-blur lg:bottom-2">
-        <button type="button" disabled={!draft || busy} onClick={() => save(false)} className="flex-1 rounded-xl border-2 border-line bg-white py-2.5 font-semibold disabled:opacity-40">Save</button>
-        <button type="button" disabled={busy} onClick={() => save(true)} className="flex-[2] rounded-xl bg-brand py-2.5 font-semibold text-white disabled:opacity-40">Save and build a draft</button>
+        <button type="button" disabled={!draft || busy} onClick={() => save(false)} className="flex-1 rounded-xl border-2 border-line bg-white py-2.5 font-semibold disabled:opacity-40"><T>{"Save"}</T></button>
+        <button type="button" disabled={busy} onClick={() => save(true)} className="flex-[2] rounded-xl bg-brand py-2.5 font-semibold text-white disabled:opacity-40"><T>{"Save and build a draft"}</T></button>
       </div>
     </div>
   )
@@ -205,7 +206,7 @@ function Player({ seg, clip, k, onIn, onOut, onSplit }: {
           className={`mx-auto w-full rounded-xl bg-black object-contain ${portrait || k === "short" ? "max-h-[48vh]" : "aspect-video"}`} />
       ) : (
         <div className="grid aspect-video place-items-center rounded-xl text-center text-sm text-white/70">
-          The small copy of this clip is not ready yet. The laptop makes it with the next clip check.
+          <T>{"The small copy of this clip is not ready yet. The laptop makes it with the next clip check."}</T>
         </div>
       )}
       {/* where the piece sits in the clip, and the play head */}
@@ -258,7 +259,7 @@ function LineEditor({ id, seg, voice, onChange }: { id: string; seg: Segment; vo
   }
   return (
     <label className="block">
-      <span className="text-sm font-semibold">Voice-over line</span>
+      <span className="text-sm font-semibold"><T>{"Voice-over line"}</T></span>
       <textarea value={seg.line ?? ""} onChange={(e) => onChange(e.target.value)} rows={3} lang="ta"
         placeholder="Tamil voice-over for this piece (empty: the clip's own sound)" className="mt-1 w-full rounded-xl border border-line px-3 py-2" />
       <span className="flex flex-wrap items-center justify-between gap-2 text-xs">
@@ -339,4 +340,4 @@ function Select({ label, value, onChange, options }: { label: string; value: str
 
 const words = (s?: string) => (s ?? "").trim().split(/\s+/).filter(Boolean).length
 const round = (n: number) => Math.round(n * 10) / 10
-const swap = <T,>(a: T[], i: number, j: number) => { const b = [...a]; [b[i], b[j]] = [b[j], b[i]]; return b }
+const swap = <X,>(a: X[], i: number, j: number) => { const b = [...a]; [b[i], b[j]] = [b[j], b[i]]; return b }
