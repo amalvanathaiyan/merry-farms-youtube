@@ -83,6 +83,14 @@ Goal: a normal day's video needs **no Claude at all**. Claude is a button, not a
 - Every line you write or correct is saved to a phrase library per kind of shot (feeding, water, weighing …) and
   reused on later days.
 - Claude is still worth it for writing the **next month's shoot plan and Tamil lines**: about one session a month.
+- **Which Claude:** start with what the family already has; a subscription only if the usage limits are hit often.
+  - The laptop worker uses **Claude Code** (`claude -p`), which runs on the Claude account signed in on the laptop.
+    The free claude.ai plan does not include Claude Code, so this needs the account the owner already codes with;
+    the app's requests share its limits (they reset every few hours).
+  - **Free fallback, "copy mode":** the PWA prepares the request (frames and text) for pasting into a free claude.ai chat, and
+    the answer is pasted back. Manual, but costs nothing.
+  - When a limit is hit, the request waits and runs after the reset; the PWA says "Claude is resting until hh:mm"
+    and offers copy mode. If that happens often, consider a subscription.
 - Settings: an **"AI off"** switch (everything still works) and a count of Claude uses this month. When used: one
   request per episode, small frames (one per clip), answer saved so the same clips are never analysed twice.
 
