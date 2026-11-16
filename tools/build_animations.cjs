@@ -1,10 +1,11 @@
-/* Builds both channels' openings (3 s) and endings (10 s) as 1920x1080 MP4s, from the locked art.
+/* Builds both channels' openings (3 s) and endings (10 s) as 1920x1080 MP4s, and their Shorts badges (1 s,
+ * 1080x1920, short-badge.html|mp4), from the locked art.
  *   MerryFarms/animations/opening.html|mp4, ending.html|mp4      (the Merry Egg, from the app repo's brand marks)
  *   NivaJoyNithin/animations/opening.html|mp4, ending.html|mp4   (Joy and her chicks, from joy-and-chicks.html)
  * Each page is a CSS animation; Chrome (via puppeteer-core in resources/node) pauses it and steps through it frame by
  * frame, and ffmpeg joins the frames. Plan: docs/animations.md.
  *   node tools/build_animations.cjs            (all four)
- *   node tools/build_animations.cjs njn-opening
+ *   node tools/build_animations.cjs njn-opening        (or mf-badge, njn-badge …)
  */
 const fs = require("node:fs")
 const os = require("node:os")
@@ -25,8 +26,8 @@ const EGG = mark("MERRY_EGG_ANIMATED"), EGG_DEFS = mark("MERRY_EGG_DEFS")
 const NJN_DEFS = fs.readFileSync(path.join(ROOT, "NivaJoyNithin", "brand", "joy-and-chicks.html"), "utf8").match(/<svg width="0" height="0".*?<\/svg>/s)[0]
 
 const FONTS = '<link href="https://fonts.googleapis.com/css2?family=Baloo+Thambi+2:wght@500;700;800&display=block" rel="stylesheet">'
-const page = (css, body) => `<!doctype html><html><head><meta charset="utf-8">${FONTS}<style>
-*{margin:0;padding:0;box-sizing:border-box}html,body{width:1920px;height:1080px;overflow:hidden}
+const page = (css, body, w = 1920, h = 1080) => `<!doctype html><html><head><meta charset="utf-8">${FONTS}<style>
+*{margin:0;padding:0;box-sizing:border-box}html,body{width:${w}px;height:${h}px;overflow:hidden}
 body{font-family:"Baloo Thambi 2",sans-serif;position:relative}.abs{position:absolute}
 @keyframes fade{from{opacity:0}to{opacity:1}}@keyframes fadeout{to{opacity:0}}
 ${css}</style></head><body>${body}</body></html>`
@@ -86,6 +87,28 @@ const mfEnding = page(endingCss("#A8262B", "#1F6B3A", "#5B4A2E") + `
 @keyframes sway{0%,100%{transform:rotate(0)}50%{transform:rotate(2.5deg)}}`,
 `<div class="all">${mfField}${eggSvg("", "left:250px;top:470px;width:380px;height:380px")}${endingWords}</div>`)
 
+// Shorts badge, 1 s: the egg pops up in the lower middle with the handle under it.
+const BADGE_CSS = `
+.bg{animation:fade .12s both}
+.pop{transform-origin:50% 100%;animation:pop .45s cubic-bezier(.3,1.5,.6,1) .05s both}
+.handle{left:0;width:1080px;top:1390px;text-align:center;white-space:nowrap;font-weight:800;font-size:92px;line-height:1;
+  animation:up .3s ease-out .35s both}
+@keyframes pop{0%{transform:scale(0);opacity:0}55%{transform:scale(1.14,.92);opacity:1}78%{transform:scale(.96,1.05)}100%{transform:none;opacity:1}}
+@keyframes up{from{transform:translateY(40px);opacity:0}to{transform:none;opacity:1}}`
+const mfFieldTall = `<svg class="abs" style="inset:0" width="1080" height="1920" viewBox="0 0 1080 1920">
+<defs><linearGradient id="skyT" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFE9A8"/><stop offset=".6" stop-color="#FFF6D6"/><stop offset="1" stop-color="#FFFBEA"/></linearGradient></defs>
+<rect width="1080" height="1920" fill="url(#skyT)"/>
+<path d="M0 1620C300 1570 620 1600 1080 1590V1920H0Z" fill="#4CA866"/>
+<path d="M0 1700C380 1660 760 1690 1080 1670V1920H0Z" fill="#1E8A4C"/>
+<path d="M0 1800C420 1770 760 1800 1080 1780V1920H0Z" fill="#1F6B3A"/></svg>`
+const mfBadge = page(BADGE_CSS + `
+.me-open{transform-origin:32px 36.6px;animation:blink .3s ease-in-out .6s}
+.me-happy{opacity:0}
+@keyframes blink{0%,100%{transform:none}50%{transform:scaleY(.1)}}`,
+`<div class="abs bg" style="inset:0">${mfFieldTall}</div>
+<div class="abs pop" style="left:290px;top:860px;width:500px;height:500px">${eggSvg("", "inset:0;width:500px;height:500px")}</div>
+<div class="abs handle"><span style="color:#A8262B">@Merry</span><span style="color:#1F6B3A">-Farms</span></div>`, 1080, 1920)
+
 // ── NivaJoyNithin ───────────────────────────────────────────────────────────
 const njnField = `<svg class="abs hills" style="inset:0" width="1920" height="1080" viewBox="0 0 1920 1080">
 <path d="M0 830Q960 770 1920 830V1080H0Z" fill="#7DBE62"/><path d="M0 920Q960 860 1920 920V1080H0Z" fill="#5AA34B"/>
@@ -127,20 +150,32 @@ const njnEnding = page(`body{background:${WARM}}` + endingCss("#8A4A22", "#3D7A3
 @keyframes hop{0%,100%{transform:none}45%{transform:translateY(-14px) scale(.97,1.04)}80%{transform:scale(1.05,.95)}}`,
 `${NJN_DEFS}<div class="all">${njnField}${trio("left:120px;top:400px;width:640px;height:421px")}${endingWords}</div>`)
 
+// Shorts badge, 1 s: Joy and the chicks pop up in a small circle with the handle under it.
+const njnBadge = page(`body{background:${WARM}}` + BADGE_CSS + `
+.disc{left:250px;top:780px;width:580px;height:580px;border-radius:50%;background:#FFF9E8;border:14px solid #8A4A22;
+  box-shadow:0 18px 40px rgba(138,74,34,.25);overflow:hidden}`,
+`${NJN_DEFS}<svg class="abs bg" style="inset:0" width="1080" height="1920" viewBox="0 0 1080 1920">
+<path d="M0 1640Q540 1580 1080 1640V1920H0Z" fill="#7DBE62"/><path d="M0 1730Q540 1670 1080 1730V1920H0Z" fill="#5AA34B"/>
+<path d="M0 1820Q540 1770 1080 1820V1920H0Z" fill="#4A8F3E"/></svg>
+<div class="abs pop disc">${trio("left:20px;top:90px;width:512px;height:337px")}</div>
+<div class="abs handle"><span style="color:#8A4A22">@</span>${NAME}</div>`, 1080, 1920)
+
 // ── Render ───────────────────────────────────────────────────────────────────
 const JOBS = {
   "mf-opening": ["MerryFarms", "opening", mfOpening, 3],
   "mf-ending": ["MerryFarms", "ending", mfEnding, 10],
   "njn-opening": ["NivaJoyNithin", "opening", njnOpening, 3],
   "njn-ending": ["NivaJoyNithin", "ending", njnEnding, 10],
+  "mf-badge": ["MerryFarms", "short-badge", mfBadge, 1, 1080, 1920],
+  "njn-badge": ["NivaJoyNithin", "short-badge", njnBadge, 1, 1080, 1920],
 }
 
-async function render(browser, dir, name, html, seconds) {
+async function render(browser, dir, name, html, seconds, w = 1920, h = 1080) {
   const htmlPath = path.join(ROOT, dir, "animations", `${name}.html`)
   fs.writeFileSync(htmlPath, html)
   const frames = fs.mkdtempSync(path.join(os.tmpdir(), "anim-"))
   const tab = await browser.newPage()
-  await tab.setViewport({ width: 1920, height: 1080, deviceScaleFactor: 1 })
+  await tab.setViewport({ width: w, height: h, deviceScaleFactor: 1 })
   await tab.goto(pathToFileURL(htmlPath).href, { waitUntil: "networkidle0" })
   await tab.evaluate(() => document.fonts.ready)
   const total = Math.round(seconds * FPS)
@@ -161,7 +196,7 @@ async function render(browser, dir, name, html, seconds) {
   const want = process.argv.slice(2)
   const browser = await puppeteer.launch({ executablePath: CHROME, headless: true, args: ["--force-device-scale-factor=1"] })
   try {
-    for (const [key, [dir, name, html, secs]] of Object.entries(JOBS)) if (!want.length || want.includes(key)) await render(browser, dir, name, html, secs)
+    for (const [key, [dir, name, html, secs, w, h]] of Object.entries(JOBS)) if (!want.length || want.includes(key)) await render(browser, dir, name, html, secs, w, h)
   } finally {
     await browser.close()
   }
