@@ -1,19 +1,26 @@
 "use client"
-/* Settings → Colours: the six palettes; the choice applies at once and is kept on this phone. */
+/* Colours: the six palettes; the choice applies at once and follows the person to every device (src/lib/prefs.ts). */
 import { useState } from "react"
 import { Card } from "@/components/ui"
+import { useApp } from "@/lib/app-context"
 import { applyPalette, currentPalette, PALETTES } from "@/lib/palette"
+import { savePrefs } from "@/lib/prefs"
 
 export function ColoursCard() {
+  const { link, user } = useApp()
   const [chosen, setChosen] = useState(() => (typeof window === "undefined" ? "" : currentPalette()))
   return (
     <Card title={<span id="colours">Colours</span>}>
-      <p className="mb-3 text-sm text-muted">Pick the app&apos;s colours on this phone. Others keep their own choice.</p>
+      <p className="mb-3 text-sm text-muted">Your colours follow you to every phone and laptop you sign in on. Others keep their own.</p>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
         {PALETTES.map((p) => {
           const on = chosen === p.id
           return (
-            <button key={p.id} onClick={() => { applyPalette(p.id); setChosen(p.id) }} aria-pressed={on}
+            <button key={p.id} onClick={() => {
+              applyPalette(p.id)
+              setChosen(p.id)
+              if (link && user) savePrefs(link, user, { palette: p.id })
+            }} aria-pressed={on}
               className={`rounded-xl border-2 p-2 text-left ${on ? "border-ink" : "border-line"}`} style={{ background: p.bg }}>
               <div className="flex gap-1">
                 <span className="h-6 flex-[2] rounded-md" style={{ background: p.brand }} />

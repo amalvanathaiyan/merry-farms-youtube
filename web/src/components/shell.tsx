@@ -11,6 +11,7 @@ import { useVideos } from "@/components/videos"
 import { useApp, useLink, useWatch } from "@/lib/app-context"
 import { ageSeconds, allJobs } from "@/lib/link"
 import { supabase } from "@/lib/link-supabase"
+import { usePrefsSync } from "@/lib/prefs"
 import { MAIN_MENU, menuOf, SECTIONS, type SectionKey } from "@/lib/sections"
 import type { Laptop } from "@/lib/types"
 import { Button } from "./ui"
@@ -22,6 +23,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
   return (
     <ToastProvider>
       <InstallCatcher />
+      <PrefsSync />
       <div className="flex min-h-dvh flex-col">
         <Header />
         <div className="mx-auto flex w-full max-w-6xl flex-1 lg:gap-8 lg:px-6">
@@ -33,6 +35,11 @@ export function Shell({ children }: { children: React.ReactNode }) {
       </div>
     </ToastProvider>
   )
+}
+
+function PrefsSync() {
+  usePrefsSync()
+  return null
 }
 
 function Center({ children }: { children: React.ReactNode }) {

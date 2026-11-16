@@ -4,10 +4,13 @@ import { useState } from "react"
 import { ColoursCard } from "@/components/colours"
 import { SectionHeader } from "@/components/section-header"
 import { useToast } from "@/components/toast"
+import { useApp } from "@/lib/app-context"
 import { applyTextSize, currentTextSize } from "@/lib/palette"
+import { savePrefs } from "@/lib/prefs"
 
 export default function DisplayPage() {
   const toast = useToast()
+  const { link, user } = useApp()
   const [size, setSize] = useState(() => (typeof window === "undefined" ? "normal" : currentTextSize()))
   return (
     <>
@@ -18,9 +21,10 @@ export default function DisplayPage() {
           const next = e.target.checked ? "large" : "normal"
           applyTextSize(next)
           setSize(next)
+          if (link && user) savePrefs(link, user, { text: next })
           toast(next === "large" ? "Larger text on" : "Normal text")
         }} />
-        <span><span className="text-lg font-bold">Larger text</span><br /><span className="text-sm text-muted">Everything in the app a little bigger, on this phone.</span></span>
+        <span><span className="text-lg font-bold">Larger text</span><br /><span className="text-sm text-muted">Everything in the app a little bigger, on every device you sign in on.</span></span>
       </label>
     </>
   )

@@ -25,7 +25,7 @@ export const SECTIONS: Record<SectionKey, Section> = {
   storage: { href: "/storage", title: "Storage", hint: "Space used, what to clear, what to back up", icon: HardDrive },
   laptops: { href: "/laptops", title: "Laptops", hint: "The computers that make the videos", icon: Laptop },
   claude: { href: "/claude", title: "Claude", hint: "AI help: on or off, and how much is used", icon: Bot },
-  display: { href: "/display", title: "Colours and text", hint: "This phone's colours and text size", icon: Palette },
+  display: { href: "/display", title: "Colours and text", hint: "Your colours and text size, on every device", icon: Palette },
   help: { href: "/help", title: "Help", hint: "How to use Merry Frames, step by step", icon: CircleHelp },
 }
 
