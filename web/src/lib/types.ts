@@ -32,6 +32,7 @@ export interface Laptop {
   version?: string
   claude?: boolean
   clips_folder?: string
+  youtube?: string[] // channels this laptop can publish to
 }
 
 export interface Segment {
@@ -79,8 +80,10 @@ export interface EpisodeInfo {
   target?: { short?: number; long?: number }
   ready_at?: string
   archived?: { at: string; laptop: string; folder: string }
-  /** Planned publish time per channel (local date and time, "2026-11-20T18:00"). */
+  /** Planned publish time per channel, in UTC ("2026-11-20T12:30:00.000Z"). */
   schedule?: { merryfarms?: string; nivajoynithin?: string }
+  /** What is on YouTube, per channel and kind (written by the laptop's publish job). */
+  uploads?: Record<string, Record<string, { id: string; url: string; at: string; publish_at?: string | null; privacy?: string; warnings?: string[] }>>
 }
 
 export interface Analysis {

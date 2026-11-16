@@ -26,6 +26,9 @@ the same folder; everything shared is in the link. Job types so far:
             (one video; or params which=uploaded for all on YouTube). Also automatic: every storage report cleans up
             when the link or Drive passes 80 % (settings.json storage.auto/start), oldest first, only videos already
             on YouTube or archived
+    publish send a ready video to YouTube on each channel with a time (tools/youtube.py); also automatic every few
+            minutes for ready videos with a time and their full quality (settings youtube.auto)
+    unpublish / remove   pause (make private) or delete it on YouTube
     voice   voice one line now for the editor (params text, voice, rate) → episodes/<id>/voice/<hash>.mp3
     answer  read the pasted manual answer (episodes/<id>/claude/<request>/answer.txt, params request=...) and
             make the suggestion from it
@@ -52,7 +55,7 @@ from analyse import analyse
 from common import ROOT, ffmpeg
 from link import Link, now, open_link
 
-VERSION = "0.6"
+VERSION = "0.7"
 HOME = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "MerryFarmsWorker"
 CONFIG = HOME / "config.json"
 HEARTBEAT = 20
@@ -187,6 +190,167 @@ def do_voice(link: Link, job: dict, cfg: dict, progress) -> str:
     job["voice_file"] = name
     job["voice_seconds"] = round(secs, 2)
     return f"{secs:.1f} s of voice"
+
+
+FOOTER = "© {year} Merry Frames. All rights reserved. Please do not re-upload."
+PLAYLISTS = {"merryfarms": "எங்கள் பண்ணைப் பயணம் · Our farm journey", "nivajoynithin": "குடும்பப் பண்ணை · Our family farm"}
+
+
+def yt_title(edit: dict, info: dict, kind: str) -> str:
+    """'தமிழ் தலைப்பு | English title · நாள் 10' within YouTube's 100 characters."""
+    t = edit.get("title") or {}
+    parts = [x for x in ((t.get("ta") or "").strip(), (t.get("en") or info.get("name", "")).strip()) if x]
+    title = " | ".join(parts) or info.get("name", "Merry Farms")
+    if edit.get("day"):
+        title += f" · நாள் {edit['day']}"
+    if kind == "short" and len(title) + 8 <= 100:
+        title += " #Shorts"
+    return title[:100]
+
+
+def yt_description(edit: dict, info: dict, ch: str) -> str:
+    d = ((edit.get("description") or {}).get(ch) or "").strip()
+    if not d:
+        t = edit.get("title") or {}
+        d = "\n".join(x for x in (t.get("ta"), t.get("en") or info.get("name"), info.get("context")) if x)
+    foot = FOOTER.format(year=time.strftime("%Y"))
+    return d if foot in d else f"{d}\n\n{foot}"
+
+
+def do_publish(link: Link, job: dict, cfg: dict, progress) -> str:
+    """Send a ready video to YouTube on every channel with a time in the Upload list: full-quality file, title,
+    description (with the copyright line), tags, scheduled publish time (or now, if the time has passed), the chosen
+    thumbnail, Tamil captions, the channel's playlist. Already-sent parts are skipped, so it can be run again."""
+    import youtube
+    from datetime import datetime, timezone
+    ep = job["episode"]
+    info = link.read_json(f"episodes/{ep}/episode.json") or {}
+    edit = link.read_json(f"episodes/{ep}/edit.json") or {}
+    final = link.read_json(f"episodes/{ep}/final.json")
+    if info.get("status") not in ("ready", "uploaded"):
+        raise RuntimeError("mark the video ready to upload first")
+    if not final or final.get("laptop") != cfg["name"] or not Path(final["folder"]).exists():
+        progress("making the full quality on this laptop first")
+        do_build(link, {**job, "params": {"final": "1"}}, cfg, progress)
+        final = link.read_json(f"episodes/{ep}/final.json")
+    out = Path(final["folder"])
+    schedule = info.get("schedule") or {}
+    only = job.get("params", {}).get("channel")
+    ready = youtube.connected()
+    uploads = info.get("uploads") or {}
+    settings = (link.read_json("settings.json", {}) or {}).get("youtube", {})
+    done, skipped = [], []
+    for ch in youtube.CHANNELS:
+        if only and ch != only:
+            continue
+        when = schedule.get(ch)
+        if not when:
+            continue
+        if ch not in ready:
+            skipped.append(f"{youtube.CHANNELS[ch]} not connected on {cfg['name']}")
+            continue
+        yt = youtube.YouTube(ch)
+        at = datetime.fromisoformat(when.replace("Z", "+00:00"))
+        if at.tzinfo is None:
+            at = at.replace(tzinfo=timezone.utc)
+        later = at.timestamp() > time.time() + 15 * 60
+        for kind in ("long", "short"):
+            video = out / f"{ch}-{kind}.mp4"
+            if not video.exists() or (uploads.get(ch) or {}).get(kind, {}).get("id"):
+                continue
+            progress(f"{youtube.CHANNELS[ch]}: sending the {'Short' if kind == 'short' else 'video'}")
+            snippet = {"title": yt_title(edit, info, kind), "description": yt_description(edit, info, ch),
+                       "tags": edit.get("tags") or [], "categoryId": settings.get("category", "15"),
+                       "defaultLanguage": "ta", "defaultAudioLanguage": "ta"}
+            status = {"privacyStatus": "private" if later else "public", "selfDeclaredMadeForKids": False}
+            if later:
+                status["publishAt"] = at.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.000Z")
+            vid = yt.upload_video(video, snippet, status, progress)
+            rec = {"id": vid, "url": f"https://youtu.be/{vid}", "at": now(), "publish_at": status.get("publishAt"),
+                   "laptop": cfg["name"], "warnings": []}
+            thumb = out / f"{ch}-thumbnail.png"
+            if kind == "long" and thumb.exists():
+                try:
+                    yt.set_thumbnail(vid, thumb)
+                except Exception as e:  # custom thumbnails need a phone-verified channel
+                    rec["warnings"].append(f"thumbnail: {e}")
+            srt = out / f"{kind}.srt"
+            if srt.exists() and srt.stat().st_size > 10:
+                try:
+                    yt.add_captions(vid, srt)
+                except Exception as e:
+                    rec["warnings"].append(f"captions: {e}")
+            try:
+                yt.add_to_playlist(yt.playlist(settings.get("playlists", {}).get(ch) or PLAYLISTS[ch]), vid)
+            except Exception as e:
+                rec["warnings"].append(f"playlist: {e}")
+            uploads.setdefault(ch, {})[kind] = rec
+            info["uploads"] = uploads
+            link.write_json(f"episodes/{ep}/episode.json", info)  # saved after each upload, so a retry skips it
+            done.append(f"{youtube.CHANNELS[ch]} {kind}: {rec['url']}" + (" (scheduled)" if later else ""))
+    wanted = [(ch, k) for ch in schedule if schedule.get(ch) for k in ("long", "short") if (out / f"{ch}-{k}.mp4").exists()]
+    if wanted and all((uploads.get(ch) or {}).get(k, {}).get("id") for ch, k in wanted):
+        info["status"] = "uploaded"
+        link.write_json(f"episodes/{ep}/episode.json", info)
+    if skipped and not done:
+        raise RuntimeError("; ".join(skipped))
+    return "; ".join(done + skipped) or "nothing to send (no times set in the Upload list)"
+
+
+def do_unpublish(link: Link, job: dict, cfg: dict, progress) -> str:
+    """Pause: make the video private on YouTube (params channel optional); it stays there and can be shown again."""
+    import youtube
+    info = link.read_json(f"episodes/{job['episode']}/episode.json") or {}
+    privacy = job.get("params", {}).get("privacy", "private")
+    n = 0
+    for ch, kinds in (info.get("uploads") or {}).items():
+        if job.get("params", {}).get("channel") not in (None, ch):
+            continue
+        for rec in kinds.values():
+            youtube.YouTube(ch).set_privacy(rec["id"], privacy)
+            rec["privacy"] = privacy
+            n += 1
+    link.write_json(f"episodes/{job['episode']}/episode.json", info)
+    return f"{n} video(s) now {privacy}"
+
+
+def do_remove(link: Link, job: dict, cfg: dict, progress) -> str:
+    """Delete the video from YouTube (all channels, or params channel); it goes back to the Upload list."""
+    import youtube
+    info = link.read_json(f"episodes/{job['episode']}/episode.json") or {}
+    n = 0
+    for ch in list((info.get("uploads") or {})):
+        if job.get("params", {}).get("channel") not in (None, ch):
+            continue
+        for kind, rec in list(info["uploads"][ch].items()):
+            youtube.YouTube(ch).delete(rec["id"])
+            del info["uploads"][ch][kind]
+            n += 1
+    info["status"] = "ready"
+    link.write_json(f"episodes/{job['episode']}/episode.json", info)
+    return f"{n} video(s) deleted from YouTube"
+
+
+def auto_publish(link: Link, cfg: dict) -> None:
+    """Every few minutes: a ready video with a time and its full quality is sent by itself (settings youtube.auto)."""
+    if ((link.read_json("settings.json", {}) or {}).get("youtube") or {}).get("auto") is False:
+        return
+    try:
+        import youtube
+        if not youtube.connected():
+            return
+    except Exception:
+        return
+    jobs = link.jobs()
+    for e in episodes(link):
+        if e.get("status") != "ready" or not any((e.get("schedule") or {}).values()):
+            continue
+        if not link.read_json(f"episodes/{e['id']}/final.json"):
+            continue
+        if any(j["episode"] == e["id"] and j["type"] == "publish" and j["state"] in ("queued", "running", "failed") for j in jobs):
+            continue
+        link.new_job(e["id"], "publish")
+        log(f"queued publishing of {e.get('name', e['id'])}")
 
 
 def do_build(link: Link, job: dict, cfg: dict, progress) -> str:
@@ -590,7 +754,8 @@ def do_clear(link: Link, job: dict, cfg: dict, progress) -> str:
 
 HANDLERS = {"scan": lambda link, job, cfg, progress: do_scan(link, job, cfg), "build": do_build,
             "analyse": do_analyse, "suggest": do_suggest, "answer": do_answer, "storage": do_storage, "clear": do_clear,
-            "archive": do_archive, "voice": do_voice}
+            "archive": do_archive, "voice": do_voice,
+            "publish": do_publish, "unpublish": do_unpublish, "remove": do_remove}
 
 
 class Worker:
@@ -604,9 +769,14 @@ class Worker:
     def beat(self) -> None:
         with self.lock:
             j = self.job
+            try:
+                import youtube
+                yt = sorted(youtube.connected())
+            except Exception:
+                yt = []
             self.link.heartbeat(self.name, state="busy" if j else "idle", job=j and j["id"], version=VERSION,
                                 computer=platform.node(), claude=shutil.which("claude") is not None,
-                                clips_folder=str(clips.clips_dir() or ""))
+                                clips_folder=str(clips.clips_dir() or ""), youtube=yt)
             if j:
                 self.link.update_job(j)
 
@@ -678,6 +848,10 @@ class Worker:
                         do_storage(self.link, None, self.cfg)
                     except Exception as e:
                         log("storage report failed:", e)
+                    try:
+                        auto_publish(self.link, self.cfg)
+                    except Exception as e:
+                        log("automatic publishing check failed:", e)
                     last_scan = time.time()
                 worked = self.run_one()
                 if not forever and not worked:

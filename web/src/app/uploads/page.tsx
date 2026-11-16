@@ -1,13 +1,16 @@
 "use client"
-/* Upload list: finished videos in the order they go out, each with a planned date and time per channel. Many videos
- * can wait here; "one a day" fills the empty times. Sending to YouTube follows these times once it is built. */
-import { CalendarClock } from "lucide-react"
+/* Upload list: finished videos in the order they go out, a publish time per channel, and what is already on YouTube.
+ * A ready video with a time is sent by a laptop by itself (private until its time, then YouTube makes it public);
+ * "Send now", "Pause" and "Delete from YouTube" are here too. Times are kept in UTC so every laptop agrees. */
+import { CalendarClock, ExternalLink, Pause, Send, Trash2 } from "lucide-react"
 import Link from "next/link"
 import { useState } from "react"
 import { SectionHeader } from "@/components/section-header"
+import { useLaptops } from "@/components/shell"
 import { useToast } from "@/components/toast"
 import { VideoCard, useVideos, type VideoRow } from "@/components/videos"
 import { useLink } from "@/lib/app-context"
+import { newJob } from "@/lib/link"
 import type { EpisodeInfo } from "@/lib/types"
 
 type Schedule = NonNullable<EpisodeInfo["schedule"]>
@@ -16,14 +19,27 @@ const CHANNELS: { key: keyof Schedule; label: string }[] = [
   { key: "nivajoynithin", label: "NivaJoyNithin" },
 ]
 
+/** "2026-11-20T12:30:00.000Z" ↔ the phone's own local date and time for the input. */
+const toInput = (iso?: string) => {
+  if (!iso) return ""
+  const d = new Date(iso)
+  if (isNaN(d.getTime())) return ""
+  const p = (n: number) => String(n).padStart(2, "0")
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`
+}
+const fromInput = (v: string) => (v ? new Date(v).toISOString() : undefined)
+const when = (iso?: string | null) => (iso ? new Date(iso).toLocaleString(undefined, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "")
+
 export default function UploadsPage() {
   const link = useLink()
   const toast = useToast()
   const [rows, loading] = useVideos()
+  const laptops = useLaptops()
   const [time, setTime] = useState("18:00")
   const ready = rows.filter((r) => r.status.stage === "ready")
     .sort((a, b) => (first(a) || "9").localeCompare(first(b) || "9") || (a.info.ready_at ?? "").localeCompare(b.info.ready_at ?? ""))
   const done = rows.filter((r) => r.status.stage === "uploaded")
+  const connected = new Set(laptops.flatMap((l) => l.youtube ?? []))
 
   const save = async (row: VideoRow, schedule: Schedule) => {
     const name = `episodes/${row.info.id}/episode.json`
@@ -33,14 +49,14 @@ export default function UploadsPage() {
 
   /** Give every video without a time the next free day, at the chosen time, both channels. */
   const oneADay = async () => {
-    const taken = new Set(ready.map(first).filter(Boolean).map((t) => t.slice(0, 10)))
+    const taken = new Set(ready.map(first).filter(Boolean).map((t) => toInput(t).slice(0, 10)))
     const day = new Date()
     day.setDate(day.getDate() + 1)
     let n = 0
     for (const r of ready) {
       if (first(r)) continue
       while (taken.has(ymd(day))) day.setDate(day.getDate() + 1)
-      const at = `${ymd(day)}T${time}`
+      const at = fromInput(`${ymd(day)}T${time}`)
       taken.add(ymd(day))
       await save(r, { merryfarms: at, nivajoynithin: at })
       n++
@@ -51,6 +67,12 @@ export default function UploadsPage() {
   return (
     <>
       <SectionHeader section="upload" />
+      {connected.size < CHANNELS.length && (
+        <p className="rounded-2xl bg-amber-50 p-3 text-sm text-amber-900">
+          {connected.size ? `Only ${CHANNELS.filter((c) => connected.has(c.key)).map((c) => c.label).join(", ")} can be sent so far.` : "No channel is connected yet, so nothing is sent."}
+          {" "}Connecting is done once on the laptop: <Link href="/help#publishing" className="font-semibold underline">how</Link>.
+        </p>
+      )}
       {ready.length > 1 && (
         <div className="flex flex-wrap items-center gap-2 rounded-2xl border-2 border-line bg-white p-3">
           <CalendarClock className="size-6 text-brand" aria-hidden />
@@ -61,20 +83,18 @@ export default function UploadsPage() {
       )}
       <section className="flex flex-col gap-3">
         <h2 className="px-1 text-sm font-bold tracking-wide text-muted uppercase">Waiting to go out ({ready.length})</h2>
-        {ready.map((r) => <Planned key={r.info.id} row={r} onSave={async (s) => { await save(r, s); toast("Time saved") }} />)}
+        {ready.map((r) => <Planned key={r.info.id} row={r} onSave={async (s) => { await save(r, s); toast("Time saved: it is sent by itself") }}
+          onSend={async () => { await newJob(link, r.info.id, "publish"); toast("Sending to YouTube", "info") }} />)}
         {!ready.length && (
           <p className="rounded-2xl border border-dashed border-line p-4 text-center text-muted">
             {loading ? "Loading…" : <>Nothing yet. Open a video, check it, and press <b>Ready to upload</b>. <Link href="/videos" className="text-brand underline">Videos</Link></>}
           </p>
         )}
       </section>
-      <p className="px-1 text-sm text-muted">
-        Sending to YouTube at these times is the next part to be built. Until then the list keeps the order and the times.
-      </p>
       {done.length > 0 && (
-        <section className="flex flex-col gap-2">
+        <section className="flex flex-col gap-3">
           <h2 className="px-1 text-sm font-bold tracking-wide text-muted uppercase">On YouTube ({done.length})</h2>
-          {done.map((r) => <VideoCard key={r.info.id} row={r} />)}
+          {done.map((r) => <OnYouTube key={r.info.id} row={r} />)}
         </section>
       )}
     </>
@@ -84,9 +104,10 @@ export default function UploadsPage() {
 const first = (r: VideoRow) => r.info.schedule?.merryfarms || r.info.schedule?.nivajoynithin || ""
 const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`
 
-function Planned({ row, onSave }: { row: VideoRow; onSave: (s: Schedule) => Promise<void> }) {
+function Planned({ row, onSave, onSend }: { row: VideoRow; onSave: (s: Schedule) => Promise<void>; onSend: () => Promise<void> }) {
   const [draft, setDraft] = useState<Schedule | null>(null)
   const s = draft ?? row.info.schedule ?? {}
+  const has = Object.values(s).some(Boolean)
   return (
     <div className="flex flex-col gap-2">
       <VideoCard row={row} />
@@ -94,14 +115,55 @@ function Planned({ row, onSave }: { row: VideoRow; onSave: (s: Schedule) => Prom
         {CHANNELS.map((c) => (
           <label key={c.key} className="block text-sm">
             <span className="font-semibold">{c.label}</span>
-            <input type="datetime-local" value={s[c.key] ?? ""} onChange={(e) => setDraft({ ...s, [c.key]: e.target.value || undefined })}
+            <input type="datetime-local" value={toInput(s[c.key])} onChange={(e) => setDraft({ ...s, [c.key]: fromInput(e.target.value) })}
               className="mt-1 w-full rounded-lg border border-line bg-white px-2 py-2" />
           </label>
         ))}
-        {draft && (
-          <button type="button" onClick={async () => { await onSave(draft); setDraft(null) }}
-            className="rounded-xl bg-brand px-4 py-2 font-semibold text-white sm:col-span-2">Save times</button>
-        )}
+        <div className="flex flex-wrap gap-2 sm:col-span-2">
+          {draft && <button type="button" onClick={async () => { await onSave(draft); setDraft(null) }}
+            className="flex-1 rounded-xl bg-brand px-4 py-2 font-semibold text-white">Save times</button>}
+          {!draft && has && <button type="button" onClick={onSend} disabled={!row.final}
+            className="flex flex-1 items-center justify-center gap-2 rounded-xl border-2 border-line bg-white px-4 py-2 font-semibold disabled:opacity-50">
+            <Send className="size-4" aria-hidden /> {row.final ? "Send to YouTube now" : "Waiting for the full quality"}</button>}
+        </div>
+        <p className="text-xs text-muted sm:col-span-2">
+          {has ? "Sent by a laptop by itself once the full quality is made; private on YouTube until this time." : "Set a time for each channel; empty = not sent to that channel."}
+        </p>
+      </div>
+    </div>
+  )
+}
+
+function OnYouTube({ row }: { row: VideoRow }) {
+  const link = useLink()
+  const toast = useToast()
+  const [asking, setAsking] = useState(false)
+  const ups = row.info.uploads ?? {}
+  return (
+    <div className="flex flex-col gap-2">
+      <VideoCard row={row} />
+      <div className="-mt-1 flex flex-col gap-2 rounded-2xl bg-cream p-3 text-sm">
+        {CHANNELS.map((c) => Object.entries(ups[c.key] ?? {}).map(([kind, u]) => (
+          <a key={c.key + kind} href={u.url} target="_blank" className="flex items-center justify-between gap-2 font-semibold text-brand">
+            <span>{c.label} · {kind === "short" ? "Short" : "video"}{u.publish_at ? ` · goes public ${when(u.publish_at)}` : ""}{u.privacy === "private" ? " · paused" : ""}</span>
+            <ExternalLink className="size-4 shrink-0" aria-hidden />
+          </a>
+        )))}
+        <div className="flex flex-wrap gap-2">
+          <button type="button" onClick={async () => { await newJob(link, row.info.id, "unpublish"); toast("Pausing on YouTube", "info") }}
+            className="flex items-center gap-1.5 rounded-xl border-2 border-line bg-white px-3 py-2 font-semibold"><Pause className="size-4" aria-hidden /> Pause (make private)</button>
+          {!asking ? (
+            <button type="button" onClick={() => setAsking(true)} className="flex items-center gap-1.5 rounded-xl border-2 border-red-200 bg-white px-3 py-2 font-semibold text-red-700">
+              <Trash2 className="size-4" aria-hidden /> Delete from YouTube</button>
+          ) : (
+            <span className="flex flex-wrap items-center gap-2 rounded-xl bg-red-50 p-2">
+              Its views and comments on YouTube are lost.
+              <button type="button" onClick={async () => { await newJob(link, row.info.id, "remove"); setAsking(false); toast("Deleting from YouTube", "info") }}
+                className="rounded-lg bg-red-700 px-3 py-1.5 font-semibold text-white">Yes, delete</button>
+              <button type="button" onClick={() => setAsking(false)} className="rounded-lg border border-line bg-white px-3 py-1.5 font-semibold">Cancel</button>
+            </span>
+          )}
+        </div>
       </div>
     </div>
   )

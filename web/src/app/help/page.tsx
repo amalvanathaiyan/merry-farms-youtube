@@ -77,6 +77,23 @@ const TOPICS: { title: string; body: React.ReactNode }[] = [
     ),
   },
   {
+    title: "Publishing to YouTube",
+    body: (
+      <ul className="space-y-1.5" id="publishing">
+        <li>In the <b>Upload list</b>, give each ready video a time per channel (or <b>One a day</b>). A laptop sends it by itself once
+          the full quality is made: private on YouTube until that time, then public. <b>Send to YouTube now</b> does it at once.</li>
+        <li>Each upload gets the title (Tamil | English · நாள்), the description with the copyright line, the tags, the chosen
+          thumbnail, Tamil captions, and the channel&apos;s playlist.</li>
+        <li>Under <b>On YouTube</b>: the links, <b>Pause</b> (make private) and <b>Delete from YouTube</b>.</li>
+        <li><b>Connecting the channels</b> (once, on the laptop): put the Google Cloud client file in place and run
+          <b> tools\youtube.py connect merryfarms</b> and <b>… connect nivajoynithin</b>, signing in with each channel&apos;s Google
+          account. Steps: docs\setup-youtube.md.</li>
+        <li>Custom thumbnails need the channel to be phone-verified in YouTube Studio. YouTube allows about two videos a day on
+          both channels for free.</li>
+      </ul>
+    ),
+  },
+  {
     title: "Claude (AI help)",
     body: (
       <ul className="space-y-1.5">

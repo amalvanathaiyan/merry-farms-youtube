@@ -89,10 +89,15 @@ ordering or selling for now.
 
 ## Next big steps (plan: docs/editing-and-packaging.md)
 
-1. Long footage: automatic trim + crisp picture and sound.
-2. YouTube packaging (thumbnail choices, hook, name strap, descriptions with chapters, tags, playlists).
-3. The rich editor (clip previews on the phone, timeline, trim by watching, hear a line, text on screen, music).
-4. Publishing (phase 4): YouTube API upload and scheduling on both channels from the Upload list.
+1. **Done 17 Nov 2026:** automatic trim + crisp (tools/autotrim.py, make_video crisp stages), quick 720p drafts while
+   editing and the full quality when marked ready.
+2. **Done:** YouTube packaging (hook, name strap, chapters, 3 thumbnails with day badge, descriptions and tags from
+   templates; playlists at publishing).
+3. **Done:** the editor (`/episodes/<id>/editor`: real clips via 360p copies, Start/End/Split here, timeline, hear a
+   line, text on screen, speed, sound). Not yet: music beds (need free tracks in `<channel>/sounds/`).
+4. **Publishing BUILT 17 Nov 2026, not yet tried on YouTube** (`tools/youtube.py`, worker jobs publish /
+   unpublish / remove, automatic sending of ready videos with a time): waits on the Google Cloud steps in
+   `docs/setup-youtube.md` (enable the API, Desktop client JSON, connect both channels on the laptop).
 5. Tamil for the whole app.
 6. **To do (16 Nov 2026): sign-in the Farm For You way** (`../MerryFarms/src/app/login/`): the owner with email or
    username + password, family members with an ID + password handed to them, "Forgot password", instead of today's
