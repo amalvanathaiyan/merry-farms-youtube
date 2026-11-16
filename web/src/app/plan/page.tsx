@@ -7,8 +7,8 @@ import { useJson, useLink } from "@/lib/app-context"
 
 /** plan.json: the shooting plan, day by day (written from the 30-day plan; Joy ticks shots as she films). */
 interface PlanShot { n: number; ta: string; en?: string; short?: boolean }
-interface PlanDay { day: number; date: string; title_ta: string; title_en?: string; shots: PlanShot[]; tips?: string[] }
-interface Plan { batch?: string; days: PlanDay[] }
+interface PlanDay { day: number; date: string; title_ta: string; title_en?: string; shots: PlanShot[]; tips?: string[]; lines?: string[]; folder?: string }
+interface Plan { batch?: string; days: PlanDay[]; every_day?: string[] }
 
 export default function PlanPage() {
   const link = useLink()
@@ -30,6 +30,12 @@ export default function PlanPage() {
   return (
     <>
       <SectionHeader section="plan" back={{ href: "/more", label: "More" }} hint={plan.batch ?? undefined} />
+      {plan.every_day?.length ? (
+        <details className="rounded-2xl border-2 border-line bg-white p-3">
+          <summary className="cursor-pointer font-bold" lang="ta">தினமும் · Every day</summary>
+          <ul className="mt-2 space-y-1 text-sm" lang="ta">{plan.every_day.map((x) => <li key={x}>• {x}</li>)}</ul>
+        </details>
+      ) : null}
       {days.map((d) => {
         const isOpen = d.date === shown
         const done = d.shots.filter((s) => ticks?.[`${d.day}-${s.n}`]).length
@@ -56,6 +62,16 @@ export default function PlanPage() {
                   )
                 })}
                 {d.tips?.map((t) => <li key={t} className="text-sm text-muted" lang="ta">• {t}</li>)}
+                {d.lines?.length ? (
+                  <li>
+                    <details className="rounded-xl bg-cream p-2.5 text-sm">
+                      <summary className="cursor-pointer font-semibold" lang="ta">குரல் பதிவு ({d.lines.length} வரிகள்) · voice-over</summary>
+                      <ul className="mt-1 space-y-1" lang="ta">{d.lines.map((l) => <li key={l}>– {l}</li>)}</ul>
+                      <p className="mt-1 text-xs text-muted">Videos made from this day&apos;s clips start with these lines; [brackets] are for the owner to fill.</p>
+                    </details>
+                  </li>
+                ) : null}
+                {d.folder && <li className="text-xs text-muted">Drive folder: {d.folder} (or the date, {d.date.replaceAll("-", "")})</li>}
               </ul>
             )}
           </Card>

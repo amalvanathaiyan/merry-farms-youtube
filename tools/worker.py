@@ -477,6 +477,19 @@ def plain_edit(link: Link, job: dict, progress) -> dict:
         for a, x, y in autotrim.plan(clips_of_kind, targets[kind]):
             group.append({"src": a["src"], "in": x, "out": y, "line": ""})
     edit = {"title": {"ta": "", "en": info.get("name", "")}, "voice": {"name": "pallavi", "rate": "+0%"}, "crisp": True}
+    # the shooting plan's day for these clips (folder 20261116 → plan date 2026-11-16, or info["plan_day"]):
+    # its day number, Tamil title and voice-over lines, one line per piece in order (no AI; the family adjusts them)
+    plan = link.read_json("plan.json") or {}
+    folder = (analyses[0]["src"].split(":", 1)[1].split("/")[0] if analyses else "")
+    date = f"{folder[:4]}-{folder[4:6]}-{folder[6:8]}" if folder.isdigit() and len(folder) == 8 else ""
+    pday = next((d for d in plan.get("days", []) if d.get("day") == info.get("plan_day") or d.get("date") == date or d.get("folder") == folder), None)
+    if pday:
+        edit["day"] = pday["day"]
+        edit["title"]["ta"] = pday.get("title_ta", "")
+        lines = [l for l in pday.get("lines", []) if l.strip()]
+        target = long or short
+        for seg, line in zip(target, lines):
+            seg["line"] = line
     if long:
         edit["long"] = {"segments": long}
     if short:
