@@ -81,8 +81,9 @@ video.
 4. **Publishing**: upload, schedule, pause, delete, video list.
 5. Optional: Joy uploads through the PWA, tagging each clip to its shot, with a quality check at upload.
 
-## Open
+## Decided 16 Nov 2026
 
-- Portrait or landscape filming (Joy's first clip is portrait; long videos are landscape). Suggested: landscape for
-  main shots, portrait for Shorts.
-- Who approves videos before upload.
+- **Orientation:** long videos are filmed in **landscape** (phone held sideways); portrait clips go to **Shorts**.
+  Joy's first clip (`20261116/feeder_set_up_20261116.mp4`, portrait) becomes a Short.
+- **Approval:** anyone allowed to sign in to the PWA can approve, schedule, pause and delete. Sign-in is limited to
+  a list of Google accounts (owner, Joy, Nithin); there are no separate roles.

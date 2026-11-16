@@ -32,6 +32,8 @@ ordering or selling for now.
   through files in the Merry Farms Drive. **Free tools only:** scripts suggested by Claude Code in headless mode on the
   existing plan; voices from Azure Speech free tier, Google Cloud TTS free amount, Indic Parler-TTS and IndicF5 (laptop).
   ElevenLabs (Mandira) not used: its free plan has no commercial licence.
+- **Filming (16 Nov 2026):** long videos in landscape, portrait clips become Shorts (the first feeder clip is a Short).
+- **Approval (16 Nov 2026):** anyone on the PWA's sign-in list (owner, Joy, Nithin) can approve and publish; no separate roles.
 - **LOCKED (15 Nov 2026): clips travel by a shared Google Drive folder.** All in the **Merry Farms Google account** (decided 15 Nov 2026): Joy adds
   that account to the Drive app on her phone and uploads the day's clips (Wi-Fi, original quality) into `Merry-Farms-Clips/dayNN`;
   Google Drive for desktop on the laptop, signed in to the same account, syncs it; the app sorts clips by recording time
@@ -53,6 +55,4 @@ ordering or selling for now.
 
 - Merry Farms channel: upload art, watermark, Managers, phone verification (steps in the feasibility study).
 - Upload the NivaJoyNithin art in YouTube Studio.
-- Decisions in the feasibility study: who approves videos.
-- Portrait or landscape filming for main shots (first clip was portrait).
 - Voice accounts: Azure free account; billing on for the Merry Farms Cloud project (Google TTS free amount, ₹0 budget alert); Hugging Face account accepting the AI4Bharat terms.
