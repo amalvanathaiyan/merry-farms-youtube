@@ -257,7 +257,7 @@ class YouTube:
         if not me:
             raise YouTubeError("this Google account has no YouTube channel")
         boundary = uuid.uuid4().hex
-        meta = json.dumps({"timing": {"type": "offsetFromStart", "offsetMs": "0", "durationMs": "0"},
+        meta = json.dumps({"timing": {"type": "offsetFromStart", "offsetMs": 0},  # whole video: no duration (0 is refused)
                            "position": {"type": "corner", "cornerPosition": "bottomRight"}})
         body = (f"--{boundary}\r\ncontent-type: application/json; charset=utf-8\r\n\r\n{meta}\r\n"
                 f"--{boundary}\r\ncontent-type: image/png\r\n\r\n").encode() + png.read_bytes() + f"\r\n--{boundary}--\r\n".encode()
