@@ -427,11 +427,15 @@ def build_body(kind: str, part: dict, voice: dict, out_dir: Path, work: Path, ma
         d = duration(joined)
         base = float(music.get("volume", 0.14)) * MIX["music"]
         vol = music_volume(spoken, base, round(base * 0.35, 3))
-        fc = (f"[0:v]{vf}[v];[1:a]aresample=48000,aformat=channel_layouts=stereo,atrim=0:{d:.3f},asetpts=PTS-STARTPTS,"
+        fc = (f"[1:a]aresample=48000,aformat=channel_layouts=stereo,atrim=0:{d:.3f},asetpts=PTS-STARTPTS,"
               f"volume='{vol}':eval=frame,afade=t=in:d=1.5,afade=t=out:st={max(0, d - 2.5):.3f}:d=2.5[m];"
               f"[0:a]aresample=48000,aformat=channel_layouts=stereo[c];[c][m]amix=inputs=2:normalize=0:duration=first,{level}[a]")
-        ffmpeg("-i", rel(joined), "-stream_loop", "-1", "-i", rel(track), "-filter_complex", fc, "-map", "[v]", "-map", "[a]",
-               "-t", f"{d:.3f}", *ENC_FINAL, *ENC_A, rel(body))
+        # the sound in its own pass: mixed together with the picture work in one run, ffmpeg dropped seconds of sound
+        mixed = work / f"{kind}-mix.wav"
+        ffmpeg("-i", rel(joined), "-stream_loop", "-1", "-i", rel(track), "-filter_complex", fc, "-map", "[a]",
+               "-t", f"{d:.3f}", "-c:a", "pcm_s16le", rel(mixed))
+        ffmpeg("-i", rel(joined), "-i", rel(mixed), "-vf", vf, "-map", "0:v", "-map", "1:a", "-t", f"{d:.3f}",
+               *ENC_FINAL, *ENC_A, rel(body))
     else:
         ffmpeg("-i", rel(joined), "-vf", vf, "-af", level, *ENC_FINAL, *ENC_A, rel(body))
     return body, srt, starts
