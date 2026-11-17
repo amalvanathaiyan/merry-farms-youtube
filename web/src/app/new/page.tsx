@@ -9,6 +9,7 @@ import { Button } from "@/components/ui"
 import { dayLabel } from "@/components/ui"
 import { useJson, useLink } from "@/lib/app-context"
 import { T, useT } from "@/lib/i18n"
+import { useChannels } from "@/lib/channels"
 import { createEpisode } from "@/lib/episodes"
 import { newJob } from "@/lib/link"
 import type { ClipInfo, ClipsFile } from "@/lib/types"
@@ -28,6 +29,8 @@ function NewVideo() {
   const [step, setStep] = useState<1 | 2>(1)
   const [name, setName] = useState("")
   const [context, setContext] = useState("")
+  const [allChannels] = useChannels()
+  const [skip, setSkip] = useState<string[]>([]) // channels left out of this video
   const [shortLen, setShortLen] = useState(40)
   const [longLen, setLongLen] = useState(240)
   const chosen = Object.values(clips?.days ?? {}).flat().filter((c) => picked.includes(c.src))
@@ -41,7 +44,7 @@ function NewVideo() {
     setBusy(true)
     const day = picked[0].split(":")[1].split("/")[0]
     const id = await createEpisode(link, name.trim() || `Video ${dayLabel(day)}`, day, picked, context.trim(),
-      { short: shortLen, long: longLen })
+      { short: shortLen, long: longLen }, skip.length ? allChannels.map((c) => c.id).filter((c) => !skip.includes(c)) : undefined)
     await newJob(link, id, "build") // no edit yet: the laptop makes a plain one (each clip once, its best part)
     toast(t("Sent to the laptop: building your video"), "info")
     router.push(`/episodes/${id}`)
@@ -80,6 +83,22 @@ function NewVideo() {
               <input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Feeders are ready" autoFocus
                 className="mt-1 w-full rounded-xl border border-line px-3 py-3 text-lg" />
             </label>
+            {allChannels.length > 1 && (
+              <fieldset>
+                <legend className="font-semibold"><T>For which channels</T></legend>
+                <div className="mt-1 flex flex-wrap gap-2">
+                  {allChannels.map((c) => {
+                    const on = !skip.includes(c.id)
+                    return (
+                      <button key={c.id} type="button" aria-pressed={on} onClick={() => setSkip(on ? [...skip, c.id] : skip.filter((x) => x !== c.id))}
+                        disabled={on && allChannels.length - skip.length <= 1}
+                        className={`min-h-11 rounded-xl border-2 px-3 font-semibold ${on ? "border-brand bg-brand text-white" : "border-line bg-white"}`}>
+                        {on ? "✓ " : ""}{c.name}</button>
+                    )
+                  })}
+                </div>
+              </fieldset>
+            )}
             {hasShort && (
               <Choice label={t("Length of the Short")} value={shortLen} onChange={setShortLen}
                 options={[[30, "30 s"], [40, "40 s"], [60, "1 min"]]} />

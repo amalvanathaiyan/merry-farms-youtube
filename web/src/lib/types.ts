@@ -58,7 +58,7 @@ export interface Edit {
   strap?: string
   request?: string // the Claude suggestion this edit came from
   crisp?: boolean
-  description?: { merryfarms?: string; nivajoynithin?: string }
+  description?: Record<string, string> // per channel id
   tags?: string[]
 }
 
@@ -81,7 +81,9 @@ export interface EpisodeInfo {
   ready_at?: string
   archived?: { at: string; laptop: string; folder: string }
   /** Planned publish time per channel, in UTC ("2026-11-20T12:30:00.000Z"). */
-  schedule?: { merryfarms?: string; nivajoynithin?: string }
+  schedule?: Record<string, string | undefined> // per channel id
+  /** The channels this video is for (empty: all). */
+  channels?: string[]
   /** What is on YouTube, per channel and kind (written by the laptop's publish job). */
   uploads?: Record<string, Record<string, { id: string; url: string; at: string; publish_at?: string | null; privacy?: string; warnings?: string[] }>>
 }
@@ -148,7 +150,7 @@ export interface Settings {
   claude?: { automatic?: boolean; model?: string; ai_off?: boolean }
   storage?: { auto?: boolean; start?: number }
   copyright?: { mark?: string }
-  voices?: { merryfarms?: string; nivajoynithin?: string }
+  voices?: Record<string, string>
 }
 
 export interface FeedbackNote {

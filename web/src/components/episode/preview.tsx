@@ -5,12 +5,14 @@ import { T } from "@/lib/i18n"
 import { Button, Card, fmtTime, timeAgo } from "@/components/ui"
 import { useApp, useJson, useLink } from "@/lib/app-context"
 import { now } from "@/lib/link"
+import { useChannels } from "@/lib/channels"
 import type { Status } from "@/lib/status"
 import type { Build, FeedbackNote } from "@/lib/types"
 
-const CHANNEL = { merryfarms: "Merry Farms", nivajoynithin: "NivaJoyNithin" } as Record<string, string>
 
 export function PreviewCard({ id, status }: { id: string; status: Status }) {
+  const [channels] = useChannels()
+  const CHANNEL = Object.fromEntries(channels.map((c) => [c.id, c.name])) as Record<string, string>
   const link = useLink()
   const { user } = useApp()
   const base = `episodes/${id}`
@@ -44,7 +46,7 @@ export function PreviewCard({ id, status }: { id: string; status: Status }) {
       </Card>
     )
   }
-  const [channel, kind] = tab.replace("-preview.mp4", "").split("-")
+  const [channel, kind] = splitName(tab)
   const notes = notesFile?.notes ?? []
 
   const addNote = async () => {
@@ -67,7 +69,7 @@ export function PreviewCard({ id, status }: { id: string; status: Status }) {
       )}
       <div className="mb-3 flex flex-wrap gap-2">
         {previews.map((f) => {
-          const [c, k] = f.replace("-preview.mp4", "").split("-")
+          const [c, k] = splitName(f)
           return (
             <button key={f} onClick={() => setTab(f)}
               className={`rounded-full px-3 py-1.5 text-sm font-semibold ${tab === f ? "bg-brand text-white" : "border border-line bg-white"}`}>
@@ -116,4 +118,10 @@ export function PreviewCard({ id, status }: { id: string; status: Status }) {
       )}
     </Card>
   )
+}
+
+/** "merryfarms-short-preview.mp4" → ["merryfarms", "short"] (a channel id may itself contain "-"). */
+function splitName(f: string): [string, string] {
+  const m = /^(.*)-(long|short)-preview\.mp4$/.exec(f)
+  return m ? [m[1], m[2]] : [f, ""]
 }

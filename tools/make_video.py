@@ -60,10 +60,20 @@ VOICES = {"pallavi": "ta-IN-PallaviNeural", "valluvar": "ta-IN-ValluvarNeural",
           "saranya": "ta-LK-SaranyaNeural", "kumar": "ta-LK-KumarNeural",
           "kani": "ta-MY-KaniNeural", "surya": "ta-MY-SuryaNeural",
           "venba": "ta-SG-VenbaNeural", "anbu": "ta-SG-AnbuNeural"}
-CHANNELS = {
-    "merryfarms": {"dir": ROOT / "MerryFarms", "title_bg": "#A8262B", "en_fg": "#1F6B3A", "en_bg": "#FFF6D6"},
-    "nivajoynithin": {"dir": ROOT / "NivaJoyNithin", "title_bg": "#8A4A22", "en_fg": "#3D7A33", "en_bg": "#FFF9E8"},
-}
+
+
+def load_channels(only: list[str] | None = None) -> dict[str, dict]:
+    """The channels to build for (channels.json, tools/channels.py): all, or the ones the video is for."""
+    import channels
+    out = {}
+    for c in channels.load():
+        if only and c["id"] not in only:
+            continue
+        out[c["id"]] = {"dir": ROOT / c["folder"], "name": c["name"], **c["colors"]}
+    return out
+
+
+CHANNELS: dict[str, dict] = {}  # filled in main()
 SIZES = {"long": (1920, 1080), "short": (1080, 1920)}
 VOICE_DELAY = 0.25  # seconds of clip before the voice starts
 VOICE_TAIL = 0.4    # seconds of clip after the voice ends
@@ -372,7 +382,9 @@ def build_long(body: Path, ch: dict, out: Path, crisp: bool = True, hook: Path |
     """[Hook: the best 2.5 s, so viewers stay] + opening + body + ending (fading in), joined by copying finished
     pieces. Crisp: finished at 1440p, so YouTube serves it with its sharper codec (VP9)."""
     w, h = final_size("long", crisp)
-    parts = ([hook] if hook else []) + [cached(ch["dir"], "opening", w, h), body, cached(ch["dir"], "ending", w, h, True)]
+    anim = ch["dir"] / "animations"
+    parts = ([hook] if hook else []) + ([cached(ch["dir"], "opening", w, h)] if (anim / "opening.mp4").exists() else []) + \
+        [body] + ([cached(ch["dir"], "ending", w, h, True)] if (anim / "ending.mp4").exists() else [])
     join(parts, out, work or out.parent)
 
 
@@ -443,7 +455,8 @@ def build_thumbnail(moment: tuple[Path, float], title: dict, ch_key: str, out_di
     page = work / f"{ch_key}-thumbnail-{n}.html"
     page.write_text(THUMB_HTML.format(
         font=(FONTS / "BalooThambi2.ttf").as_uri(), bg=bg.resolve().as_uri(),
-        frame=(ch["dir"] / "thumbnails" / "thumbnail-frame.png").resolve().as_uri(),
+        frame=(ch["dir"] / "thumbnails" / "thumbnail-frame.png").resolve().as_uri()
+              if (ch["dir"] / "thumbnails" / "thumbnail-frame.png").exists() else "data:,",
         ta=html.escape(title.get("ta", "")), en=html.escape(title.get("en", "")), day=badge,
         title_bg=ch["title_bg"], en_fg=ch["en_fg"], en_bg=ch["en_bg"]), encoding="utf-8")
     png = out_dir / f"{ch_key}-thumbnail-{n}.png"
@@ -485,6 +498,9 @@ def main() -> None:
     if a.draft:
         draft_mode()
     edit = json.loads(a.edit.read_text(encoding="utf-8"))
+    CHANNELS.update(load_channels(edit.get("channels")))
+    if not CHANNELS:
+        raise SystemExit("no channels to build for (channels.json, or the video's channels)")
     out_dir = a.edit.resolve().parent / "out"
     work = out_dir / "work"
     work.mkdir(parents=True, exist_ok=True)
@@ -510,7 +526,8 @@ def main() -> None:
             hook = finished(raw_hook, work / "long-hook.mp4", *final_size("long", crisp))
         if kind == "long":
             first_ch = next(iter(CHANNELS.values()))
-            lead = (duration(hook) if hook else 0) + duration(first_ch["dir"] / "animations" / "opening.mp4")
+            op = first_ch["dir"] / "animations" / "opening.mp4"
+            lead = (duration(hook) if hook else 0) + (duration(op) if op.exists() else 0)
             marks = chapters(edit, starts, lead, duration(body))
             (out_dir / "chapters.json").write_text(json.dumps(marks, ensure_ascii=False, indent=1), encoding="utf-8")
             written.append(out_dir / "chapters.json")

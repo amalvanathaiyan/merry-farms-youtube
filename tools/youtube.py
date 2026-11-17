@@ -34,7 +34,8 @@ HOME = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "MerryFarmsWorker"
 CLIENT = HOME / "youtube-client.json"
 TOKENS = HOME / "youtube"
 SCOPES = ["https://www.googleapis.com/auth/youtube.upload", "https://www.googleapis.com/auth/youtube.force-ssl"]
-CHANNELS = {"merryfarms": "Merry Farms", "nivajoynithin": "NivaJoyNithin"}
+import channels as _channels  # noqa: E402
+CHANNELS = {c["id"]: c["name"] for c in _channels.load()}  # id → name, from channels.json
 API = "https://www.googleapis.com/youtube/v3"
 UPLOAD = "https://www.googleapis.com/upload/youtube/v3"
 

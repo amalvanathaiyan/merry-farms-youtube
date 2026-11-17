@@ -11,14 +11,17 @@ import { useLaptops } from "@/components/shell"
 import { useToast } from "@/components/toast"
 import { VideoCard, useVideos, type VideoRow } from "@/components/videos"
 import { useLink } from "@/lib/app-context"
+import { useChannels } from "@/lib/channels"
 import { newJob } from "@/lib/link"
 import type { EpisodeInfo } from "@/lib/types"
 
 type Schedule = NonNullable<EpisodeInfo["schedule"]>
-const CHANNELS: { key: keyof Schedule; label: string }[] = [
-  { key: "merryfarms", label: "Merry Farms" },
-  { key: "nivajoynithin", label: "NivaJoyNithin" },
-]
+
+/** The channels a video goes to: its own choice, or every channel. */
+function useVideoChannels() {
+  const [all] = useChannels()
+  return (row: VideoRow) => all.filter((c) => !row.info.channels?.length || row.info.channels.includes(c.id)).map((c) => ({ key: c.id, label: c.name }))
+}
 
 /** "2026-11-20T12:30:00.000Z" ↔ the phone's own local date and time for the input. */
 const toInput = (iso?: string) => {
@@ -41,6 +44,8 @@ export default function UploadsPage() {
     .sort((a, b) => (first(a) || "9").localeCompare(first(b) || "9") || (a.info.ready_at ?? "").localeCompare(b.info.ready_at ?? ""))
   const done = rows.filter((r) => r.status.stage === "uploaded")
   const connected = new Set(laptops.flatMap((l) => l.youtube ?? []))
+  const [allChannels] = useChannels()
+  const channelsOf = useVideoChannels()
 
   const save = async (row: VideoRow, schedule: Schedule) => {
     const name = `episodes/${row.info.id}/episode.json`
@@ -59,7 +64,7 @@ export default function UploadsPage() {
       while (taken.has(ymd(day))) day.setDate(day.getDate() + 1)
       const at = fromInput(`${ymd(day)}T${time}`)
       taken.add(ymd(day))
-      await save(r, { merryfarms: at, nivajoynithin: at })
+      await save(r, Object.fromEntries(channelsOf(r).map((c) => [c.key, at])))
       n++
     }
     toast(n ? `${n} video${n === 1 ? "" : "s"} given a day` : "Every video already has a time", n ? "done" : "info")
@@ -68,9 +73,9 @@ export default function UploadsPage() {
   return (
     <>
       <SectionHeader section="upload" />
-      {connected.size < CHANNELS.length && (
+      {allChannels.some((c) => !connected.has(c.id)) && (
         <p className="rounded-2xl bg-amber-50 p-3 text-sm text-amber-900">
-          {connected.size ? `Only ${CHANNELS.filter((c) => connected.has(c.key)).map((c) => c.label).join(", ")} can be sent so far.` : "No channel is connected yet, so nothing is sent."}
+          {connected.size ? `Not connected yet: ${allChannels.filter((c) => !connected.has(c.id)).map((c) => c.name).join(", ")}.` : "No channel is connected yet, so nothing is sent."}
           {" "}Connecting is done once on the laptop: <Link href="/help#publishing" className="font-semibold underline">how</Link>.
         </p>
       )}
@@ -102,10 +107,11 @@ export default function UploadsPage() {
   )
 }
 
-const first = (r: VideoRow) => r.info.schedule?.merryfarms || r.info.schedule?.nivajoynithin || ""
+const first = (r: VideoRow) => Object.values(r.info.schedule ?? {}).filter(Boolean).sort()[0] || ""
 const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`
 
 function Planned({ row, onSave, onSend }: { row: VideoRow; onSave: (s: Schedule) => Promise<void>; onSend: () => Promise<void> }) {
+  const CHANNELS = useVideoChannels()(row)
   const [draft, setDraft] = useState<Schedule | null>(null)
   const s = draft ?? row.info.schedule ?? {}
   const has = Object.values(s).some(Boolean)
@@ -136,6 +142,8 @@ function Planned({ row, onSave, onSend }: { row: VideoRow; onSave: (s: Schedule)
 }
 
 function OnYouTube({ row }: { row: VideoRow }) {
+  const [all] = useChannels()
+  const CHANNELS = all.map((c) => ({ key: c.id, label: c.name }))
   const link = useLink()
   const toast = useToast()
   const [asking, setAsking] = useState(false)

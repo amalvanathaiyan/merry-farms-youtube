@@ -56,7 +56,7 @@ from analyse import analyse
 from common import ROOT, ffmpeg
 from link import Link, now, open_link
 
-VERSION = "0.8"
+VERSION = "0.9"
 HOME = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "MerryFarmsWorker"
 CONFIG = HOME / "config.json"
 HEARTBEAT = 20
@@ -212,7 +212,18 @@ def do_voice(link: Link, job: dict, cfg: dict, progress) -> str:
 
 
 FOOTER = "© {year} Merry Frames. All rights reserved. Please do not re-upload."
-PLAYLISTS = {"merryfarms": "எங்கள் பண்ணைப் பயணம் · Our farm journey", "nivajoynithin": "குடும்பப் பண்ணை · Our family farm"}
+def sync_channels(link: Link) -> list[dict]:
+    """The channel list: the app's copy in the link (channels.json) when there is one, else the project's file, which
+    is then shared with the app. Written for make_video and youtube.py as MF_CHANNELS."""
+    import channels
+    data = link.read_json("channels.json")
+    if not data or not data.get("channels"):
+        data = json.loads(channels.FILE.read_text(encoding="utf-8"))
+        link.write_json("channels.json", data)
+    path = HOME / "channels.json"
+    path.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
+    os.environ["MF_CHANNELS"] = str(path)
+    return channels.load()
 
 
 def yt_title(edit: dict, info: dict, kind: str) -> str:
@@ -259,6 +270,9 @@ def do_publish(link: Link, job: dict, cfg: dict, progress) -> str:
     uploads = info.get("uploads") or {}
     settings = (link.read_json("settings.json", {}) or {}).get("youtube", {})
     done, skipped = [], []
+    sync_channels(link)
+    youtube.CHANNELS.clear()
+    youtube.CHANNELS.update({c["id"]: c["name"] for c in __import__("channels").load()})
     for ch in youtube.CHANNELS:
         if only and ch != only:
             continue
@@ -300,7 +314,8 @@ def do_publish(link: Link, job: dict, cfg: dict, progress) -> str:
                 except Exception as e:
                     rec["warnings"].append(f"captions: {e}")
             try:
-                yt.add_to_playlist(yt.playlist(settings.get("playlists", {}).get(ch) or PLAYLISTS[ch]), vid)
+                chinfo = next((c for c in sync_channels(link) if c["id"] == ch), {})
+                yt.add_to_playlist(yt.playlist(chinfo.get("playlist") or f"{chinfo.get('name', ch)} videos"), vid)
             except Exception as e:
                 rec["warnings"].append(f"playlist: {e}")
             uploads.setdefault(ch, {})[kind] = rec
@@ -395,6 +410,10 @@ def do_build(link: Link, job: dict, cfg: dict, progress) -> str:
                     day, stem = analysis_name(seg["src"])
                     found[seg["src"]] = link.read_json(f"analysis/{day}/{stem}.json")
                 seg["fix"] = autotrim.fixes(found[seg["src"]], float(seg.get("in", 0)), float(seg.get("out", 0)))
+    sync_channels(link)
+    info_ch = (link.read_json(f"episodes/{ep}/episode.json") or {}).get("channels")
+    if info_ch:
+        edit["channels"] = info_ch  # build only for the channels this video is for
     settings = link.read_json("settings.json", {}) or {}
     mark = (settings.get("copyright") or {}).get("mark")
     edit.setdefault("copyright", mark if mark is not None else f"© {time.strftime('%Y')} Merry Frames")
@@ -864,6 +883,10 @@ class Worker:
             log("clip scan failed:", e)
 
     def run(self, forever: bool) -> None:
+        try:
+            sync_channels(self.link)
+        except Exception as e:
+            log("could not read the channel list:", e)
         if forever:
             if running():
                 log("another worker is already running here; this one stops")

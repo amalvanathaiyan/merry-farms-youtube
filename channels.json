@@ -1,0 +1,21 @@
+{
+ "note": "The YouTube channels Merry Frames Studio makes videos for. Any number; add one here or in the app (More → Channels). A channel's art lives in its folder: animations/opening.mp4, ending.mp4, short-badge.mp4, thumbnails/thumbnail-frame.png; any that are missing are simply left out.",
+ "channels": [
+  {
+   "id": "merryfarms", "name": "Merry Farms", "handle": "@Merry-Farms", "folder": "MerryFarms",
+   "colors": {"title_bg": "#A8262B", "en_fg": "#1F6B3A", "en_bg": "#FFF6D6"},
+   "playlist": "எங்கள் பண்ணைப் பயணம் · Our farm journey",
+   "hashtags": "#MerryFarms #கோழிவளர்ப்பு #TamilFarm",
+   "tags": ["Merry Farms", "Tamil farm vlog", "கோழி வளர்ப்பு", "poultry farming", "country chicken", "farm life Tamil Nadu"],
+   "about": "பண்ணைச் சேனல் · Our farm channel"
+  },
+  {
+   "id": "nivajoynithin", "name": "NivaJoyNithin", "handle": "@NivaJoyNithin", "folder": "NivaJoyNithin",
+   "colors": {"title_bg": "#8A4A22", "en_fg": "#3D7A33", "en_bg": "#FFF9E8"},
+   "playlist": "குடும்பப் பண்ணை · Our family farm",
+   "hashtags": "#NivaJoyNithin #TamilFamily #FarmLife",
+   "tags": ["NivaJoyNithin", "Tamil family vlog", "family farm", "kids and chicks", "கிராம வாழ்க்கை", "Tamil vlog"],
+   "about": "குடும்பச் சேனல் · Our family channel"
+  }
+ ]
+}

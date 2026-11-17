@@ -1,20 +1,11 @@
 /* YouTube details filled in without AI, from templates (docs/editing-and-packaging.md, "YouTube packaging"):
- * a description per channel (hook line, the day, chapters, the other channel, hashtags, the copyright footer) and tags
- * (channel words + topic words found in the title, the facts and the voice-over lines), kept under YouTube's 500
- * characters. */
+ * a description per channel (titles, the day, chapters, the other channels, hashtags, the copyright footer) and tags
+ * (the channel's own words + topic words found in the title, the facts and the voice-over lines), kept under
+ * YouTube's 500 characters. Works for any number of channels (src/lib/channels.ts). */
+import { channelLink, type Channel } from "./channels"
 import type { Edit, EpisodeInfo } from "./types"
 
 export interface Chapter { t: number; label: string }
-
-export const CHANNEL_LINKS = {
-  merryfarms: "https://www.youtube.com/@Merry-Farms",
-  nivajoynithin: "https://www.youtube.com/@NivaJoyNithin",
-}
-
-const BASE_TAGS = {
-  merryfarms: ["Merry Farms", "Tamil farm vlog", "கோழி வளர்ப்பு", "poultry farming", "country chicken", "farm life Tamil Nadu"],
-  nivajoynithin: ["NivaJoyNithin", "Tamil family vlog", "family farm", "kids and chicks", "கிராம வாழ்க்கை", "Tamil vlog"],
-}
 
 /** Words that, found in the video's text, add their tags. */
 const TOPICS: { find: RegExp; tags: string[] }[] = [
@@ -35,29 +26,28 @@ export function footer(year = new Date().getFullYear()) {
   return `© ${year} Merry Frames. All rights reserved. Please do not re-upload.`
 }
 
-export function describe(channel: "merryfarms" | "nivajoynithin", edit: Edit, info: EpisodeInfo, chapters: Chapter[], short: boolean): string {
+export function describe(channel: Channel, all: Channel[], edit: Edit, info: EpisodeInfo, chapters: Chapter[], short: boolean): string {
   const ta = edit.title?.ta?.trim()
   const en = edit.title?.en?.trim() || info.name
   const day = edit.day ? `நாள் ${edit.day} · Day ${edit.day}` : ""
-  const other = channel === "merryfarms"
-    ? `குடும்பச் சேனல் · Our family channel: ${CHANNEL_LINKS.nivajoynithin}`
-    : `பண்ணைச் சேனல் · Our farm channel: ${CHANNEL_LINKS.merryfarms}`
-  const tags = channel === "merryfarms" ? "#MerryFarms #கோழிவளர்ப்பு #TamilFarm" : "#NivaJoyNithin #TamilFamily #FarmLife"
+  const others = all.filter((c) => c.id !== channel.id && c.handle)
+    .map((c) => `${c.about ?? c.name}: ${channelLink(c)}`).join("\n")
+  const tags = channel.hashtags || `#${channel.name.replace(/\s+/g, "")}`
   const parts = [
     [ta, en].filter(Boolean).join("\n"),
     [day, info.context?.trim()].filter(Boolean).join("\n"),
     !short && chapters.length >= 3 ? chapters.map((c) => `${fmt(c.t)} ${c.label}`).join("\n") : "",
-    other,
+    others,
     short ? `${tags} #Shorts` : tags,
     footer(),
   ]
   return parts.filter(Boolean).join("\n\n")
 }
 
-export function tagsFor(channel: "merryfarms" | "nivajoynithin", edit: Edit, info: EpisodeInfo): string[] {
+export function tagsFor(channel: Channel, edit: Edit, info: EpisodeInfo): string[] {
   const text = [edit.title?.ta, edit.title?.en, info.name, info.context,
     ...(edit.long?.segments ?? []).map((s) => s.line), ...(edit.short?.segments ?? []).map((s) => s.line)].join(" ")
-  const out = [...BASE_TAGS[channel]]
+  const out = [...(channel.tags ?? [channel.name])]
   for (const t of TOPICS) if (t.find.test(text)) out.push(...t.tags)
   if (edit.day) out.push(`day ${edit.day}`)
   const unique = [...new Set(out)]

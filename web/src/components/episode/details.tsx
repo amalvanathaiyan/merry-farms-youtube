@@ -8,6 +8,8 @@ import { useEffect, useState } from "react"
 import { useToast } from "@/components/toast"
 import { Button, Card } from "@/components/ui"
 import { useJson, useLink } from "@/lib/app-context"
+import { useT } from "@/lib/i18n"
+import { useChannels } from "@/lib/channels"
 import { describe, footer, tagsFor, type Chapter } from "@/lib/packaging"
 import type { Build, Edit, EpisodeInfo } from "@/lib/types"
 
@@ -15,6 +17,7 @@ type Fields = Pick<Edit, "title" | "description" | "tags" | "day" | "hook" | "st
 const KEYS: (keyof Fields)[] = ["title", "description", "tags", "day", "hook", "strap", "thumbnail"]
 
 export function DetailsCard({ id }: { id: string }) {
+  const { t } = useT()
   const link = useLink()
   const toast = useToast()
   const name = `episodes/${id}/edit.json`
@@ -23,20 +26,19 @@ export function DetailsCard({ id }: { id: string }) {
   const [chapters] = useJson<Chapter[]>(`episodes/${id}/chapters.json`)
   const [build] = useJson<Build>(`episodes/${id}/build.json`)
   const [draft, setDraft] = useState<Fields | null>(null)
+  const [allChannels] = useChannels()
   const [busy, setBusy] = useState(false)
   const d: Fields = draft ?? Object.fromEntries(KEYS.map((k) => [k, saved?.[k]])) as Fields
   const set = (patch: Partial<Fields>) => setDraft({ ...d, ...patch })
   const isShortOnly = !!saved?.short && !saved?.long
 
+  const mine = allChannels.filter((c) => !info?.channels?.length || info.channels.includes(c.id))
   const fill = () => {
     if (!saved || !info) return
     const edit = { ...saved, ...d }
     set({
-      description: {
-        merryfarms: describe("merryfarms", edit, info, chapters ?? [], isShortOnly),
-        nivajoynithin: describe("nivajoynithin", edit, info, chapters ?? [], isShortOnly),
-      },
-      tags: [...new Set([...tagsFor("merryfarms", edit, info), ...tagsFor("nivajoynithin", edit, info)])].slice(0, 30),
+      description: Object.fromEntries(mine.map((c) => [c.id, describe(c, allChannels, edit, info, chapters ?? [], isShortOnly)])),
+      tags: [...new Set(mine.flatMap((c) => tagsFor(c, edit, info)))].slice(0, 30),
     })
     toast("Filled in: check and save", "info")
   }
@@ -78,10 +80,10 @@ export function DetailsCard({ id }: { id: string }) {
 
       <Card title="Descriptions and tags" right={<Button small kind="secondary" onClick={fill}><span className="flex items-center gap-1"><Wand2 className="size-4" aria-hidden /> <T>{"Fill in automatically"}</T></span></Button>}>
         <div className="space-y-3">
-          <Area label="Description on Merry Farms" value={d.description?.merryfarms ?? ""}
-            onChange={(v) => set({ description: { ...d.description, merryfarms: v } })} />
-          <Area label="Description on NivaJoyNithin" value={d.description?.nivajoynithin ?? ""}
-            onChange={(v) => set({ description: { ...d.description, nivajoynithin: v } })} />
+          {mine.map((c) => (
+            <Area key={c.id} label={`${t("Description on")} ${c.name}`} value={d.description?.[c.id] ?? ""}
+              onChange={(v) => set({ description: { ...d.description, [c.id]: v } })} />
+          ))}
           <Field label="Tags (separated by commas)" value={(d.tags ?? []).join(", ")}
             onChange={(v) => set({ tags: v.split(",").map((t) => t.trim()).filter(Boolean) })} />
           <p className="text-xs text-muted">{(d.tags ?? []).join(",").length} of 500 characters. Every description ends with &quot;{footer()}&quot;.</p>
@@ -108,7 +110,8 @@ export function DetailsCard({ id }: { id: string }) {
 function Thumbs({ id, build, chosen, onChoose }: { id: string; build: Build | null; chosen: number; onChoose: (n: number) => void }) {
   const link = useLink()
   const [urls, setUrls] = useState<Record<string, string>>({})
-  const files = (build?.files ?? []).filter((f) => /^merryfarms-thumbnail-\d\.png$/.test(f))
+  const first = (build?.files ?? []).find((f) => /-thumbnail-1\.png$/.test(f))?.replace(/-thumbnail-1\.png$/, "")
+  const files = (build?.files ?? []).filter((f) => first && f.startsWith(`${first}-thumbnail-`) && /-\d\.png$/.test(f))
   useEffect(() => {
     ;(async () => {
       const out: Record<string, string> = {}
