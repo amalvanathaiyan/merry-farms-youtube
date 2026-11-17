@@ -114,6 +114,12 @@ descriptions); **content review** after every draft (sensitive words, flashing, 
 too in automatic mode) that must be checked before Ready to upload; **Add clips** page with direct upload to Google
 Drive (needs `docs/setup-drive-upload.md`); NivaJoyNithin art v6.
 
+Later on 17 Nov: Settings page; Channels test/connect/disconnect per laptop; Art studio (gallery + Claude
+refinements with preview); videos from photos and parts of several clips; transitions (cut, crossfade, through
+black, slide); recorded voice written down as subtitles on the laptop (faster-whisper); undo/redo in the editor;
+Help updated; music now mixed in its own pass (a sound gap found in an end-to-end test). Plan for one name:
+`docs/rename-plan.md` (not done yet). Owner's setup (Vercel, Google Cloud, connect channels) planned for this evening.
+
 Built, not yet tried against YouTube: publishing (`tools/youtube.py`, worker publish/unpublish/remove, automatic
 sending of ready videos with a time). Needs `docs/setup-youtube.md` first.
 
