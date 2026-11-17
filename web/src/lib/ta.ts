@@ -672,4 +672,14 @@ export const TA: Record<string, string> = {
   "Sideways clip": "படுக்கை வசக் கிளிப்",
   "Fill the screen (crop the sides)": "திரையை நிரப்பு (பக்கங்களை வெட்டு)",
   "Show all (blurred sides)": "முழுவதும் காட்டு (மங்கிய பக்கங்கள்)",
+
+  // share from the gallery
+  "{n} sent; the laptop shows them under Clips in a few minutes": "{n} அனுப்பப்பட்டன; சில நிமிடங்களில் லேப்டாப் அவற்றைக் கிளிப் பகுதியில் காட்டும்",
+  "Over 50 MB: use Upload to Google Drive": "50 MB-க்கு மேல்: Google Drive-க்குப் பதிவேற்று பயன்படுத்துங்கள்",
+  "Nothing shared yet. In the phone's gallery choose videos or photos, tap Share, then Merry Frames Studio (the app must be installed on the phone).": "இன்னும் எதுவும் பகிரப்படவில்லை. போனின் கேலரியில் வீடியோக்களையோ படங்களையோ தேர்ந்து, பகிர் → Merry Frames Studio தட்டுங்கள் (செயலி போனில் நிறுவப்பட்டிருக்க வேண்டும்).",
+  "{n} shared from the gallery": "கேலரியிலிருந்து {n} பகிரப்பட்டன",
+  "Send through the app (up to 50 MB each)": "செயலி வழியாக அனுப்பு (ஒவ்வொன்றும் 50 MB வரை)",
+  "The day folder comes from the file's date; check it before sending. Keep this page open until every file shows ✓.": "நாள் ஃபோல்டர் கோப்பின் தேதியிலிருந்து வரும்; அனுப்பும் முன் சரிபாருங்கள். ஒவ்வொரு கோப்பிலும் ✓ வரும் வரை இந்தப் பக்கத்தைத் திறந்தே வையுங்கள்.",
+  "See the clips": "கிளிப்புகளைப் பார்",
+  "Quickest on a phone with the app installed: in the gallery choose videos or photos, tap Share → Merry Frames Studio.": "செயலி நிறுவிய போனில் மிக விரைவான வழி: கேலரியில் வீடியோக்களையோ படங்களையோ தேர்ந்து, பகிர் → Merry Frames Studio தட்டுங்கள்.",
 }

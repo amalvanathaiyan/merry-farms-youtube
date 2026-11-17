@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next"
 import { Baloo_Thambi_2 } from "next/font/google"
+import { ServiceWorker } from "@/components/service-worker"
 import { Shell } from "@/components/shell"
 import { AppProvider } from "@/lib/app-context"
 import { LangProvider } from "@/lib/i18n"
@@ -27,6 +28,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
       <body className={`${baloo.variable} font-sans antialiased`}>
         <LangProvider>
           <AppProvider>
+            <ServiceWorker />
             <Shell>{children}</Shell>
           </AppProvider>
         </LangProvider>

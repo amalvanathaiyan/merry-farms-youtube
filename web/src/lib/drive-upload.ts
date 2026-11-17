@@ -93,6 +93,13 @@ export async function uploadToDrive(file: File, day: string, onProgress: (p: num
   throw new Error("the upload ended without an answer")
 }
 
+/** The day a clip was filmed, from a camera-style file name (VID_20261115_…, IMG-20261116-WA…, PXL_20261115…,
+ * feeder_20261116), or null. Shared files lose their own date on the way, so the name is the best guide. */
+export function dayFromName(name: string): string | null {
+  const m = /(20\d{2})[-_.]?(0[1-9]|1[0-2])[-_.]?(0[1-9]|[12]\d|3[01])/.exec(name)
+  return m ? `${m[1]}${m[2]}${m[3]}` : null
+}
+
 export const ymd = (ms: number) => {
   const d = new Date(ms)
   return `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, "0")}${String(d.getDate()).padStart(2, "0")}`

@@ -7,7 +7,7 @@ import { AddVideos } from "@/components/add-videos"
 import { SectionHeader } from "@/components/section-header"
 import { useToast } from "@/components/toast"
 import { useLink } from "@/lib/app-context"
-import { CLIENT_ID, signIn, signedIn, uploadToDrive, ymd } from "@/lib/drive-upload"
+import { CLIENT_ID, dayFromName, signIn, signedIn, uploadToDrive, ymd } from "@/lib/drive-upload"
 import { T, useT } from "@/lib/i18n"
 import { newJob } from "@/lib/link"
 
@@ -57,7 +57,7 @@ export default function AddClipsPage() {
   }
 
   const choose = (files: FileList) => {
-    const list = Array.from(files).map((f) => ({ file: f, day: ymd(f.lastModified), progress: 0, state: "waiting" as const }))
+    const list = Array.from(files).map((f) => ({ file: f, day: dayFromName(f.name) ?? ymd(f.lastModified), progress: 0, state: "waiting" as const }))
     setItems(list)
     sendAll(list)
   }
@@ -114,6 +114,8 @@ export default function AddClipsPage() {
           <button type="button" onClick={() => sendAll(items)} className="rounded-xl border-2 border-line py-2 font-semibold"><T>{"Try the failed ones again"}</T></button>
         )}
       </section>
+
+      <p className="rounded-2xl bg-brand-soft p-3 text-sm"><T>{"Quickest on a phone with the app installed: in the gallery choose videos or photos, tap Share → Merry Frames Studio."}</T></p>
 
       <section className="flex flex-col gap-2 rounded-2xl border-2 border-line bg-white p-4">
         <h2 className="flex items-center gap-2 font-bold"><FolderOpen className="size-5 text-brand" aria-hidden /> <T>{"Through the app (small videos)"}</T></h2>
