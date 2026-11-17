@@ -28,6 +28,18 @@ INBOX = Path.home() / "Videos" / "Merry Frames Inbox"
 
 
 def clips_dir() -> Path | None:
+    """The clip library of the tenant being worked for (MF_TENANT; tools/tenants.py): tenant #1 uses the library
+    itself, any other tenant its own folder _tenants/<id>/ inside it."""
+    base = _library()
+    tenant = os.environ.get("MF_TENANT", "")
+    if base is None or not tenant or tenant == "merryframes":
+        return base
+    own = base / "_tenants" / tenant
+    own.mkdir(parents=True, exist_ok=True)
+    return own
+
+
+def _library() -> Path | None:
     """The clip library: MF_CLIPS_DIR if set, else Google Drive for desktop's Merry-Farms-Clips (the default, shared
     by every laptop), else this laptop's own library (a laptop without Drive)."""
     if os.environ.get("MF_CLIPS_DIR"):
@@ -167,7 +179,7 @@ def scan(cache: dict | None = None) -> dict:
         return {"error": f"{FOLDER} not found on this laptop", "days": {}}
     old = {c["src"]: c for d in (cache or {}).get("days", {}).values() for c in d}
     days = {}
-    for day in sorted((d for d in base.iterdir() if d.is_dir()), reverse=True):
+    for day in sorted((d for d in base.iterdir() if d.is_dir() and d.name.isdigit() and len(d.name) == 8), reverse=True):
         items = []
         for f in sorted(day.iterdir()):
             if f.suffix.lower() not in VIDEO | PHOTO:

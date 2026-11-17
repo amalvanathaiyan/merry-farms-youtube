@@ -56,7 +56,7 @@ from analyse import analyse
 from common import ROOT, ffmpeg
 from link import Link, now, open_link
 
-VERSION = "0.9"
+VERSION = "1.0"
 HOME = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "MerryFarmsWorker"
 CONFIG = HOME / "config.json"
 HEARTBEAT = 20
@@ -71,8 +71,9 @@ def log(*a) -> None:
     line = f"{time.strftime('%Y-%m-%d %H:%M:%S')} " + " ".join(str(x) for x in a)
     if sys.stdout:
         print(line, flush=True)
-    HOME.mkdir(parents=True, exist_ok=True)
-    with open(HOME / "worker.log", "a", encoding="utf-8") as f:
+    home = globals().get("BASE_HOME", HOME)  # one log, whichever tenant is being worked for
+    home.mkdir(parents=True, exist_ok=True)
+    with open(home / "worker.log", "a", encoding="utf-8") as f:
         f.write(line + "\n")
 
 
@@ -249,8 +250,12 @@ def sync_channels(link: Link) -> list[dict]:
     import channels
     data = link.read_json("channels.json")
     if not data or not data.get("channels"):
-        data = json.loads(channels.FILE.read_text(encoding="utf-8"))
-        link.write_json("channels.json", data)
+        if getattr(link, "pre", ""):  # another tenant starts with no channels (the portal adds them)
+            data = {"channels": []}
+        else:
+            data = json.loads(channels.FILE.read_text(encoding="utf-8"))
+            link.write_json("channels.json", data)
+    HOME.mkdir(parents=True, exist_ok=True)
     path = HOME / "channels.json"
     path.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
     os.environ["MF_CHANNELS"] = str(path)
@@ -739,9 +744,14 @@ def folder_size(p: Path) -> int:
 
 def link_files(link: Link) -> dict[str, int]:
     """Every file kept in the link (previews, pictures, requests) with its size."""
+    pre = getattr(link, "pre", "")  # another tenant counts only its own files; the portal (tenant #1) sees them all
     if hasattr(link, "_rows"):  # Supabase: one request
-        return {r["name"]: int(r["data"].get("size", 0)) for r in link._rows("*", "name,data")
+        return {r["name"][len(pre):]: int(r["data"].get("size", 0)) for r in link._rows(f"{pre}*", "name,data")
                 if isinstance(r["data"], dict) and r["data"].get("file")}
+    if pre:
+        root = Path(link.root) / pre
+        return {f.relative_to(root).as_posix(): f.stat().st_size for f in root.rglob("*")
+                if f.is_file() and f.suffix not in (".json", ".tmp")} if root.exists() else {}
     root = Path(link.root)  # folder link
     return {f.relative_to(root).as_posix(): f.stat().st_size for f in root.rglob("*")
             if f.is_file() and f.suffix not in (".json", ".tmp")}
@@ -1082,10 +1092,31 @@ HANDLERS = {"scan": lambda link, job, cfg, progress: do_scan(link, job, cfg), "b
             "publish": do_publish, "unpublish": do_unpublish, "remove": do_remove, "music": do_music, "review": do_review, "youtube": do_youtube, "art": do_art, "transcribe": do_transcribe}
 
 
+BASE_HOME = HOME
+
+
+def enter_tenant(base: Link, tenant: str) -> Link:
+    """Work for one tenant: its view of the link, its working folder and clip library (tools/tenants.py)."""
+    import tenants
+    global HOME, MUSIC
+    HOME = tenants.home_for(BASE_HOME, tenant)
+    MUSIC = HOME / "music"
+    os.environ["MF_TENANT"] = "" if tenant == tenants.TENANT1 else tenant
+    return tenants.PrefixLink(base, tenant)
+
+
+def _plain(job: dict) -> dict:
+    """The job as stored (without the worker's own note of which tenant it is for)."""
+    job.pop("_tenant", None)
+    return job
+
+
 class Worker:
     def __init__(self, cfg: dict):
         self.cfg, self.name = cfg, cfg["name"]
-        self.link = open_link(cfg)
+        self.base = open_link(cfg)
+        self.link = enter_tenant(self.base, "merryframes")
+        self.tenants = ["merryframes"]
         self.job: dict | None = None
         self.lock = threading.Lock()
         self.stop = threading.Event()
@@ -1098,12 +1129,18 @@ class Worker:
                 yt = sorted(youtube.connected())
             except Exception:
                 yt = []
-            self.link.heartbeat(self.name, state="busy" if j else "idle", job=j and j["id"], version=VERSION,
-                                computer=platform.node(), claude=shutil.which("claude") is not None,
-                                clips_folder=str(clips.clips_dir() or ""), inbox=str(clips.INBOX),
-                                shared_library=clips.clips_dir() != clips.LOCAL_LIBRARY, youtube=yt)
+            import tenants
+            for t in self.tenants:
+                tl = tenants.PrefixLink(self.base, t)
+                tl.heartbeat(self.name, state="busy" if j and j.get("_tenant") == t else "idle",
+                             job=j["id"] if j and j.get("_tenant") == t else None, version=VERSION,
+                             computer=platform.node(), claude=shutil.which("claude") is not None,
+                             clips_folder=str(clips.clips_dir() or ""), inbox=str(clips.INBOX),
+                             shared_library=clips._library() != clips.LOCAL_LIBRARY, youtube=yt,
+                             tenants=self.tenants if t == tenants.TENANT1 else [t])
             if j:
-                self.link.update_job(j)
+                tenants.PrefixLink(self.base, j.get("_tenant", tenants.TENANT1)).update_job(
+                    {k: v for k, v in j.items() if k != "_tenant"})
 
     def heartbeat_loop(self) -> None:
         while not self.stop.wait(HEARTBEAT):
@@ -1115,12 +1152,26 @@ class Worker:
     def progress(self, msg: str) -> None:
         with self.lock:
             if self.job:
-                self.link.update_job(self.job, message=msg)
+                self.job["message"] = msg
+                self.link.update_job({k: v for k, v in self.job.items() if k != "_tenant"})
         log(" ", msg)
 
     def run_one(self) -> bool:
-        job = self.link.claim_next(self.name)
+        """The oldest waiting job of any tenant this laptop works for."""
+        import tenants
+        try:
+            self.tenants = tenants.served(self.base, self.cfg)
+        except Exception as e:
+            log("could not read the tenant list:", e)
+        job = None
+        for t in self.tenants:
+            self.link = enter_tenant(self.base, t)
+            job = self.link.claim_next(self.name)
+            if job:
+                job["_tenant"] = t
+                break
         if not job:
+            self.link = enter_tenant(self.base, tenants.TENANT1)
             return False
         with self.lock:
             self.job = job
@@ -1130,17 +1181,20 @@ class Worker:
             handler = HANDLERS.get(job["type"])
             if not handler:
                 raise RuntimeError(f"this worker (version {VERSION}) cannot do '{job['type']}' jobs yet")
-            result = handler(self.link, job, self.cfg, self.progress)
+            if job["_tenant"] != "merryframes":
+                log(f"  for tenant {job['_tenant']}")
+            sync_channels(self.link)
+            result = handler(self.link, {k: v for k, v in job.items() if k != "_tenant"}, self.cfg, self.progress)
             with self.lock:
-                self.link.update_job(job, state="done", finished=now(), message=result)
+                self.link.update_job(_plain(job), state="done", finished=now(), message=result)
             log("  done:", result)
         except Outcome as o:
             with self.lock:
-                self.link.update_job(job, state=o.state, message=o.message, **o.fields)
+                self.link.update_job(_plain(job), state=o.state, message=o.message, **o.fields)
             log(f"  {o.state}:", o.message)
         except Exception as e:
             with self.lock:
-                self.link.update_job(job, state="failed", finished=now(), message=str(e))
+                self.link.update_job(_plain(job), state="failed", finished=now(), message=str(e))
             log("  failed:", e)
             log(traceback.format_exc())
         finally:
@@ -1177,15 +1231,23 @@ class Worker:
         try:
             while True:
                 if forever and time.time() - last_scan > SCAN_EVERY:
-                    self.scan()
-                    try:
-                        do_storage(self.link, None, self.cfg)
-                    except Exception as e:
-                        log("storage report failed:", e)
-                    try:
-                        auto_publish(self.link, self.cfg)
-                    except Exception as e:
-                        log("automatic publishing check failed:", e)
+                    import tenants
+                    for t in self.tenants:
+                        self.link = enter_tenant(self.base, t)
+                        try:
+                            sync_channels(self.link)
+                        except Exception as e:
+                            log(f"[{t}] could not read the channel list:", e)
+                        self.scan()
+                        try:
+                            do_storage(self.link, None, self.cfg)
+                        except Exception as e:
+                            log("storage report failed:", e)
+                        try:
+                            auto_publish(self.link, self.cfg)
+                        except Exception as e:
+                            log("automatic publishing check failed:", e)
+                    self.link = enter_tenant(self.base, tenants.TENANT1)
                     last_scan = time.time()
                 worked = self.run_one()
                 if not forever and not worked:
@@ -1196,7 +1258,9 @@ class Worker:
             log("stopped")
         finally:
             self.stop.set()
-            self.link.heartbeat(self.name, state="off", job=None, version=VERSION)
+            import tenants
+            for t in self.tenants:
+                tenants.PrefixLink(self.base, t).heartbeat(self.name, state="off", job=None, version=VERSION)
 
 
 def main() -> None:
