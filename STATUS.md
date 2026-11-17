@@ -107,12 +107,20 @@ local library on laptops without Drive. **Background music**: More → Music (or
 folder), chosen per video in Details, dipping under the voice. **Help in Tamil and English**; editor and Upload
 buttons in Tamil. Worker 0.9.
 
+Then: **recorded voice-over** in the editor (while the piece plays), a voice choice per piece (app voice, my
+recording, none), **frame-by-frame** trimming (timecode, scrubber, keys), a **track view** (pictures, original sound,
+voice, music) and a **sound mix** per video; **free music catalogue** (Openverse, CC0/CC BY only, credits added to
+descriptions); **content review** after every draft (sensitive words, flashing, background sound, children; Claude
+too in automatic mode) that must be checked before Ready to upload; **Add clips** page with direct upload to Google
+Drive (needs `docs/setup-drive-upload.md`); NivaJoyNithin art v6.
+
 Built, not yet tried against YouTube: publishing (`tools/youtube.py`, worker publish/unpublish/remove, automatic
 sending of ready videos with a time). Needs `docs/setup-youtube.md` first.
 
 ## Next
 
-1. **Owner:** Vercel project `merry-frames-studio` (root `web`, the two Supabase keys), add its address to Supabase
+1. **Owner:** Google sign-in client for Drive upload (`docs/setup-drive-upload.md`), with the YouTube setup.
+   **Owner:** Vercel project `merry-frames-studio` (root `web`, the two Supabase keys), add its address to Supabase
    Redirect URLs; then the app works on any phone.
 2. **Owner:** YouTube API + connect both channels (`docs/setup-youtube.md`); then try one real upload together.
 3. **To do (kept on the list):** sign-in the Farm For You way (owner email/username + password, family IDs, forgot
