@@ -1,174 +1,229 @@
 "use client"
-/* Help: how to use Merry Frames Studio, in plain words, one topic per section (opened one at a time). */
+/* Help: how to use Merry Frames Studio, in plain words, one topic per section (opened one at a time), in Tamil or
+ * English (each person's choice). Each point is written in both; **bold** marks a button or a place in the app. */
 import { ChevronDown } from "lucide-react"
+import { Fragment } from "react"
 import { SectionHeader } from "@/components/section-header"
+import { useChannels } from "@/lib/channels"
+import { useT } from "@/lib/i18n"
 
-const TOPICS: { title: string; body: React.ReactNode }[] = [
+type Text = { en: string; ta: string }
+type Topic = { id?: string; title: Text; numbered?: boolean; points: Text[] }
+
+const TOPICS: Topic[] = [
   {
-    title: "How a video is made, start to finish",
-    body: (
-      <ol className="list-decimal space-y-1.5 pl-5">
-        <li><b>Joy films</b> on the phone: long videos with the phone held sideways, Shorts upright. Nobody needs to speak.</li>
-        <li><b>Joy uploads</b> the clips to Google Drive: Drive app (Merry Farms account) → Merry-Farms-Clips → the day&apos;s folder →
-          <b> + → Upload</b>, chosen from the camera folder. Never share clips from WhatsApp or the gallery: that shrinks them.</li>
-        <li>The laptop sees the new clips by itself within a few minutes. They appear under <b>Drive → Not used</b>.</li>
-        <li>Press <b>New video</b>, tap the clips, choose the length, give it a name, press <b>Build video</b>. The laptop trims the
-          clips by itself (keeps the moving and talking parts) and makes a quick <b>draft</b> for both channels (about a minute
-          for a Short).</li>
-        <li>Open the video, <b>Watch</b> the draft. To change it, use <b>Edit</b> → <b>Open the editor</b>, then <b>Save and build a draft</b>.</li>
-        <li>Fill <b>Details</b> (titles, day, thumbnail, descriptions and tags: <b>Fill in automatically</b> does most of it).</li>
-        <li>When it is right, press <b>Ready to upload</b>. The laptop makes the <b>full quality</b> once (1440p, steadied, cleaned)
-          and the video waits in the <b>Upload list</b>, where you choose when it goes out.</li>
-      </ol>
-    ),
+    title: { en: "How a video is made, start to finish", ta: "ஒரு வீடியோ உருவாகும் விதம், தொடக்கம் முதல் முடிவு வரை" },
+    numbered: true,
+    points: [
+      { en: "**Film** on a phone or camera: long videos held sideways, Shorts upright. Nobody needs to speak.",
+        ta: "போன் அல்லது கேமராவில் **படம் எடுங்கள்**: நீண்ட வீடியோவுக்குப் போனைப் படுக்கவைத்து, Shorts-க்கு நிமிர்த்தி. யாரும் பேச வேண்டியதில்லை." },
+      { en: "**Add the clips** in any of the ways under “Adding clips” below. Google Drive is the usual way.",
+        ta: "கீழே உள்ள “கிளிப்புகளைச் சேர்ப்பது” பகுதியில் உள்ள எந்த வழியிலும் **கிளிப்புகளைச் சேருங்கள்**. வழக்கமான வழி Google Drive." },
+      { en: "Within a few minutes a laptop sees them; they appear under **Clips → Not used**.",
+        ta: "சில நிமிடங்களில் லேப்டாப் அவற்றைப் பார்க்கும்; அவை **கிளிப் → பயன்படாதவை** பகுதியில் தோன்றும்." },
+      { en: "Press **New video**, tap the clips, choose the length and the channels, give it a name, press **Build video**. The laptop trims the clips by itself and makes a quick **draft** (about a minute for a Short).",
+        ta: "**புதிய வீடியோ** அழுத்தி, கிளிப்புகளைத் தொட்டு, நீளத்தையும் சேனல்களையும் தேர்ந்து, பெயர் கொடுத்து, **வீடியோவை உருவாக்கு** அழுத்துங்கள். லேப்டாப் தானாகவே கிளிப்புகளை வெட்டி ஒரு விரைவான **வரைவை** உருவாக்கும் (Short-க்கு ஏறத்தாழ ஒரு நிமிடம்)." },
+      { en: "Open the video and **Watch** the draft. To change it: **Edit** → **Open the editor**, then **Save and build a draft**.",
+        ta: "வீடியோவைத் திறந்து வரைவைப் **பாருங்கள்**. மாற்ற: **திருத்து** → **எடிட்டரைத் திற**, பிறகு **சேமித்து வரைவை உருவாக்கு**." },
+      { en: "Fill in **Details**: titles, day, thumbnail, music, descriptions and tags (**Fill in automatically** does most of it).",
+        ta: "**விவரங்களை** நிரப்புங்கள்: தலைப்புகள், நாள், தம்ப்நெயில், இசை, விளக்கங்கள், டேக்குகள் (**தானாக நிரப்பு** பெரும்பாலானதைச் செய்யும்)." },
+      { en: "When it is right, press **Ready to upload**. The laptop makes the **full quality** once, and the video waits in **Upload**, where you choose when it goes out.",
+        ta: "சரியாக இருந்தால் **பதிவேற்றத் தயார்** அழுத்துங்கள். லேப்டாப் ஒருமுறை **முழுத் தரத்தில்** உருவாக்கும்; வீடியோ **பதிவேற்றம்** பகுதியில் காத்திருக்கும், எப்போது வெளியிடுவது என்று அங்கே தேர்வு செய்யலாம்." },
+    ],
   },
   {
-    title: "The menu",
-    body: (
-      <ul className="space-y-1.5">
-        <li><b>Today</b>: what needs you now (videos to check, Claude answers to paste), whether the laptop is on, today&apos;s shots.</li>
-        <li><b>Drive</b>: every clip Joy uploaded, by day: not used yet, in which video, or already on YouTube; with quality warnings.</li>
-        <li><b>Videos</b>: every video and where it is: working on, ready, on YouTube.</li>
-        <li><b>Upload</b>: finished videos waiting for YouTube, with their planned date and time.</li>
-        <li><b>More</b>: this help, the shooting plan, storage, laptops, Claude, colours and text, installing the app, signing out.</li>
-      </ul>
-    ),
+    title: { en: "Adding clips", ta: "கிளிப்புகளைச் சேர்ப்பது" },
+    points: [
+      { en: "**Google Drive** (the usual way, shared by every laptop): Drive app → Merry-Farms-Clips → the day's folder (YYYYMMDD) → **+ → Upload**, chosen from the camera folder.",
+        ta: "**Google Drive** (வழக்கமான வழி, எல்லா லேப்டாப்புகளுக்கும் பொது): Drive செயலி → Merry-Farms-Clips → அந்த நாளின் ஃபோல்டர் (YYYYMMDD) → **+ → Upload**, கேமரா ஃபோல்டரிலிருந்து தேர்ந்தெடுத்து." },
+      { en: "**From this phone or laptop**: Clips → **Add videos from this device**. The original file is sent (up to 50 MB each); a laptop puts it under the day it was filmed.",
+        ta: "**இந்தப் போன் அல்லது லேப்டாப்பிலிருந்து**: கிளிப் → **இந்தச் சாதனத்திலிருந்து வீடியோக்களைச் சேர்**. அசல் கோப்பு அனுப்பப்படும் (ஒவ்வொன்றும் 50 MB வரை); படம் எடுத்த நாளின் கீழ் லேப்டாப் சேர்க்கும்." },
+      { en: "**Videos already on a laptop**: drop them in the folder **Videos\\Merry Frames Inbox**; they are moved into the clips by themselves.",
+        ta: "**ஏற்கனவே லேப்டாப்பில் உள்ள வீடியோக்கள்**: **Videos\\Merry Frames Inbox** ஃபோல்டரில் போடுங்கள்; அவை தானாகக் கிளிப்புகளுக்குள் நகரும்." },
+      { en: "Never send clips through WhatsApp or the gallery's share button: that shrinks them (the app then shows **⚠ low resolution**).",
+        ta: "கிளிப்புகளை WhatsApp அல்லது கேலரியின் பகிர்வு பொத்தான் வழியாக அனுப்பாதீர்கள்: அது அவற்றைச் சுருக்கிவிடும் (அப்போது செயலி **⚠ குறைந்த தெளிவு** காட்டும்)." },
+      { en: "A laptop without Google Drive keeps its own clip library; the clips are then only on that laptop.",
+        ta: "Google Drive இல்லாத லேப்டாப் தனக்கென ஒரு கிளிப் நூலகத்தை வைத்துக்கொள்ளும்; அப்போது கிளிப்புகள் அந்த லேப்டாப்பில் மட்டுமே இருக்கும்." },
+    ],
   },
   {
-    title: "The editor",
-    body: (
-      <ul className="space-y-1.5">
-        <li>It plays the real clip (a small copy). <b>Play piece</b> plays just the chosen piece; <b>−1 s</b> / <b>+1 s</b> move a little.</li>
-        <li><b>Start here</b> and <b>End here</b> set the piece&apos;s start and end where the video is now. <b>Split here</b> cuts it in two.</li>
-        <li>The strip under the player shows the pieces in order, as wide as they are long. Tap one to choose it; move it
-          earlier or later, copy or remove it with the buttons above its settings. <b>+</b> adds a piece from another clip.</li>
-        <li>For each piece: the Tamil <b>voice-over line</b> (<b>Hear it</b> plays it in a few seconds), <b>text on screen</b>,
-          <b>speed</b> (slow motion to 4× fast) and how loud the clip&apos;s own sound is.</li>
-        <li><b>Save</b> keeps the changes; <b>Save and build a draft</b> also asks the laptop for a new version to watch.</li>
-      </ul>
-    ),
+    title: { en: "The menu", ta: "மெனு" },
+    points: [
+      { en: "**Today**: what needs you now, whether a laptop is on, today's shots.",
+        ta: "**இன்று**: இப்போது நீங்கள் செய்ய வேண்டியவை, லேப்டாப் இயங்குகிறதா, இன்றைய காட்சிகள்." },
+      { en: "**Clips**: every clip by day: not used yet, in which video, or already on YouTube; with quality warnings.",
+        ta: "**கிளிப்**: நாள்வாரியாக எல்லாக் கிளிப்புகளும்: இன்னும் பயன்படுத்தாதவை, எந்த வீடியோவில், அல்லது ஏற்கனவே யூடியூபில்; தர எச்சரிக்கைகளுடன்." },
+      { en: "**Videos**: every video and where it is: working on, ready, on YouTube.",
+        ta: "**வீடியோ**: ஒவ்வொரு வீடியோவும் எந்த நிலையில்: வேலையில், தயார், யூடியூபில்." },
+      { en: "**Upload**: finished videos waiting for YouTube, with their planned date and time.",
+        ta: "**பதிவேற்றம்**: யூடியூபுக்குக் காத்திருக்கும் முடிந்த வீடியோக்கள், திட்டமிட்ட தேதி, நேரத்துடன்." },
+      { en: "**More**: this help, channels, music, the shooting plan, storage, laptops, Claude, colours and text.",
+        ta: "**மேலும்**: இந்த உதவி, சேனல்கள், இசை, படப்பிடிப்புத் திட்டம், சேமிப்பிடம், லேப்டாப்புகள், Claude, நிறங்களும் எழுத்தும்." },
+    ],
   },
   {
-    title: "Crisp picture and sound",
-    body: (
-      <ul className="space-y-1.5">
-        <li><b>Make it crisp</b> (in Edit, on by default): shaky pieces are steadied, dark ones brightened and cleaned, everything
-          sharpened a little; background noise is reduced and the clip&apos;s sound goes quiet while the voice speaks.</li>
-        <li>Drafts are 720p so they are quick; the full quality (long videos at 1440p, which YouTube shows sharper) is made once,
-          when you press <b>Ready to upload</b>.</li>
-        <li><b>Trim again automatically</b> (in Edit) throws the pieces away and lets the laptop choose again, keeping titles and details.</li>
-      </ul>
-    ),
+    title: { en: "Channels", ta: "சேனல்கள்" },
+    points: [
+      { en: "Videos can go to **any number of YouTube channels**. **More → Channels** adds, changes or removes one: name, handle, playlist, hashtags, tags and colours.",
+        ta: "வீடியோக்கள் **எத்தனை யூடியூப் சேனல்களுக்கும்** செல்லலாம். **மேலும் → சேனல்கள்** பகுதியில் சேனலைச் சேர்க்கலாம், மாற்றலாம், நீக்கலாம்: பெயர், ஹேண்டில், பிளேலிஸ்ட், ஹேஷ்டேக்குகள், டேக்குகள், நிறங்கள்." },
+      { en: "Each new video chooses its channels (**For which channels**); it is built, described and uploaded only for those.",
+        ta: "ஒவ்வொரு புதிய வீடியோவும் தன் சேனல்களைத் தேர்ந்தெடுக்கும் (**எந்தச் சேனல்களுக்கு**); அவற்றுக்கு மட்டுமே உருவாக்கி, விளக்கம் எழுதி, பதிவேற்றப்படும்." },
+      { en: "A new channel needs no art: until its folder on the laptop has an opening, ending or Shorts badge, its videos are made without them.",
+        ta: "புதிய சேனலுக்குப் படங்கள் தேவையில்லை: லேப்டாப்பில் அதன் ஃபோல்டரில் தொடக்கம், முடிவு அல்லது Shorts குறி வரும் வரை, அவை இல்லாமலே வீடியோக்கள் உருவாகும்." },
+    ],
   },
   {
-    title: "Editing a video",
-    body: (
-      <ul className="space-y-1.5">
-        <li><b>Watch</b> shows the latest version for each channel (Merry Farms, NivaJoyNithin; long video and Short). Add a note at any
-          moment as a reminder.</li>
-        <li><b>Edit</b>: choose the voice and its speed; for each piece, which clip, from which second to which second, and the Tamil
-          voice-over line. Empty line = the clip keeps its own sound. Under each line it shows how long the voice takes; if longer
-          than the clip, the last picture is held.</li>
-        <li><b>Details</b>: titles, the batch day (a badge on the thumbnail), one of three thumbnails, whether the long video starts
-          with its best moment, the name strap, a description for each channel and tags. <b>Fill in automatically</b> writes the
-          descriptions (with chapters and the copyright line) and tags from templates.</li>
-        <li>Every change is only kept after <b>Save</b>; <b>Save and rebuild</b> makes a new version.</li>
-      </ul>
-    ),
+    title: { en: "The editor", ta: "எடிட்டர்" },
+    points: [
+      { en: "It plays the real clip (a small copy). **Play piece** plays just the chosen piece; **−1 s** / **+1 s** move a little.",
+        ta: "உண்மையான கிளிப்பை (சிறிய நகல்) இயக்கும். **பகுதியை இயக்கு** தேர்ந்த பகுதியை மட்டும் இயக்கும்; **−1 s** / **+1 s** சிறிது நகர்த்தும்." },
+      { en: "**Start here** and **End here** set where the piece starts and ends; **Split here** cuts it in two.",
+        ta: "**இங்கே தொடங்கு**, **இங்கே முடி** பகுதியின் தொடக்கத்தையும் முடிவையும் அமைக்கும்; **இங்கே பிரி** அதை இரண்டாக்கும்." },
+      { en: "The strip under the player shows the pieces in order. Tap one to choose it; move, copy or remove it; **+** adds a piece from another clip.",
+        ta: "பிளேயரின் கீழுள்ள பட்டை பகுதிகளை வரிசையாகக் காட்டும். ஒன்றைத் தொட்டுத் தேர்ந்தெடுங்கள்; நகர்த்தலாம், நகலெடுக்கலாம், நீக்கலாம்; **+** வேறு கிளிப்பிலிருந்து பகுதியைச் சேர்க்கும்." },
+      { en: "For each piece: the Tamil **voice-over line** (**Hear it** plays it in a few seconds), **text on screen**, **speed**, and how loud the clip's own sound is.",
+        ta: "ஒவ்வொரு பகுதிக்கும்: தமிழ் **குரல் வரி** (**கேள்** சில விநாடிகளில் இயக்கும்), **திரையில் எழுத்து**, **வேகம்**, கிளிப்பின் சொந்த ஒலியின் அளவு." },
+      { en: "**Save** keeps the changes; **Save and build a draft** also asks a laptop for a new version to watch.",
+        ta: "**சேமி** மாற்றங்களை வைத்துக்கொள்ளும்; **சேமித்து வரைவை உருவாக்கு** பார்ப்பதற்குப் புதிய பதிப்பையும் லேப்டாப்பிடம் கேட்கும்." },
+    ],
   },
   {
-    title: "Publishing to YouTube",
-    body: (
-      <ul className="space-y-1.5" id="publishing">
-        <li>In the <b>Upload list</b>, give each ready video a time per channel (or <b>One a day</b>). A laptop sends it by itself once
-          the full quality is made: private on YouTube until that time, then public. <b>Send to YouTube now</b> does it at once.</li>
-        <li>Each upload gets the title (Tamil | English · நாள்), the description with the copyright line, the tags, the chosen
-          thumbnail, Tamil captions, and the channel&apos;s playlist.</li>
-        <li>Under <b>On YouTube</b>: the links, <b>Pause</b> (make private) and <b>Delete from YouTube</b>.</li>
-        <li><b>Connecting the channels</b> (once, on the laptop): put the Google Cloud client file in place and run
-          <b> tools\youtube.py connect merryfarms</b> and <b>… connect nivajoynithin</b>, signing in with each channel&apos;s Google
-          account. Steps: docs\setup-youtube.md.</li>
-        <li>Custom thumbnails need the channel to be phone-verified in YouTube Studio. YouTube allows about two videos a day on
-          both channels for free.</li>
-      </ul>
-    ),
+    title: { en: "Details, music and the thumbnail", ta: "விவரங்கள், இசை, தம்ப்நெயில்" },
+    points: [
+      { en: "**Details**: titles, the day (a badge on the thumbnail), one of three thumbnails, whether the long video starts with its best moment, the name strap, a description per channel and tags.",
+        ta: "**விவரங்கள்**: தலைப்புகள், நாள் (தம்ப்நெயிலில் குறி), மூன்றில் ஒரு தம்ப்நெயில், நீண்ட வீடியோ சிறந்த தருணத்துடன் தொடங்க வேண்டுமா, பெயர்ப் பட்டை, ஒவ்வொரு சேனலுக்கும் விளக்கம், டேக்குகள்." },
+      { en: "**Fill in automatically** writes the descriptions (with chapters, the other channels and the copyright line) and tags from templates, without AI.",
+        ta: "**தானாக நிரப்பு** விளக்கங்களையும் (அத்தியாயங்கள், மற்ற சேனல்கள், காப்புரிமை வரியுடன்) டேக்குகளையும் வார்ப்புருக்களிலிருந்து AI இல்லாமல் எழுதும்." },
+      { en: "**Background music**: choose a track and how loud. It plays quietly under the clips, dips while the voice speaks, and fades in and out.",
+        ta: "**பின்னணி இசை**: இசையையும் அதன் அளவையும் தேர்ந்தெடுங்கள். கிளிப்புகளின் கீழ் மெதுவாக ஒலிக்கும், குரல் பேசும்போது குறையும், மெல்லத் தொடங்கி மெல்ல முடியும்." },
+      { en: "**More → Music** holds the tracks: listen, add from this device, or drop them in a laptop's **Music\\Merry Frames Music** folder. Use free tracks only, such as the YouTube Audio Library's “No attribution required”.",
+        ta: "**மேலும் → இசை** பகுதியில் இசைகள் இருக்கும்: கேட்கலாம், இந்தச் சாதனத்திலிருந்து சேர்க்கலாம், அல்லது லேப்டாப்பின் **Music\\Merry Frames Music** ஃபோல்டரில் போடலாம். இலவச இசை மட்டும், எ.கா. YouTube Audio Library-இன் “No attribution required”." },
+      { en: "Changes show in the next build (**Edit → Rebuild**).",
+        ta: "மாற்றங்கள் அடுத்த உருவாக்கத்தில் தெரியும் (**திருத்து → மீண்டும் உருவாக்கு**)." },
+    ],
   },
   {
-    title: "Claude (AI help)",
-    body: (
-      <ul className="space-y-1.5">
-        <li>Claude is optional. A normal video needs none: the laptop picks the best part of each clip by itself.</li>
-        <li>In <b>Edit</b>, <b>Suggest</b> asks Claude to write the Tamil lines, titles and descriptions from pictures of the clips and
-          the facts you wrote. You check everything before it is used.</li>
-        <li><b>Automatic</b> (More → Claude): the laptop asks Claude itself. Off: the app gives you a picture and a text to paste into
-          claude.ai (free), and a box to paste the answer back.</li>
-        <li>Every use is counted: per video and per month (More → Claude).</li>
-      </ul>
-    ),
+    title: { en: "Crisp picture and sound", ta: "தெளிவான படமும் ஒலியும்" },
+    points: [
+      { en: "**Make it crisp** (in Edit, on by default): shaky pieces are steadied, dark ones brightened, everything sharpened a little; background noise is reduced and the clip's sound goes quiet while the voice speaks.",
+        ta: "**தெளிவாக்கு** (திருத்து பகுதியில், இயல்பாக இயக்கத்தில்): ஆடும் பகுதிகள் நிலைப்படுத்தப்படும், இருண்டவை ஒளியூட்டப்படும், எல்லாம் சற்றுக் கூர்மையாகும்; பின்னணி இரைச்சல் குறையும், குரல் பேசும்போது கிளிப்பின் ஒலி குறையும்." },
+      { en: "Drafts are 720p so they are quick; the full quality (long videos at 1440p) is made once, at **Ready to upload**.",
+        ta: "வரைவுகள் விரைவாக வர 720p-யில்; முழுத் தரம் (நீண்ட வீடியோக்கள் 1440p) **பதிவேற்றத் தயார்** அழுத்தும்போது ஒருமுறை உருவாகும்." },
+      { en: "**Trim again automatically** (in Edit) lets the laptop choose the pieces again, keeping titles, details and music.",
+        ta: "**மீண்டும் தானாக வெட்டு** (திருத்து பகுதியில்) பகுதிகளை லேப்டாப் மீண்டும் தேர்ந்தெடுக்கும்; தலைப்புகள், விவரங்கள், இசை அப்படியே இருக்கும்." },
+    ],
   },
   {
-    title: "The laptop",
-    body: (
-      <ul className="space-y-1.5">
-        <li>Videos are made on a laptop, never on the phone. The header shows <b>Laptop on</b> or <b>Laptop off</b>.</li>
-        <li>When no laptop is on, new work waits and starts by itself later. Nothing is lost.</li>
-        <li>Any Windows laptop can do the work: run <b>tools\setup-laptop.ps1</b> on it once.</li>
-      </ul>
-    ),
+    id: "publishing",
+    title: { en: "Publishing to YouTube", ta: "யூடியூபில் பதிவேற்றம்" },
+    points: [
+      { en: "In **Upload**, give each ready video a time per channel (or **One a day**). A laptop sends it by itself: private until that time, then public. **Send to YouTube now** does it at once.",
+        ta: "**பதிவேற்றம்** பகுதியில் தயாரான ஒவ்வொரு வீடியோவுக்கும் சேனல்வாரியாக நேரம் கொடுங்கள் (அல்லது **நாளுக்கு ஒன்று, நேரம்**). லேப்டாப் தானாக அனுப்பும்: அந்த நேரம் வரை தனிப்பட்டது, பிறகு பொது. **இப்போதே யூடியூபுக்கு அனுப்பு** உடனே அனுப்பும்." },
+      { en: "Each upload gets the title, the description with the copyright line, the tags, the chosen thumbnail, Tamil captions and the channel's playlist.",
+        ta: "ஒவ்வொரு பதிவேற்றத்துக்கும் தலைப்பு, காப்புரிமை வரியுடன் விளக்கம், டேக்குகள், தேர்ந்த தம்ப்நெயில், தமிழ் வசனங்கள், சேனலின் பிளேலிஸ்ட் சேரும்." },
+      { en: "Under **On YouTube**: the links, **Pause** (make private) and **Delete from YouTube**.",
+        ta: "**யூடியூபில்** பகுதியில்: இணைப்புகள், **நிறுத்து** (தனிப்பட்டதாக்கு), **யூடியூபிலிருந்து நீக்கு**." },
+      { en: "**Connecting a channel** (once per laptop): put the Google Cloud client file in place and run **tools\\youtube.py connect <channel id>** (each channel's id is on More → Channels), signing in with that channel's Google account. Steps: docs\\setup-youtube.md.",
+        ta: "**சேனலை இணைப்பது** (ஒவ்வொரு லேப்டாப்பிலும் ஒருமுறை): Google Cloud கிளையன்ட் கோப்பை வைத்து **tools\\youtube.py connect <சேனல் அடையாளம்>** இயக்குங்கள் (அடையாளம் மேலும் → சேனல்கள் பகுதியில்), அந்தச் சேனலின் Google கணக்கில் உள்நுழைந்து. படிகள்: docs\\setup-youtube.md." },
+      { en: "Custom thumbnails need the channel to be phone-verified in YouTube Studio. The free YouTube allowance is about six uploads a day in total.",
+        ta: "தனிப்பயன் தம்ப்நெயிலுக்குச் சேனல் YouTube Studio-வில் போன் மூலம் சரிபார்க்கப்பட வேண்டும். இலவச யூடியூப் அனுமதி மொத்தம் நாளுக்கு ஏறத்தாழ ஆறு பதிவேற்றங்கள்." },
+    ],
   },
   {
-    title: "Space and archiving",
-    body: (
-      <ul className="space-y-1.5">
-        <li><b>More → Storage</b> shows the space used in Google Drive (free 15 GB), Supabase (free 1 GB) and the laptop.</li>
-        <li><b>Archive</b> moves an old video (its clips, full-quality files and edit) to the laptop and frees Drive and Supabase. It
-          can still be rebuilt.</li>
-        <li><b>Automatic clean-up</b>: at 80% full, the laptop frees space down to 70%, oldest first, only from videos already on YouTube
-          or archived.</li>
-        <li>Clips moved out of Drive go to Drive&apos;s Trash: empty the Trash in the Drive app to really free the space.</li>
-      </ul>
-    ),
+    title: { en: "Claude (AI help)", ta: "Claude (AI உதவி)" },
+    points: [
+      { en: "Claude is optional. A normal video needs none: the laptop picks the best part of each clip by itself.",
+        ta: "Claude விருப்பத்துக்குரியது. சாதாரண வீடியோவுக்குத் தேவையில்லை: ஒவ்வொரு கிளிப்பின் சிறந்த பகுதியை லேப்டாப் தானே தேர்ந்தெடுக்கும்." },
+      { en: "In **Edit**, **Suggest** asks Claude to write the Tamil lines, titles and descriptions from pictures of the clips and the facts you wrote. You check everything before it is used.",
+        ta: "**திருத்து** பகுதியில், **பரிந்துரை** கிளிப்புகளின் படங்களிலிருந்தும் நீங்கள் எழுதிய தகவல்களிலிருந்தும் தமிழ் வரிகள், தலைப்புகள், விளக்கங்களை எழுத Claude-இடம் கேட்கும். பயன்படுத்தும் முன் எல்லாவற்றையும் நீங்கள் சரிபார்க்கலாம்." },
+      { en: "**Automatic** (More → Claude): the laptop asks Claude itself. Off: the app gives you a text to paste into claude.ai (free) and a box to paste the answer back.",
+        ta: "**தானியங்கி** (மேலும் → Claude): லேப்டாப் தானே Claude-இடம் கேட்கும். அணைத்தால்: claude.ai-இல் (இலவசம்) ஒட்ட ஒரு உரையும், பதிலை மீண்டும் ஒட்ட ஒரு பெட்டியும் செயலி தரும்." },
+      { en: "Every use is counted, per video and per month (More → Claude).",
+        ta: "ஒவ்வொரு பயன்பாடும் வீடியோவாரியாகவும் மாதவாரியாகவும் கணக்கிடப்படும் (மேலும் → Claude)." },
+    ],
   },
   {
-    title: "Protecting the videos (copyright and copying)",
-    body: (
-      <ul className="space-y-1.5">
-        <li>Every video carries a small <b>© Merry Frames</b> mark in a corner for its whole length, and the channel&apos;s watermark from
-          YouTube Studio. Descriptions end with the same notice.</li>
-        <li>Keep the original clips (Drive, then the archive): their recording time proves the footage is yours if someone copies it.</li>
-        <li>If someone re-uploads a video: YouTube Studio → <b>Copyright</b> → request a removal. Channels in the YouTube Partner
-          Program also get the <b>Copyright Match</b> tool, which finds re-uploads by itself.</li>
-        <li>To stay safe yourself: only your own footage, music from the YouTube Audio Library, and the app&apos;s voices and fonts
-          (all licensed for YouTube).</li>
-      </ul>
-    ),
+    title: { en: "The laptop", ta: "லேப்டாப்" },
+    points: [
+      { en: "Videos are made on a laptop, never on the phone. The header shows **Laptop on** or **Laptop off**.",
+        ta: "வீடியோக்கள் லேப்டாப்பில் உருவாகும், போனில் அல்ல. மேலே **லேப்டாப் இயங்குகிறது** அல்லது **லேப்டாப் அணைந்துள்ளது** எனக் காட்டும்." },
+      { en: "When no laptop is on, new work waits and starts by itself later. Nothing is lost.",
+        ta: "எந்த லேப்டாப்பும் இயங்காதபோது, புதிய வேலை காத்திருந்து பிறகு தானாகத் தொடங்கும். எதுவும் இழக்கப்படாது." },
+      { en: "Any Windows laptop can do the work: run **tools\\setup-laptop.ps1** on it once. It then starts by itself at every sign-in.",
+        ta: "எந்த Windows லேப்டாப்பும் வேலை செய்யலாம்: அதில் **tools\\setup-laptop.ps1** ஒருமுறை இயக்குங்கள். பிறகு ஒவ்வொரு உள்நுழைவிலும் தானாகத் தொடங்கும்." },
+    ],
   },
   {
-    title: "When something looks wrong",
-    body: (
-      <ul className="space-y-1.5">
-        <li><b>Waiting for the laptop</b>: turn the laptop on; the work starts by itself.</li>
-        <li><b>Problem</b> on a video: open it and press <b>Try again</b>. If it fails again, the message under the title says why.</li>
-        <li><b>⚠ low resolution</b> on a clip: it was shared through another app. Ask Joy to upload it again from the camera folder.</li>
-        <li><b>Claude is resting</b>: the Claude plan&apos;s limit was reached; it tries again by itself, or use the manual way.</li>
-      </ul>
-    ),
+    title: { en: "Space and archiving", ta: "இடமும் காப்பகமும்" },
+    points: [
+      { en: "**More → Storage** shows the space used in Google Drive (free 15 GB), Supabase (free 1 GB) and the laptop.",
+        ta: "**மேலும் → சேமிப்பிடம்** Google Drive (இலவச 15 GB), Supabase (இலவச 1 GB), லேப்டாப் ஆகியவற்றில் பயன்படுத்திய இடத்தைக் காட்டும்." },
+      { en: "**Archive** moves an old video (its clips, full-quality files and edit) to the laptop and frees Drive and Supabase. It can still be rebuilt.",
+        ta: "**காப்பகம்** பழைய வீடியோவை (அதன் கிளிப்புகள், முழுத் தரக் கோப்புகள், திருத்தம்) லேப்டாப்புக்கு நகர்த்தி Drive, Supabase இடத்தை விடுவிக்கும். பிறகும் மீண்டும் உருவாக்கலாம்." },
+      { en: "**Automatic clean-up**: at 80% full, the laptop frees space down to 70%, oldest first, only from videos already on YouTube or archived.",
+        ta: "**தானியங்கி சுத்தம்**: 80% நிரம்பியதும், யூடியூபில் உள்ள அல்லது காப்பகத்திலுள்ள வீடியோக்களிலிருந்து மட்டும், பழையவை முதலில், 70% வரை லேப்டாப் இடத்தை விடுவிக்கும்." },
+      { en: "Clips moved out of Drive go to Drive's Trash: empty the Trash in the Drive app to really free the space.",
+        ta: "Drive-இலிருந்து நகர்த்திய கிளிப்புகள் Drive-இன் Trash-க்குச் செல்லும்: உண்மையில் இடம் விடுபட Drive செயலியில் Trash-ஐக் காலி செய்யுங்கள்." },
+    ],
+  },
+  {
+    title: { en: "Protecting the videos (copyright and copying)", ta: "வீடியோக்களைப் பாதுகாத்தல் (காப்புரிமை, நகலெடுத்தல்)" },
+    points: [
+      { en: "Every video carries a small **© Merry Frames** mark in a corner for its whole length. Descriptions end with the same notice.",
+        ta: "ஒவ்வொரு வீடியோவிலும் முழு நேரமும் ஒரு மூலையில் சிறிய **© Merry Frames** குறி இருக்கும். விளக்கங்களும் அதே அறிவிப்புடன் முடியும்." },
+      { en: "Keep the original clips (Drive, then the archive): their recording time proves the footage is yours if someone copies it.",
+        ta: "அசல் கிளிப்புகளை வைத்திருங்கள் (Drive, பிறகு காப்பகம்): யாராவது நகலெடுத்தால், அவற்றின் பதிவு நேரம் அந்தக் காட்சிகள் உங்களுடையவை என நிரூபிக்கும்." },
+      { en: "If someone re-uploads a video: YouTube Studio → **Copyright** → request a removal.",
+        ta: "யாராவது வீடியோவை மீண்டும் பதிவேற்றினால்: YouTube Studio → **Copyright** → நீக்கக் கோருங்கள்." },
+      { en: "To stay safe yourself: only your own footage, free music (YouTube Audio Library) and the app's voices and fonts.",
+        ta: "நீங்களும் பாதுகாப்பாக இருக்க: உங்கள் சொந்தக் காட்சிகள், இலவச இசை (YouTube Audio Library), செயலியின் குரல்கள், எழுத்துருக்கள் மட்டும்." },
+    ],
+  },
+  {
+    title: { en: "When something looks wrong", ta: "ஏதாவது தவறாகத் தெரிந்தால்" },
+    points: [
+      { en: "**Waiting for the laptop**: turn a laptop on; the work starts by itself.",
+        ta: "**லேப்டாப்புக்காகக் காத்திருக்கிறது**: ஒரு லேப்டாப்பை இயக்குங்கள்; வேலை தானாகத் தொடங்கும்." },
+      { en: "**Problem** on a video: open it and press **Try again**. If it fails again, the message under the title says why.",
+        ta: "வீடியோவில் **சிக்கல்**: அதைத் திறந்து **மீண்டும் முயல்க** அழுத்துங்கள். மீண்டும் தோல்வியடைந்தால், தலைப்பின் கீழுள்ள செய்தி காரணத்தைச் சொல்லும்." },
+      { en: "**⚠ low resolution** on a clip: it was shared through another app. Add it again from the camera folder.",
+        ta: "கிளிப்பில் **⚠ குறைந்த தெளிவு**: அது வேறு செயலி வழியாகப் பகிரப்பட்டது. கேமரா ஃபோல்டரிலிருந்து மீண்டும் சேருங்கள்." },
+      { en: "**Claude is resting**: the Claude plan's limit was reached; it tries again by itself, or use the manual way.",
+        ta: "**Claude ஓய்வில்**: Claude திட்டத்தின் வரம்பு எட்டப்பட்டது; தானாக மீண்டும் முயலும், அல்லது கைமுறை வழியைப் பயன்படுத்துங்கள்." },
+    ],
   },
 ]
 
+/** "Press **New video**" → Press <b>New video</b> */
+function Rich({ text }: { text: string }) {
+  return <>{text.split("**").map((part, i) => (i % 2 ? <b key={i}>{part}</b> : <Fragment key={i}>{part}</Fragment>))}</>
+}
+
 export default function HelpPage() {
+  const { lang } = useT()
+  const [channels] = useChannels()
   return (
     <>
       <SectionHeader section="help" back={{ href: "/more", label: "More" }} />
-      {TOPICS.map((t, i) => (
-        <details key={t.title} open={i === 0} className="group rounded-2xl border-2 border-line bg-white">
-          <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 px-4 text-lg font-bold">
-            {t.title}
-            <ChevronDown className="size-5 shrink-0 text-muted transition-transform group-open:rotate-180" aria-hidden />
-          </summary>
-          <div className="px-4 pb-4 leading-relaxed text-ink">{t.body}</div>
-        </details>
-      ))}
+      {TOPICS.map((topic, i) => {
+        const List = topic.numbered ? "ol" : "ul"
+        return (
+          <details key={topic.title.en} id={topic.id} open={i === 0} className="group rounded-2xl border-2 border-line bg-white">
+            <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 px-4 py-2 text-lg font-bold">
+              <span className="wrap-anywhere">{topic.title[lang]}</span>
+              <ChevronDown className="size-5 shrink-0 text-muted transition-transform group-open:rotate-180" aria-hidden />
+            </summary>
+            <List className={`space-y-1.5 px-4 pb-4 leading-relaxed text-ink wrap-break-word ${topic.numbered ? "list-decimal pl-9" : ""}`}>
+              {topic.points.map((p) => <li key={p.en}><Rich text={p[lang]} /></li>)}
+              {topic.id === "publishing" && (
+                <li className="text-sm text-muted">
+                  {lang === "ta" ? "இப்போதுள்ள சேனல்கள்" : "Channels now"}: {channels.map((c) => `${c.name} (${c.id})`).join(", ")}
+                </li>
+              )}
+            </List>
+          </details>
+        )
+      })}
     </>
   )
 }

@@ -100,6 +100,13 @@ packaging (hook, name strap, chapters, three thumbnails with day badge, descript
 samples, Claude suggestions automatic or by hand with a usage meter, © Merry Frames mark, shooting plan days 10–16
 (`docs/plans/`), a plan day's lines filled into the first edit without AI.
 
+Added 17 Nov (later): the app is generic. **Any number of YouTube channels** (`channels.json`, More → Channels; each
+video picks its channels; a new channel needs no art). **Clips from several places**: Google Drive (default), Clips →
+Add videos from this device (original files, up to 50 MB each), a laptop's `Videos\Merry Frames Inbox` folder, and a
+local library on laptops without Drive. **Background music**: More → Music (or a laptop's `Music\Merry Frames Music`
+folder), chosen per video in Details, dipping under the voice. **Help in Tamil and English**; editor and Upload
+buttons in Tamil. Worker 0.9.
+
 Built, not yet tried against YouTube: publishing (`tools/youtube.py`, worker publish/unpublish/remove, automatic
 sending of ready videos with a time). Needs `docs/setup-youtube.md` first.
 
@@ -110,8 +117,8 @@ sending of ready videos with a time). Needs `docs/setup-youtube.md` first.
 2. **Owner:** YouTube API + connect both channels (`docs/setup-youtube.md`); then try one real upload together.
 3. **To do (kept on the list):** sign-in the Farm For You way (owner email/username + password, family IDs, forgot
    password) instead of the email link/code.
-4. Tamil for the Help page and the remaining smaller texts; music beds once free tracks are in `<channel>/sounds/`;
-   the next shooting plan (days 17+) when the sheet for the following week exists.
+4. Add a few free tracks (YouTube Audio Library, "No attribution required") in More → Music; the next shooting plan
+   (days 17+) when the sheet for the following week exists.
 
 ## Waiting on people
 

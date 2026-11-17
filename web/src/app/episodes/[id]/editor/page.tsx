@@ -7,7 +7,7 @@ import {
   ArrowLeft, ArrowRight, ChevronLeft, Copy, Pause, Play, Plus, Rewind, Scissors, FastForward, Trash2, Volume2,
 } from "lucide-react"
 import Link from "next/link"
-import { T } from "@/lib/i18n"
+import { T, useT } from "@/lib/i18n"
 import { useParams } from "next/navigation"
 import { useEffect, useMemo, useRef, useState } from "react"
 import { useToast } from "@/components/toast"
@@ -268,7 +268,7 @@ function LineEditor({ id, seg, voice, onChange }: { id: string; seg: Segment; vo
         </span>
         <button type="button" disabled={!seg.line?.trim() || state !== ""} onClick={hear}
           className="flex items-center gap-1 rounded-lg border-2 border-line px-2.5 py-1 text-sm font-semibold disabled:opacity-50">
-          <Volume2 className="size-4 text-brand" aria-hidden /> {state === "asking" ? "Voicing…" : state === "playing" ? "Playing" : "Hear it"}
+          <Volume2 className="size-4 text-brand" aria-hidden /> <T>{state === "asking" ? "Voicing…" : state === "playing" ? "Playing" : "Hear it"}</T>
         </button>
       </span>
     </label>
@@ -307,6 +307,8 @@ function Thumb({ clip }: { clip?: ClipInfo }) {
 }
 
 function Ctl({ label, onClick, children, strong }: { label: string; onClick: () => void; children: React.ReactNode; strong?: boolean }) {
+  const { t } = useT()
+  label = t(label)
   return (
     <button type="button" onClick={onClick} className={`flex min-h-14 flex-col items-center justify-center gap-0.5 rounded-xl ${strong ? "bg-brand" : "bg-white/10"}`}>
       {children}<span className="leading-tight">{label}</span>
@@ -315,6 +317,8 @@ function Ctl({ label, onClick, children, strong }: { label: string; onClick: () 
 }
 
 function IconBtn({ label, onClick, disabled, children }: { label: string; onClick: () => void; disabled?: boolean; children: React.ReactNode }) {
+  const { t } = useT()
+  label = t(label)
   return (
     <button type="button" aria-label={label} title={label} disabled={disabled} onClick={onClick}
       className="flex h-10 items-center gap-1 rounded-xl border-2 border-line px-2 text-sm font-semibold disabled:opacity-30">
@@ -328,11 +332,13 @@ function Num({ value, onChange }: { value: number; onChange: (v: number) => void
 }
 
 function Select({ label, value, onChange, options }: { label: string; value: string; onChange: (v: string) => void; options: string[][] }) {
+  const { t } = useT()
+  label = t(label)
   return (
     <label className="block">
       <span className="font-semibold">{label}</span>
       <select value={value} onChange={(e) => onChange(e.target.value)} className="mt-1 w-full rounded-xl border border-line bg-white px-2 py-2">
-        {options.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+        {options.map(([v, l]) => <option key={v} value={v}>{t(l)}</option>)}
       </select>
     </label>
   )

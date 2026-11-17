@@ -70,3 +70,11 @@ from the subtitles, and the channel's playlist ("எங்கள் பண்ண
 - [ ] Merry Farms connected
 - [ ] NivaJoyNithin connected
 - [ ] Both channels phone-verified; watermarks set
+
+## More channels
+
+Channels are listed in the app under More → Channels (shared as `channels.json`). After adding one there, connect it
+on each laptop that should upload to it: `tools\youtube.py connect <channel id>` (the id is shown on that page).
+YouTube's free allowance (10,000 units a day per Cloud project, about six uploads with thumbnails and captions) is
+shared by all channels.
+

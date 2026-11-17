@@ -131,7 +131,7 @@ function Planned({ row, onSave, onSend }: { row: VideoRow; onSave: (s: Schedule)
             className="flex-1 rounded-xl bg-brand px-4 py-2 font-semibold text-white"><T>{"Save times"}</T></button>}
           {!draft && has && <button type="button" onClick={onSend} disabled={!row.final}
             className="flex flex-1 items-center justify-center gap-2 rounded-xl border-2 border-line bg-white px-4 py-2 font-semibold disabled:opacity-50">
-            <Send className="size-4" aria-hidden /> {row.final ? "Send to YouTube now" : "Waiting for the full quality"}</button>}
+            <Send className="size-4" aria-hidden /> <T>{row.final ? "Send to YouTube now" : "Waiting for the full quality"}</T></button>}
         </div>
         <p className="text-xs text-muted sm:col-span-2">
           {has ? "Sent by a laptop by itself once the full quality is made; private on YouTube until this time." : "Set a time for each channel; empty = not sent to that channel."}
