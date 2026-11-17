@@ -36,7 +36,9 @@ const TOPICS: Topic[] = [
     points: [
       { en: "**Google Drive** (the usual way, shared by every laptop): Drive app → Merry-Farms-Clips → the day's folder (YYYYMMDD) → **+ → Upload**, chosen from the camera folder.",
         ta: "**Google Drive** (வழக்கமான வழி, எல்லா லேப்டாப்புகளுக்கும் பொது): Drive செயலி → Merry-Farms-Clips → அந்த நாளின் ஃபோல்டர் (YYYYMMDD) → **+ → Upload**, கேமரா ஃபோல்டரிலிருந்து தேர்ந்தெடுத்து." },
-      { en: "**From this phone or laptop**: Clips → **Add videos from this device**. The original file is sent (up to 50 MB each); a laptop puts it under the day it was filmed.",
+      { en: "**Clips → Add clips → Upload to Google Drive**: straight from this phone or laptop into the day's folder, any size (after the one-time Google sign-in setup).",
+        ta: "**கிளிப் → கிளிப்புகளைச் சேர் → Google Drive-க்குப் பதிவேற்று**: இந்தப் போன் அல்லது லேப்டாப்பிலிருந்து நேராக அந்த நாளின் ஃபோல்டருக்கு, எந்த அளவும் (ஒருமுறை Google உள்நுழைவு அமைத்த பிறகு)." },
+      { en: "**From this phone or laptop**: Add clips → **Add videos or photos from this device**. The original file is sent (up to 50 MB each); a laptop puts it under the day it was filmed.",
         ta: "**இந்தப் போன் அல்லது லேப்டாப்பிலிருந்து**: கிளிப் → **இந்தச் சாதனத்திலிருந்து வீடியோக்களைச் சேர்**. அசல் கோப்பு அனுப்பப்படும் (ஒவ்வொன்றும் 50 MB வரை); படம் எடுத்த நாளின் கீழ் லேப்டாப் சேர்க்கும்." },
       { en: "**Videos already on a laptop**: drop them in the folder **Videos\\Merry Frames Inbox**; they are moved into the clips by themselves.",
         ta: "**ஏற்கனவே லேப்டாப்பில் உள்ள வீடியோக்கள்**: **Videos\\Merry Frames Inbox** ஃபோல்டரில் போடுங்கள்; அவை தானாகக் கிளிப்புகளுக்குள் நகரும்." },
@@ -85,6 +87,41 @@ const TOPICS: Topic[] = [
         ta: "ஒவ்வொரு பகுதிக்கும்: தமிழ் **குரல் வரி** (**கேள்** சில விநாடிகளில் இயக்கும்), **திரையில் எழுத்து**, **வேகம்**, கிளிப்பின் சொந்த ஒலியின் அளவு." },
       { en: "**Save** keeps the changes; **Save and build a draft** also asks a laptop for a new version to watch.",
         ta: "**சேமி** மாற்றங்களை வைத்துக்கொள்ளும்; **சேமித்து வரைவை உருவாக்கு** பார்ப்பதற்குப் புதிய பதிப்பையும் லேப்டாப்பிடம் கேட்கும்." },
+    ],
+  },
+  {
+    title: { en: "Your own voice, sound tracks and frames", ta: "உங்கள் குரல், ஒலித் தடங்கள், சட்டங்கள்" },
+    points: [
+      { en: "**Record my voice** (in a piece): after 3-2-1 the piece plays without sound while you speak, so the words land on the right pictures. **Listen**, **Record again** or delete it.",
+        ta: "**என் குரலைப் பதிவு செய்** (ஒரு பகுதியில்): 3-2-1-க்குப் பிறகு நீங்கள் பேசும்போது பகுதி ஒலியின்றி ஓடும்; வார்த்தைகள் சரியான படங்களில் விழும். **கேளுங்கள்**, **மீண்டும் பதிவு செய்**, அல்லது நீக்கு." },
+      { en: "Each piece chooses its voice: **App voice** (made from the written line), **My recording**, or **No voice**. The written line is always the subtitles.",
+        ta: "ஒவ்வொரு பகுதியும் தன் குரலைத் தேர்ந்தெடுக்கும்: **செயலியின் குரல்** (எழுதிய வரியிலிருந்து), **என் பதிவு**, அல்லது **குரல் இல்லை**. எழுதிய வரி எப்போதும் வசனமாக வரும்." },
+      { en: "Under the pieces, the **sound tracks** show what plays where: pictures, original sound, voice and music. **Sound mix** sets how loud each one is in the whole video.",
+        ta: "பகுதிகளின் கீழ் **ஒலித் தடங்கள்** எது எங்கே ஒலிக்கிறது என்று காட்டும்: படங்கள், அசல் ஒலி, குரல், இசை. **ஒலிக் கலவை** முழு வீடியோவிலும் ஒவ்வொன்றின் அளவை அமைக்கும்." },
+      { en: "Frame by frame: **−1 frame** / **+1 frame**, the time shown as minutes:seconds:frame, and a slider to any frame. On a laptop: space plays, , and . move one frame, ← → one second, I start, O end, S split.",
+        ta: "சட்டம் சட்டமாக: **−1 சட்டம்** / **+1 சட்டம்**, நேரம் நிமிடம்:விநாடி:சட்டம் என, எந்தச் சட்டத்துக்கும் செல்லும் பட்டை. லேப்டாப்பில்: space இயக்கு, , . ஒரு சட்டம், ← → ஒரு விநாடி, I தொடக்கம், O முடிவு, S பிரி." },
+      { en: "**Photos** work like clips: pick them on New video or add them with **+** (from any day). A photo is shown for a few seconds with a slow zoom.",
+        ta: "**படங்கள்** கிளிப்புகள் போலவே: புதிய வீடியோவில் தேர்ந்தெடுக்கலாம் அல்லது **+** மூலம் (எந்த நாளிலிருந்தும்) சேர்க்கலாம். படம் சில விநாடிகள் மெதுவான பெரிதாக்கலுடன் காட்டப்படும்." },
+    ],
+  },
+  {
+    title: { en: "Before uploading: the content check", ta: "பதிவேற்றும் முன்: உள்ளடக்கச் சரிபார்ப்பு" },
+    points: [
+      { en: "After every draft the laptop checks, without AI: words YouTube treats as sensitive (injury, dead animals, medicines, weapons, misleading claims; and your own list in Settings), flashing pictures, background sound that could bring a copyright claim, and children on screen.",
+        ta: "ஒவ்வொரு வரைவுக்குப் பிறகும் லேப்டாப் AI இல்லாமல் சரிபார்க்கும்: யூடியூப் உணர்வுப்பூர்வமாகக் கருதும் சொற்கள் (காயம், இறந்த விலங்குகள், மருந்துகள், ஆயுதங்கள், தவறான கூற்றுகள்; அமைப்புகளில் உங்கள் பட்டியலும்), மின்னும் படங்கள், காப்புரிமைப் புகார் தரக்கூடிய பின்னணி ஒலி, திரையில் குழந்தைகள்." },
+      { en: "Findings appear under **Before uploading** on the Watch tab. Look at each and tick **I looked; it is fine**; **Ready to upload** waits until then. With Claude in automatic mode, **Ask Claude to check too**.",
+        ta: "கண்டவை பார் பகுதியில் **பதிவேற்றும் முன்** கீழ் வரும். ஒவ்வொன்றையும் பார்த்து **பார்த்தேன்; சரியாக உள்ளது** குறியிடுங்கள்; அதுவரை **பதிவேற்றத் தயார்** காத்திருக்கும். Claude தானியங்கி முறையில் இருந்தால் **Claude-இடமும் சரிபார்க்கக் கேள்**." },
+    ],
+  },
+  {
+    title: { en: "Settings, channels and the Art studio", ta: "அமைப்புகள், சேனல்கள், கலைக்கூடம்" },
+    points: [
+      { en: "**More → Settings**: the voice and speed for new videos, the © mark, the usual upload time, your own words for the content check, automatic clean-up, and how the app is connected.",
+        ta: "**மேலும் → அமைப்புகள்**: புதிய வீடியோக்களின் குரலும் வேகமும், © குறி, வழக்கமான பதிவேற்ற நேரம், உள்ளடக்கச் சரிபார்ப்புக்கான உங்கள் சொற்கள், தானியங்கி சுத்தம், செயலி இணைப்பு விவரம்." },
+      { en: "**More → Channels**: per laptop, **Test** shows the channel's name and numbers; **Connect** opens Google's sign-in on that laptop (someone must be there); **Disconnect** removes the access.",
+        ta: "**மேலும் → சேனல்கள்**: ஒவ்வொரு லேப்டாப்புக்கும், **சோதி** சேனலின் பெயரையும் எண்ணிக்கைகளையும் காட்டும்; **இணை** அந்த லேப்டாப்பில் Google உள்நுழைவைத் திறக்கும் (அங்கே ஒருவர் இருக்க வேண்டும்); **துண்டி** அனுமதியை நீக்கும்." },
+      { en: "**More → Art studio**: every channel's pictures and animations. To refresh one, write what to change and **Ask Claude for a preview**; **Use it** puts it in place (the old one is kept), **No** sets it aside. The Merry Egg itself never changes.",
+        ta: "**மேலும் → கலைக்கூடம்**: ஒவ்வொரு சேனலின் படங்களும் அசைவுப் படங்களும். ஒன்றைப் புதுப்பிக்க, என்ன மாற்ற வேண்டும் என்று எழுதி **Claude-இடம் முன்னோட்டம் கேள்**; **இதைப் பயன்படுத்து** அதைப் பொருத்தும் (பழையது வைக்கப்படும்), **வேண்டாம்** ஒதுக்கும். Merry Egg ஒருபோதும் மாறாது." },
     ],
   },
   {
