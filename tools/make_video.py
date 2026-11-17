@@ -91,6 +91,7 @@ def voice_source(seg: dict) -> str:
 SIZES = {"long": (1920, 1080), "short": (1080, 1920)}
 VOICE_DELAY = 0.25  # seconds of clip before the voice starts
 VOICE_TAIL = 0.4    # seconds of clip after the voice ends
+TRANSITION_SECONDS = 0.6  # a crossfade, dip or slide between two pieces
 ENDING_FADE = 0.3
 # In-between files: fast and nearly lossless (they are encoded again)
 ENC_V = ["-c:v", "libx264", "-preset", "veryfast", "-crf", "16", "-pix_fmt", "yuv420p", "-r", "30"]
@@ -384,9 +385,21 @@ def build_body(kind: str, part: dict, voice: dict, out_dir: Path, work: Path, ma
     limit = 42 if kind == "long" else 26
     files, cues, t, starts, captions = [], [], 0.0, [], []
     spoken: list[tuple[float, float, str]] = []  # every stretch of voice (written or recorded), for the music dip
-    for i, seg in enumerate(part["segments"]):
+    segs = part["segments"]
+    # transitions (a piece's "transition": how it starts after the one before): cut (default), fade (crossfade),
+    # black (dip through black), slide. With any of them, every boundary is blended (a cut becomes one frame).
+    blended = any((s.get("transition") or "cut") != "cut" for s in segs[1:])
+    overlaps, lengths = [], []
+    for i, seg in enumerate(segs):
         f, length, vlen = build_segment(i, seg, kind, voice, work, crisp)
         files.append(f)
+        d = 0.0
+        if blended and i > 0:
+            want = TRANSITION_SECONDS if (seg.get("transition") or "cut") != "cut" else 1 / 30
+            d = round(max(1 / 30, min(want, lengths[-1] / 2, length / 2)), 3)
+            t -= d
+        overlaps.append(d)
+        lengths.append(length)
         starts.append(t)
         if (seg.get("text") or "").strip():
             captions.append((t + 0.2, t + min(length, 4.0), seg["text"].strip()))
@@ -401,10 +414,22 @@ def build_body(kind: str, part: dict, voice: dict, out_dir: Path, work: Path, ma
                 cues.append((start, end, p))
                 start = end
         t += length
-    lst = work / f"{kind}-list.txt"
-    lst.write_text("".join(f"file '{f.name}'\n" for f in files), encoding="utf-8")
     joined = work / f"{kind}-joined.mp4"
-    ffmpeg("-f", "concat", "-safe", "0", "-i", rel(lst), "-c", "copy", rel(joined))
+    if blended:
+        xf = {"fade": "fade", "black": "fadeblack", "slide": "slideleft"}
+        ins, fc, v, a = [], [], "[0:v]", "[0:a]"
+        for f in files:
+            ins += ["-i", rel(f)]
+        for i in range(1, len(files)):
+            how = xf.get(segs[i].get("transition") or "cut", "fade")
+            fc.append(f"{v}[{i}:v]xfade=transition={how}:duration={overlaps[i]}:offset={starts[i]:.3f}[v{i}]")
+            fc.append(f"{a}[{i}:a]acrossfade=d={overlaps[i]}:c1=tri:c2=tri[a{i}]")
+            v, a = f"[v{i}]", f"[a{i}]"
+        ffmpeg(*ins, "-filter_complex", ";".join(fc), "-map", v, "-map", a, *ENC_V, *ENC_A, rel(joined))
+    else:
+        lst = work / f"{kind}-list.txt"
+        lst.write_text("".join(f"file '{f.name}'\n" for f in files), encoding="utf-8")
+        ffmpeg("-f", "concat", "-safe", "0", "-i", rel(lst), "-c", "copy", rel(joined))
     srt = out_dir / f"{kind}.srt"
     write_srt(cues, srt)
     body = work / f"{kind}-body.mp4"

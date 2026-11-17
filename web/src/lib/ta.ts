@@ -456,4 +456,11 @@ export const TA: Record<string, string> = {
   "This video's clips": "இந்த வீடியோவின் கிளிப்புகள்",
   "add": "சேர்",
   "Photo": "படம்",
+
+  // transitions
+  "Starts with": "தொடக்கம்",
+  "Cut": "நேரடி",
+  "Crossfade": "கலந்து மாறு",
+  "Through black": "கருப்பு வழியாக",
+  "Slide": "நகர்ந்து மாறு",
 }

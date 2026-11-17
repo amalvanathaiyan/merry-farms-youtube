@@ -50,6 +50,8 @@ export interface Segment {
   rec?: string
   /** Which voice the piece uses (default: the recording if any, else the app voice if there is a line). */
   voice_src?: "app" | "recorded" | "none"
+  /** How this piece starts after the one before (0.6 s): cut (default), fade, black (dip through black), slide. */
+  transition?: "cut" | "fade" | "black" | "slide"
 }
 
 /** How loud each sound track is in the whole video: 1 = normal, 0 = off, up to 2. */

@@ -113,7 +113,7 @@ export default function EditorPage() {
               className={`relative h-16 shrink-0 overflow-hidden rounded-xl border-2 text-left ${i === sel ? "border-brand" : "border-line"}`}>
               <Thumb clip={clipBySrc[s.src]} />
               <span className="absolute inset-x-0 bottom-0 flex justify-between bg-black/55 px-1.5 text-xs font-semibold text-white">
-                <span>{i + 1}{clipBySrc[s.src]?.kind === "photo" ? " 📷" : ""}{s.rec ? " 🎙" : s.line ? " 🗣" : ""}{s.text ? " T" : ""}</span><span>{len.toFixed(1)}s</span>
+                <span>{i > 0 && s.transition && s.transition !== "cut" ? "⟩ " : ""}{i + 1}{clipBySrc[s.src]?.kind === "photo" ? " 📷" : ""}{s.rec ? " 🎙" : s.line ? " 🗣" : ""}{s.text ? " T" : ""}</span><span>{len.toFixed(1)}s</span>
               </span>
             </button>
           )
@@ -141,6 +141,17 @@ export default function EditorPage() {
             <span className="text-muted">to</span><Num value={seg.out} onChange={(v) => setSeg({ out: v })} />
             <span className="text-muted">s of {Math.round(clipBySrc[seg.src]?.seconds ?? 0)}</span>
           </div>}
+          {sel > 0 && (
+            <div className="flex flex-wrap items-center gap-1.5 text-sm">
+              <span className="mr-1 font-semibold"><T>{"Starts with"}</T></span>
+              {(["cut", "fade", "black", "slide"] as const).map((x) => (
+                <button key={x} type="button" aria-pressed={(seg.transition ?? "cut") === x} onClick={() => setSeg({ transition: x })}
+                  className={`min-h-9 rounded-lg border-2 px-2.5 font-semibold ${(seg.transition ?? "cut") === x ? "border-brand bg-brand text-white" : "border-line bg-white"}`}>
+                  <T>{x === "cut" ? "Cut" : x === "fade" ? "Crossfade" : x === "black" ? "Through black" : "Slide"}</T>
+                </button>
+              ))}
+            </div>
+          )}
           <LineEditor id={id} seg={seg} voice={edit.voice} onPatch={setSeg} />
           <label className="block">
             <span className="text-sm font-semibold"><T>{"Text on screen"}</T> <span className="font-normal text-muted">(first 4 seconds of the piece)</span></span>
