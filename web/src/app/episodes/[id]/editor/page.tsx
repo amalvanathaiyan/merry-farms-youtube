@@ -5,7 +5,7 @@
  * draft" asks the laptop for a quick version to watch. */
 import {
   ArrowLeft, ArrowRight, ChevronLeft, Copy, Mic, Pause, Play, Plus, Rewind, Scissors, FastForward, Square, StepBack,
-  StepForward, Trash2, Volume2,
+  StepForward, Trash2, Volume2, Undo2, Redo2,
 } from "lucide-react"
 import Link from "next/link"
 import { T, useT } from "@/lib/i18n"
@@ -23,12 +23,47 @@ export default function EditorPage() {
   const { id } = useParams<{ id: string }>()
   const link = useLink()
   const toast = useToast()
+  const { t } = useT()
   const base = `episodes/${id}`
   const [saved, reload, loadingEdit] = useJson<Edit>(`${base}/edit.json`)
   const [info] = useJson<EpisodeInfo>(`${base}/episode.json`)
   const [clips] = useJson<ClipsFile>("clips.json")
   const [draft, setDraft] = useState<Edit | null>(null)
   const edit = draft ?? saved
+  // undo and redo: the last 50 versions of the edit while working
+  const [past, setPast] = useState<Edit[]>([])
+  const [future, setFuture] = useState<Edit[]>([])
+  const draftAtStart = useRef(false) // whether the oldest undo step was itself unsaved
+  const commit = (next: Edit) => {
+    if (!past.length) draftAtStart.current = !!draft
+    if (edit) setPast((p) => [...p.slice(-49), edit])
+    setFuture([])
+    setDraft(next)
+  }
+  const undo = () => {
+    if (!past.length || !edit) return
+    setFuture((f) => [edit, ...f])
+    setDraft(past.length === 1 && !draftAtStart.current ? null : past[past.length - 1]) // all undone: back to saved
+    setPast((p) => p.slice(0, -1))
+  }
+  const redo = () => {
+    if (!future.length || !edit) return
+    setPast((p) => [...p, edit])
+    setDraft(future[0])
+    setFuture((f) => f.slice(1))
+  }
+  const keys = useRef({ undo, redo })
+  useEffect(() => { keys.current = { undo, redo } })
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || (e.target as HTMLElement).closest("input, textarea, select")) return
+      const k = e.key.toLowerCase()
+      if (k === "z" && !e.shiftKey) { e.preventDefault(); keys.current.undo() }
+      else if (k === "y" || (k === "z" && e.shiftKey)) { e.preventDefault(); keys.current.redo() }
+    }
+    window.addEventListener("keydown", onKey)
+    return () => window.removeEventListener("keydown", onKey)
+  }, [])
   const [kind, setKind] = useState<Kind | null>(null)
   const k: Kind = kind ?? (edit?.long ? "long" : "short")
   const segs = edit?.[k]?.segments ?? []
@@ -47,7 +82,7 @@ export default function EditorPage() {
     const next = fn([...(copy[k]?.segments ?? [])])
     if (next.length) copy[k] = { segments: next }
     else delete copy[k]
-    setDraft(copy)
+    commit(copy)
   }
   const setSeg = (patch: Partial<Segment>) => change((s) => s.map((x, i) => (i === sel ? { ...x, ...patch } : x)))
 
@@ -167,9 +202,13 @@ export default function EditorPage() {
         </section>
       )}
 
-      <MixPanel edit={edit} onChange={(mix) => setDraft({ ...(structuredClone(edit) as Edit), mix })} />
+      <MixPanel edit={edit} onChange={(mix) => commit({ ...(structuredClone(edit) as Edit), mix })} />
 
       <div className="sticky bottom-[76px] z-10 flex gap-2 rounded-2xl border border-line bg-cream/95 p-2 backdrop-blur lg:bottom-2">
+        <button type="button" disabled={!past.length} onClick={undo} aria-label={t("Undo")} title={t("Undo")}
+          className="flex w-11 shrink-0 items-center justify-center rounded-xl border-2 border-line bg-white disabled:opacity-30"><Undo2 className="size-5" aria-hidden /></button>
+        <button type="button" disabled={!future.length} onClick={redo} aria-label={t("Redo")} title={t("Redo")}
+          className="flex w-11 shrink-0 items-center justify-center rounded-xl border-2 border-line bg-white disabled:opacity-30"><Redo2 className="size-5" aria-hidden /></button>
         <button type="button" disabled={!draft || busy} onClick={() => save(false)} className="flex-1 rounded-xl border-2 border-line bg-white py-2.5 font-semibold disabled:opacity-40"><T>{"Save"}</T></button>
         <button type="button" disabled={busy} onClick={() => save(true)} className="flex-[2] rounded-xl bg-brand py-2.5 font-semibold text-white disabled:opacity-40"><T>{"Save and build a draft"}</T></button>
       </div>

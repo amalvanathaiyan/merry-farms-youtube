@@ -470,4 +470,5 @@ export const TA: Record<string, string> = {
   "Writing down…": "எழுதுகிறது…",
   "Write down what I said": "நான் சொன்னதை எழுது",
   "The laptop did not answer: is it on?": "லேப்டாப் பதில் தரவில்லை: அது இயங்குகிறதா?",
+  "Redo": "மீண்டும் செய்",
 }
