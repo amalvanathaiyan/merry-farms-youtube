@@ -19,7 +19,7 @@ import { SignIn } from "./sign-in"
 export function Shell({ children }: { children: React.ReactNode }) {
   const { ready, link, error } = useApp()
   const path = usePathname()
-  if (path?.startsWith("/apply")) return <ToastProvider>{children}</ToastProvider> // open to everyone, no sign-in
+  if (path?.startsWith("/apply") || path?.startsWith("/privacy")) return <ToastProvider>{children}</ToastProvider> // open to everyone, no sign-in
   if (!ready) return <Center><T>Loading…</T></Center>
   if (!link) return <SignIn error={error} />
   return (
