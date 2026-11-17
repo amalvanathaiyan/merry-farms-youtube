@@ -326,8 +326,23 @@ def add_strap(ass: Path, text: str, w: int, h: int) -> None:
     ass.write_text(s, encoding="utf-8")
 
 
+def music_volume(cues: list[tuple[float, float, str]], base: float, low: float) -> str:
+    """A volume expression for the music: `base`, dropping to `low` while a voice line is spoken (lines closer
+    than a second are treated as one, so the music does not bob up between sentences)."""
+    spans: list[list[float]] = []
+    for s, e, _ in cues:
+        if spans and s - spans[-1][1] < 1.0:
+            spans[-1][1] = e
+        else:
+            spans.append([s, e])
+    if not spans:
+        return f"{base}"
+    inside = "+".join(f"between(t,{max(0, s - 0.3):.2f},{e + 0.4:.2f})" for s, e in spans)
+    return f"if({inside},{low},{base})"
+
+
 def build_body(kind: str, part: dict, voice: dict, out_dir: Path, work: Path, mark: str = "",
-               crisp: bool = True, strap: str = "") -> tuple[Path, Path, list[float]]:
+               crisp: bool = True, strap: str = "", music: dict | None = None) -> tuple[Path, Path, list[float]]:
     # (the last pass encodes the body at the finished settings, so it is joined to openings and endings by copying)
     """All segments of one kind, joined, with subtitles burned in and the loudness levelled.
     Returns the body, its subtitles and where each piece starts in it (for chapters)."""
@@ -368,8 +383,20 @@ def build_body(kind: str, part: dict, voice: dict, out_dir: Path, work: Path, ma
         vf = subtitle_filter(ass)
     fw, fh = final_size(kind, crisp)
     vf += f",scale={fw}:{fh}:flags=lanczos,setsar=1,format=yuv420p" if (fw, fh) != (w, h) else ",setsar=1,format=yuv420p"
-    ffmpeg("-i", rel(joined), "-vf", vf, "-af", "loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000,aformat=channel_layouts=stereo",
-           *ENC_FINAL, *ENC_A, rel(body))
+    level = "loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000,aformat=channel_layouts=stereo"
+    track = Path(music["path"]) if music and music.get("path") else None
+    if track and track.exists():
+        # background music under the whole body: looped if short, faded in and out, quieter under the voice
+        d = duration(joined)
+        base = float(music.get("volume", 0.14))
+        vol = music_volume(cues, base, round(base * 0.35, 3))
+        fc = (f"[0:v]{vf}[v];[1:a]aresample=48000,aformat=channel_layouts=stereo,atrim=0:{d:.3f},asetpts=PTS-STARTPTS,"
+              f"volume='{vol}':eval=frame,afade=t=in:d=1.5,afade=t=out:st={max(0, d - 2.5):.3f}:d=2.5[m];"
+              f"[0:a]aresample=48000,aformat=channel_layouts=stereo[c];[c][m]amix=inputs=2:normalize=0:duration=first,{level}[a]")
+        ffmpeg("-i", rel(joined), "-stream_loop", "-1", "-i", rel(track), "-filter_complex", fc, "-map", "[v]", "-map", "[a]",
+               "-t", f"{d:.3f}", *ENC_FINAL, *ENC_A, rel(body))
+    else:
+        ffmpeg("-i", rel(joined), "-vf", vf, "-af", level, *ENC_FINAL, *ENC_A, rel(body))
     return body, srt, starts
 
 
@@ -512,7 +539,10 @@ def main() -> None:
         crisp = edit.get("crisp", True)
         day = edit.get("day")
         strap = edit.get("strap") or " · ".join(x for x in (f"நாள் {day}" if day else "", (edit.get("title") or {}).get("ta", "")) if x)
-        body, srt, starts = build_body(kind, edit[kind], voice, out_dir, work, edit.get("copyright", ""), crisp, strap)
+        music = edit.get("music") or {}
+        music = music.get(kind, music) if isinstance(music.get(kind), dict) else music  # one track for both, or per kind
+        body, srt, starts = build_body(kind, edit[kind], voice, out_dir, work, edit.get("copyright", ""), crisp, strap,
+                                       music if music.get("track") else None)
         written.append(srt)
         hook = None
         segs = edit[kind]["segments"]

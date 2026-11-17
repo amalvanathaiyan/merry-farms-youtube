@@ -1,11 +1,11 @@
 /* Every place in the app, in one list: its address, picture, name and one line of help. The menu, the More page and
  * each page's header all read from here (the Farm For You pattern), so names and pictures never disagree. */
 import {
-  Bot, CalendarDays, CircleHelp, Tv, Clapperboard, FolderOpen, HardDrive, LayoutGrid, Laptop, Palette, PlusCircle, Sun, Upload, type LucideIcon,
+  Bot, CalendarDays, CircleHelp, Music, Tv, Clapperboard, FolderOpen, HardDrive, LayoutGrid, Laptop, Palette, PlusCircle, Sun, Upload, type LucideIcon,
 } from "lucide-react"
 
 export type SectionKey =
-  | "today" | "drive" | "videos" | "new" | "upload" | "more" | "plan" | "storage" | "laptops" | "claude" | "display" | "help" | "channels"
+  | "today" | "drive" | "videos" | "new" | "upload" | "more" | "plan" | "storage" | "laptops" | "claude" | "display" | "help" | "channels" | "music"
 
 export interface Section {
   href: string
@@ -27,6 +27,7 @@ export const SECTIONS: Record<SectionKey, Section> = {
   claude: { href: "/claude", title: "Claude", hint: "AI help: on or off, and how much is used", icon: Bot },
   display: { href: "/display", title: "Colours and text", hint: "Your colours and text size, on every device", icon: Palette },
   channels: { href: "/channels", title: "Channels", hint: "The YouTube channels videos go to", icon: Tv },
+  music: { href: "/music", title: "Music", hint: "Free background music for the videos", icon: Music },
   help: { href: "/help", title: "Help", hint: "How to use Merry Frames, step by step", icon: CircleHelp },
 }
 
@@ -34,7 +35,7 @@ export const SECTIONS: Record<SectionKey, Section> = {
 export const MAIN_MENU: SectionKey[] = ["today", "drive", "videos", "upload", "more"]
 
 /** The big tiles on More. */
-export const MORE_TILES: SectionKey[] = ["help", "channels", "plan", "storage", "laptops", "claude", "display"]
+export const MORE_TILES: SectionKey[] = ["help", "channels", "music", "plan", "storage", "laptops", "claude", "display"]
 
 /** Which main-menu item a page belongs to. */
 export function menuOf(path: string): SectionKey {

@@ -132,6 +132,29 @@ def load_config() -> dict:
 
 
 # ── Jobs ─────────────────────────────────────────────────────────────────────
+MUSIC = HOME / "music"  # this laptop's copy of the shared music library
+MUSIC_INBOX = Path.home() / "Music" / "Merry Frames Music"
+AUDIO = {".mp3", ".m4a", ".aac", ".wav", ".ogg", ".flac"}
+
+
+def share_music(link: Link) -> list[str]:
+    """Tracks dropped in this laptop's Music\\Merry Frames Music folder are shared with every laptop and the app
+    (link music/<file>); anything over 50 MB is left out (Supabase's free plan)."""
+    MUSIC_INBOX.mkdir(parents=True, exist_ok=True)
+    have = {n.split("/", 1)[1] for n in link.list("music/")}
+    shared = []
+    for f in sorted(MUSIC_INBOX.iterdir()):
+        if f.is_file() and f.suffix.lower() in AUDIO and f.name not in have and f.stat().st_size <= 50 * 1024 * 1024:
+            try:
+                link.put_file(f, f"music/{f.name}")
+                MUSIC.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(f, MUSIC / f.name)
+                shared.append(f.name)
+            except Exception as e:
+                log("could not share the music", f.name, e)
+    return shared
+
+
 def take_uploads(link: Link) -> list[str]:
     """Videos uploaded in the app (link incoming/<YYYYMMDD>/<file>) go into the library under that day."""
     got = []
@@ -148,7 +171,7 @@ def take_uploads(link: Link) -> list[str]:
 
 
 def do_scan(link: Link, job: dict | None, cfg: dict) -> str:
-    new = [p.name for p in clips.take_inbox()] + take_uploads(link)
+    new = [p.name for p in clips.take_inbox()] + take_uploads(link) + share_music(link)
     if new:
         log("added to the library:", ", ".join(new))
     data = clips.scan(cache=link.read_json("clips.json", {}))
@@ -396,7 +419,7 @@ def do_build(link: Link, job: dict, cfg: dict, progress) -> str:
         progress("trimming the clips automatically (no AI)")
         new = plain_edit(link, job, progress)
         if edit and fresh:  # keep what people wrote; only the pieces are new
-            for k in ("title", "voice", "description", "tags", "crisp", "thumbnail"):
+            for k in ("title", "voice", "description", "tags", "crisp", "thumbnail", "music", "day", "hook", "strap"):
                 if k in edit:
                     new[k] = edit[k]
         edit = new
@@ -410,6 +433,13 @@ def do_build(link: Link, job: dict, cfg: dict, progress) -> str:
                     day, stem = analysis_name(seg["src"])
                     found[seg["src"]] = link.read_json(f"analysis/{day}/{stem}.json")
                 seg["fix"] = autotrim.fixes(found[seg["src"]], float(seg.get("in", 0)), float(seg.get("out", 0)))
+    music = edit.get("music") or {}
+    if music.get("track"):  # the chosen music, fetched from the shared library once per laptop
+        path = MUSIC / music["track"]
+        if path.exists() or link.get_file(f"music/{music['track']}", path):
+            music["path"] = str(path)
+        else:
+            progress(f"the music {music['track']} is not in the library any more; building without it")
     sync_channels(link)
     info_ch = (link.read_json(f"episodes/{ep}/episode.json") or {}).get("channels")
     if info_ch:
@@ -803,10 +833,21 @@ def do_clear(link: Link, job: dict, cfg: dict, progress) -> str:
     return f"cleared {done} item(s)"
 
 
+def do_music(link: Link, job: dict, cfg: dict, progress) -> str:
+    """music remove=<file>: take a track out of the shared library (videos already made keep their sound)."""
+    name = Path(job.get("params", {}).get("remove", "")).name
+    if not name:
+        raise RuntimeError("which track? (remove=<file>)")
+    link.delete(f"music/{name}")
+    (MUSIC / name).unlink(missing_ok=True)
+    (MUSIC_INBOX / name).unlink(missing_ok=True)  # or it would be shared again at the next scan
+    return f"removed the music {name}"
+
+
 HANDLERS = {"scan": lambda link, job, cfg, progress: do_scan(link, job, cfg), "build": do_build,
             "analyse": do_analyse, "suggest": do_suggest, "answer": do_answer, "storage": do_storage, "clear": do_clear,
             "archive": do_archive, "voice": do_voice,
-            "publish": do_publish, "unpublish": do_unpublish, "remove": do_remove}
+            "publish": do_publish, "unpublish": do_unpublish, "remove": do_remove, "music": do_music}
 
 
 class Worker:

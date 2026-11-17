@@ -10,11 +10,12 @@ import { Button, Card } from "@/components/ui"
 import { useJson, useLink } from "@/lib/app-context"
 import { useT } from "@/lib/i18n"
 import { useChannels } from "@/lib/channels"
+import { trackName, useMusic } from "@/lib/music"
 import { describe, footer, tagsFor, type Chapter } from "@/lib/packaging"
 import type { Build, Edit, EpisodeInfo } from "@/lib/types"
 
-type Fields = Pick<Edit, "title" | "description" | "tags" | "day" | "hook" | "strap" | "thumbnail">
-const KEYS: (keyof Fields)[] = ["title", "description", "tags", "day", "hook", "strap", "thumbnail"]
+type Fields = Pick<Edit, "title" | "description" | "tags" | "day" | "hook" | "strap" | "thumbnail" | "music">
+const KEYS: (keyof Fields)[] = ["title", "description", "tags", "day", "hook", "strap", "thumbnail", "music"]
 
 export function DetailsCard({ id }: { id: string }) {
   const { t } = useT()
@@ -27,6 +28,7 @@ export function DetailsCard({ id }: { id: string }) {
   const [build] = useJson<Build>(`episodes/${id}/build.json`)
   const [draft, setDraft] = useState<Fields | null>(null)
   const [allChannels] = useChannels()
+  const [tracks] = useMusic()
   const [busy, setBusy] = useState(false)
   const d: Fields = draft ?? Object.fromEntries(KEYS.map((k) => [k, saved?.[k]])) as Fields
   const set = (patch: Partial<Fields>) => setDraft({ ...d, ...patch })
@@ -78,6 +80,28 @@ export function DetailsCard({ id }: { id: string }) {
         </Card>
       )}
 
+      <Card title="Background music">
+        <label className="block">
+          <span className="text-sm font-semibold"><T>{"Track"}</T></span>
+          <select value={d.music?.track ?? ""} onChange={(e) => set({ music: e.target.value ? { ...d.music, track: e.target.value } : undefined })}
+            className="mt-1 w-full rounded-xl border border-line bg-white px-3 py-2">
+            <option value="">{t("No music (the clips' own sound)")}</option>
+            {tracks.map((f) => <option key={f} value={f}>{trackName(f)}</option>)}
+          </select>
+        </label>
+        {d.music?.track && (
+          <label className="mt-3 block">
+            <span className="text-sm font-semibold"><T>{"How loud"}</T>: {Math.round((d.music.volume ?? 0.14) * 100 / 0.14)}%</span>
+            <input type="range" min={0.04} max={0.3} step={0.01} value={d.music.volume ?? 0.14}
+              onChange={(e) => set({ music: { ...d.music, volume: Number(e.target.value) } })} className="mt-1 w-full" />
+          </label>
+        )}
+        <p className="mt-2 text-sm text-muted">
+          {tracks.length ? <T>{"Quiet under the clips, and quieter still while the voice speaks."}</T>
+            : <T>{"No music yet: add free tracks in More → Music."}</T>}
+        </p>
+      </Card>
+
       <Card title="Descriptions and tags" right={<Button small kind="secondary" onClick={fill}><span className="flex items-center gap-1"><Wand2 className="size-4" aria-hidden /> <T>{"Fill in automatically"}</T></span></Button>}>
         <div className="space-y-3">
           {mine.map((c) => (
@@ -102,7 +126,7 @@ export function DetailsCard({ id }: { id: string }) {
         }}><T>{"Save details"}</T></Button>
         {draft && <><span className="text-sm font-semibold text-amber-700">not saved</span><Button kind="ghost" onClick={() => setDraft(null)}><T>{"Undo"}</T></Button></>}
       </div>
-      <p className="text-xs text-muted"><T>{"Titles, day, strap and the chosen thumbnail show in the next build (Edit → Rebuild)."}</T></p>
+      <p className="text-xs text-muted"><T>{"Titles, day, strap, music and the chosen thumbnail show in the next build (Edit → Rebuild)."}</T></p>
     </>
   )
 }

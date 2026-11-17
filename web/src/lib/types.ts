@@ -60,6 +60,8 @@ export interface Edit {
   crisp?: boolean
   description?: Record<string, string> // per channel id
   tags?: string[]
+  /** Background music from the shared library (link music/<track>), quieter under the voice. */
+  music?: { track?: string; volume?: number }
 }
 
 export interface Suggestion extends Edit {
