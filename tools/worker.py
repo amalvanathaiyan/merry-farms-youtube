@@ -1128,7 +1128,7 @@ def do_youtube(link: Link, job: dict, cfg: dict, progress) -> str:
             d = yt.get("channels", {"part": "snippet,statistics", "mine": "true"})
             item = (d.get("items") or [{}])[0]
             stats = item.get("statistics", {})
-            entry.update(ok=True, connected=True, title=item.get("snippet", {}).get("title"),
+            entry.update(ok=True, connected=True, title=item.get("snippet", {}).get("title"), channel_id=item.get("id"),
                          subscribers=stats.get("subscriberCount"), videos=stats.get("videoCount"),
                          views=stats.get("viewCount"),
                          message=("YouTube's watermark taken off" if entry.get("branding", {}).get("set") == ["no watermark"]

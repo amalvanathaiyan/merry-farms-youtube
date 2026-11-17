@@ -13,7 +13,7 @@ import type { Channel } from "@/lib/channels"
 import { T, useT } from "@/lib/i18n"
 import { newJob } from "@/lib/link"
 
-interface Entry { checked: string; ok: boolean; connected: boolean; title?: string; subscribers?: string; videos?: string; message?: string }
+interface Entry { checked: string; ok: boolean; connected: boolean; title?: string; channel_id?: string; subscribers?: string; videos?: string; message?: string }
 type Status = Record<string, Record<string, Entry>>
 
 const ago = (iso: string) => {
@@ -82,7 +82,7 @@ export function ChannelConnections({ channel }: { channel: Channel }) {
           </div>
         )
       })}
-      <LogoRow channel={channel} />
+      <LogoRow channel={channel} youtubeId={Object.values(status?.[channel.id] ?? {}).find((x) => x.channel_id)?.channel_id} />
       <p className="text-xs text-muted"><T>{"The banner comes from the channel's art (Art studio). The logo on videos is chosen in the editor (Channel logo on the video), so YouTube's own watermark is not needed."}</T></p>
       <p className="text-xs text-muted">{google.web
         ? t("Connect opens Google's sign-in here: sign in with the Google account that owns the channel and allow it. The laptop keeps the access; it must be on.")
@@ -92,7 +92,7 @@ export function ChannelConnections({ channel }: { channel: Channel }) {
 }
 
 /** The channel's logo (profile picture): YouTube lets no app change it, so: download it here, then YouTube Studio. */
-function LogoRow({ channel }: { channel: Channel }) {
+function LogoRow({ channel, youtubeId }: { channel: Channel; youtubeId?: string }) {
   const link = useLink()
   const { t } = useT()
   const [url, setUrl] = useState("")
@@ -112,7 +112,7 @@ function LogoRow({ channel }: { channel: Channel }) {
         <span className="block text-xs font-normal text-muted"><T>{"Only YouTube Studio can change it: Customization → Branding → Picture → Change → Publish."}</T></span></span>
       {url && <a href={url} download={`${channel.folder}-logo.png`} className="flex min-h-9 items-center gap-1.5 rounded-lg border-2 border-line px-2.5 font-semibold">
         <Download className="size-4" aria-hidden />{t("Download the logo")}</a>}
-      <a href="https://studio.youtube.com" target="_blank" rel="noreferrer" className="flex min-h-9 items-center gap-1.5 rounded-lg border-2 border-brand px-2.5 font-semibold text-brand">
+      <a href={youtubeId ? `https://studio.youtube.com/channel/${youtubeId}/editing/images` : "https://studio.youtube.com"} target="_blank" rel="noreferrer" className="flex min-h-9 items-center gap-1.5 rounded-lg border-2 border-brand px-2.5 font-semibold text-brand">
         <ExternalLink className="size-4" aria-hidden />{t("Open YouTube Studio")}</a>
     </div>
   )
