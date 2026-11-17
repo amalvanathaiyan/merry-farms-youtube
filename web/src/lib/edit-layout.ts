@@ -23,10 +23,12 @@ export interface Placed {
   overlap: number // with the piece before
   voice: VoiceUse
   vlen: number // voice length (known or estimated)
+  voiceAt: number // when the voice starts, from the piece's start
   voiceKnown: boolean
 }
 export interface Cue { a: number; b: number; text: string; kind: "line" | "said" | "text"; item?: Required<TextItem>; piece?: number; n?: number }
-export interface Layout { pieces: Placed[]; total: number; cues: Cue[]; texts: Cue[] }
+export interface MusicPart { track: string; a: number; b: number }
+export interface Layout { pieces: Placed[]; total: number; cues: Cue[]; texts: Cue[]; music: MusicPart[] }
 
 export const isPhoto = (src: string) => PHOTO.test(src)
 export const words = (s?: string) => (s ?? "").trim().split(/\s+/).filter(Boolean).length
@@ -81,19 +83,20 @@ export function layout(segs: Segment[], kind: "long" | "short", voiceSeconds: Re
     const known = voiceSeconds[i]
     const vlen = voice === "none" ? 0 : known ?? (voice === "app" ? words(seg.line) / WORDS_PER_SECOND : shown)
     const freeze = Math.max(0, Math.min(10, seg.freeze ?? 0))
-    const len = Math.max(shown + freeze, vlen ? VOICE_DELAY + vlen + VOICE_TAIL : 0)
+    const voiceAt = seg.voice_at === undefined ? VOICE_DELAY : Math.max(0, Math.min(60, seg.voice_at))
+    const len = Math.max(shown + freeze, vlen ? voiceAt + vlen + VOICE_TAIL : 0)
     let overlap = 0
     if (blended && i > 0) {
       const want = (seg.transition ?? "cut") !== "cut" ? TRANSITION : FRAME
       overlap = Math.max(FRAME, Math.min(want, pieces[i - 1].len / 2, len / 2))
       t -= overlap
     }
-    pieces.push({ i, seg, photo, start: t, len, shown, overlap, voice, vlen, voiceKnown: known !== undefined })
+    pieces.push({ i, seg, photo, start: t, len, shown, overlap, voice, vlen, voiceAt, voiceKnown: known !== undefined })
     textItems(seg).forEach((x, n) => {
       const a = t + Math.min(x.at, Math.max(0, len - 0.5))
       texts.push({ a, b: x.dur ? Math.min(t + len, a + x.dur) : t + len, text: x.text, kind: "text", item: x, piece: i, n })
     })
-    const vs = t + VOICE_DELAY
+    const vs = t + voiceAt
     if (vlen && (seg.line ?? "").trim()) spread(cues, seg.line!, vs, vs + vlen, limit, "line")
     const said = seg.said
     const clipOn = (seg.clip_volume ?? 1) > 0 && (edit?.mix?.original ?? 1) > 0
@@ -109,7 +112,15 @@ export function layout(segs: Segment[], kind: "long" | "short", voiceSeconds: Re
     t += len
   })
   cues.sort((x, y) => x.a - y.a)
-  return { pieces, total: Math.max(0, t), cues, texts }
+  // music: each piece's own track, none (""), or the video's; pieces in a row with the same track play it on
+  const music: MusicPart[] = []
+  for (const p of pieces) {
+    const track = p.seg.music === undefined ? edit?.music?.track ?? "" : p.seg.music
+    const last = music[music.length - 1]
+    if (last && last.track === track && p.start - last.b < 0.7) last.b = Math.max(last.b, p.start + p.len)
+    else music.push({ track, a: p.start, b: p.start + p.len })
+  }
+  return { pieces, total: Math.max(0, t), cues, texts, music: music.filter((m) => m.track) }
 }
 
 /** The piece on screen at time t (the later one during an overlap), or −1. */

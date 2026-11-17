@@ -147,7 +147,10 @@ the builder draws them, and tappable on the timeline. Fixed on the way: drafts (
 higher than the final video; they now share the full-size layout. Step 3 done: **look** per piece: ready-made colours (vivid, warm, cool, brighter, soft, black and white) and
 sliders (brightness, contrast, colour, warmth), "use on every piece"; **framing** by dragging a frame and zooming,
 still or a slow zoom and pan from a start framing to an end framing; **hold the last picture** 0.5–5 s. Preview and
-draft match. Next step: sound (fades, voice offset, music on part of the video).
+draft match. Step 4 done: **sound** per piece: the
+clip's own sound fades in/out, the voice moved earlier or later in its piece ("Now" takes the play head), and the
+music under each piece (the video's, none, or another track; pieces in a row share one stretch that fades at its
+edges), all shown on the timeline and heard in the preview.
 
 Built, not yet tried against YouTube: publishing (`tools/youtube.py`, worker publish/unpublish/remove, automatic
 sending of ready videos with a time). Needs `docs/setup-youtube.md` first.

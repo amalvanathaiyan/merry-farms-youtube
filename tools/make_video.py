@@ -240,17 +240,18 @@ def build_segment(i: int, seg: dict, kind: str, voice: dict, work: Path, crisp: 
         length = shown
     voice_gain = MIX["voice"]
     clean_voice = ""
+    vd = voice_at(seg)
     if use == "recorded":
         rec = Path(seg["rec_path"])
         vlen = duration(rec)
-        length = max(shown, VOICE_DELAY + vlen + VOICE_TAIL)
+        length = max(shown, vd + vlen + VOICE_TAIL)
         inputs += ["-i", str(rec)]
         voice_gain = MIX["recorded"]
         clean_voice = ",highpass=f=80,afftdn=nf=-25,dynaudnorm=f=200:g=11"  # a phone recording, evened out
         line = line or " "  # mixed like a voice line; its subtitles come from the written line, if any
     elif line:
         mp3, vlen = voice_line(line, voice, work)
-        length = max(shown, VOICE_DELAY + vlen + VOICE_TAIL)
+        length = max(shown, vd + vlen + VOICE_TAIL)
         inputs += ["-i", str(mp3)]
     freeze = max(0.0, min(10.0, float(seg.get("freeze", 0) or 0)))  # the last picture held a little longer
     length = max(length, shown + freeze)
@@ -281,11 +282,18 @@ def build_segment(i: int, seg: dict, kind: str, voice: dict, work: Path, crisp: 
     if not photo and has_audio(src):
         clean = ",afftdn=nf=-25" if crisp else ""
         tempo = f",{atempo(speed)}" if speed != 1 else ""
-        fc += f";[0:a]aresample=48000,aformat=channel_layouts=stereo{clean}{tempo},volume={vol},apad[ca]"
+        fades = ""
+        fi = max(0.0, min(5.0, float(seg.get("fade_in", 0) or 0)))
+        fo = max(0.0, min(5.0, float(seg.get("fade_out", 0) or 0)))
+        if fi:
+            fades += f",afade=t=in:d={fi:.2f}"
+        if fo:
+            fades += f",afade=t=out:st={max(0.0, min(shown, length) - fo):.3f}:d={fo:.2f}"
+        fc += f";[0:a]aresample=48000,aformat=channel_layouts=stereo{clean}{tempo},volume={vol}{fades},apad[ca]"
     else:
         fc += ";anullsrc=r=48000:cl=stereo[ca]"
     if line:
-        ms = int(VOICE_DELAY * 1000)
+        ms = int(vd * 1000)
         fc += f";[1:a]aresample=48000,aformat=channel_layouts=stereo{clean_voice},volume={voice_gain},adelay={ms}|{ms},apad[va]"
         if crisp:  # the clip's sound dips while the voice speaks and comes back between lines
             fc += (";[va]asplit[vk][vm];[ca][vk]sidechaincompress=threshold=0.02:ratio=10:attack=15:release=350[duck]"
@@ -297,6 +305,30 @@ def build_segment(i: int, seg: dict, kind: str, voice: dict, work: Path, crisp: 
     out = work / f"{kind}-seg{i:02}.mp4"
     ffmpeg(*inputs, "-filter_complex", fc, "-map", "[v]", "-map", "[a]", "-t", f"{length:.3f}", *ENC_V, *ENC_A, rel(out))
     return out, duration(out), vlen
+
+
+def voice_at(seg: dict) -> float:
+    """When the piece's voice starts, in seconds from the piece's start (seg["voice_at"], default VOICE_DELAY)."""
+    v = seg.get("voice_at")
+    return VOICE_DELAY if v is None else max(0.0, min(60.0, float(v)))
+
+
+def music_sections(segs: list[dict], starts: list[float], lengths: list[float], music: dict | None) -> list[list]:
+    """[path, start, end] of each stretch of music: a piece's own track (seg["music"] = a track, with music_path set by
+    the worker), none (seg["music"] = ""), or the video's track (no seg["music"]). Pieces in a row with the same track
+    play it on, without starting again."""
+    main = (music or {}).get("path")
+    out: list[list] = []
+    for seg, a, n in zip(segs, starts, lengths):
+        m = seg.get("music")
+        path = main if m is None else (seg.get("music_path") if m else None)
+        if path and not Path(path).exists():
+            path = None
+        if out and out[-1][0] == path and a - out[-1][2] < 0.7:
+            out[-1][2] = max(out[-1][2], a + n)
+        else:
+            out.append([path, a, a + n])
+    return [x for x in out if x[0]]
 
 
 def look_filter(look: dict | None) -> str:
@@ -502,14 +534,15 @@ def build_body(kind: str, part: dict, voice: dict, out_dir: Path, work: Path, ma
             a = t + min(item["at"], max(0.0, length - 0.5))
             b = t + length if not item["dur"] else min(t + length, a + item["dur"])
             captions.append((a, b, item))
+        vd = voice_at(seg)
         if vlen:
-            spoken.append((t + VOICE_DELAY, t + VOICE_DELAY + vlen, ""))
+            spoken.append((t + vd, t + vd + vlen, ""))
         if vlen and (seg.get("line") or "").strip():
-            spread(cues, seg["line"], t + VOICE_DELAY, t + VOICE_DELAY + vlen, limit)
+            spread(cues, seg["line"], t + vd, t + vd + vlen, limit)
             if subs["english"] and (seg.get("line_en") or "").strip():
-                spread(en_cues, seg["line_en"], t + VOICE_DELAY, t + VOICE_DELAY + vlen, limit + 8)
+                spread(en_cues, seg["line_en"], t + vd, t + vd + vlen, limit + 8)
         if subs["spoken"] and seg.get("said"):
-            said_cues(seg, t, length, (t + VOICE_DELAY, t + VOICE_DELAY + vlen) if vlen else None,
+            said_cues(seg, t, length, (t + vd, t + vd + vlen) if vlen else None,
                       cues, en_cues if subs["english"] else None, limit)
         t += length
     joined = work / f"{kind}-joined.mp4"
@@ -548,19 +581,30 @@ def build_body(kind: str, part: dict, voice: dict, out_dir: Path, work: Path, ma
     fw, fh = final_size(kind, crisp)
     vf += f",scale={fw}:{fh}:flags=lanczos,setsar=1,format=yuv420p" if (fw, fh) != (w, h) else ",setsar=1,format=yuv420p"
     level = "loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000,aformat=channel_layouts=stereo"
-    track = Path(music["path"]) if music and music.get("path") else None
-    if track and track.exists():
-        # background music under the whole body: looped if short, faded in and out, quieter under the voice
+    sections = music_sections(segs, starts, lengths, music)
+    if sections:
+        # background music: each section (pieces in a row with the same track) looped if short, faded in and out,
+        # quieter under the voice; the sections laid over the clips' sound
         d = duration(joined)
-        base = float(music.get("volume", 0.14)) * MIX["music"]
-        vol = music_volume(spoken, base, round(base * 0.35, 3))
-        fc = (f"[1:a]aresample=48000,aformat=channel_layouts=stereo,atrim=0:{d:.3f},asetpts=PTS-STARTPTS,"
-              f"volume='{vol}':eval=frame,afade=t=in:d=1.5,afade=t=out:st={max(0, d - 2.5):.3f}:d=2.5[m];"
-              f"[0:a]aresample=48000,aformat=channel_layouts=stereo[c];[c][m]amix=inputs=2:normalize=0:duration=first,{level}[a]")
+        base = float((music or {}).get("volume", 0.14)) * MIX["music"]
+        ins, parts = ["-i", rel(joined)], []
+        for j, (path, a, b) in enumerate(sections):
+            a, b = max(0.0, a), min(d, b)
+            n = b - a
+            ins += ["-stream_loop", "-1", "-i", rel(Path(path))]
+            vol = music_volume([(x - a, y - a, "") for x, y, _ in spoken], base, round(base * 0.35, 3))
+            fin = 1.5 if a < 0.1 else 1.0
+            fout = 2.5 if b > d - 0.1 else 1.0
+            ms = int(a * 1000)
+            parts.append(f"[{j + 1}:a]aresample=48000,aformat=channel_layouts=stereo,atrim=0:{n:.3f},asetpts=PTS-STARTPTS,"
+                         f"volume='{vol}':eval=frame,afade=t=in:d={min(fin, n / 2):.2f},"
+                         f"afade=t=out:st={max(0.0, n - min(fout, n / 2)):.3f}:d={min(fout, n / 2):.2f},adelay={ms}|{ms}[m{j}]")
+        fc = (";".join(parts) + ";[0:a]aresample=48000,aformat=channel_layouts=stereo[c];[c]"
+              + "".join(f"[m{j}]" for j in range(len(sections)))
+              + f"amix=inputs={len(sections) + 1}:normalize=0:duration=first,{level}[a]")
         # the sound in its own pass: mixed together with the picture work in one run, ffmpeg dropped seconds of sound
         mixed = work / f"{kind}-mix.wav"
-        ffmpeg("-i", rel(joined), "-stream_loop", "-1", "-i", rel(track), "-filter_complex", fc, "-map", "[a]",
-               "-t", f"{d:.3f}", "-c:a", "pcm_s16le", rel(mixed))
+        ffmpeg(*ins, "-filter_complex", fc, "-map", "[a]", "-t", f"{d:.3f}", "-c:a", "pcm_s16le", rel(mixed))
         ffmpeg("-i", rel(joined), "-i", rel(mixed), "-vf", vf, "-map", "0:v", "-map", "1:a", "-t", f"{d:.3f}",
                *ENC_FINAL, *ENC_A, rel(body))
     else:
@@ -747,7 +791,7 @@ def main() -> None:
         music = edit.get("music") or {}
         music = music.get(kind, music) if isinstance(music.get(kind), dict) else music  # one track for both, or per kind
         body, cues, en_cues, starts = build_body(kind, edit[kind], voice, out_dir, work, edit.get("copyright", ""), crisp,
-                                                 strap, music if music.get("track") else None, edit.get("captions"))
+                                                 strap, music, edit.get("captions"))
         hook = None
         segs = edit[kind]["segments"]
         if kind == "long" and edit.get("hook", True) and len(segs) >= 2:

@@ -54,6 +54,13 @@ export interface Segment {
   zoom?: { from?: Framing; to?: Framing }
   /** Seconds the last picture is held at the end of the piece. */
   freeze?: number
+  /** The clip's own sound fades in / out over these seconds. */
+  fade_in?: number
+  fade_out?: number
+  /** When the voice starts, seconds from the piece's start (default 0.25). */
+  voice_at?: number
+  /** Music under this piece: a track of the library, "" for none; not set = the video's music. */
+  music?: string
   label?: string // chapter name
   /** A voice recorded in the app for this piece: "rec/<file>.webm" under the episode. */
   rec?: string

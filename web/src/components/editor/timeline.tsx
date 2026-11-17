@@ -135,7 +135,6 @@ export function Timeline({ lay, edit, sel, time, clipBySrc, onSel, onSeek, onMov
   })
   const inner = total * pps + 36
   const tick = pps >= 40 ? 1 : pps >= 12 ? 5 : pps >= 5 ? 10 : 30
-  const music = !!edit.music?.track
   const dropAt = drag?.kind === "move" && drag.started ? (() => {
     const at = drag.at
     const to = lay.pieces.findIndex((p) => at < p.start + p.len / 2)
@@ -193,7 +192,7 @@ export function Timeline({ lay, edit, sel, time, clipBySrc, onSel, onSeek, onMov
             {lay.pieces.filter((p) => p.voice !== "none").map((p) => (
               <button key={p.i} type="button" onClick={() => onSel(p.i)}
                 className={`absolute truncate rounded px-1 text-left text-[10px] font-semibold text-white ${p.voice === "recorded" ? "bg-red-600" : "bg-sky-600"} ${p.voiceKnown ? "" : "border border-dashed border-white opacity-70"}`}
-                style={{ left: 12 + (p.start + 0.25) * pps, width: Math.max(4, p.vlen * pps), top: 22 + ROW + 12, height: ROW - 6 }}
+                style={{ left: 12 + (p.start + p.voiceAt) * pps, width: Math.max(4, p.vlen * pps), top: 22 + ROW + 12, height: ROW - 6 }}
                 title={p.voiceKnown ? undefined : t("length estimated until the line is voiced")}>
                 {p.voice === "recorded" ? "🎙" : "🗣"} {p.seg.line?.trim() ?? ""}
               </button>
@@ -209,8 +208,10 @@ export function Timeline({ lay, edit, sel, time, clipBySrc, onSel, onSeek, onMov
                 style={{ left: 12 + x.a * pps, width: Math.max(2, (x.b - x.a) * pps - 1), top: 22 + ROW * 2 + 12 + 14, height: 8 }} title={x.text} />
             ))}
             {/* music */}
-            {music && <span className="absolute rounded bg-violet-600/80 px-1 text-[10px] font-semibold text-white"
-              style={{ left: 12, width: total * pps, top: 22 + ROW * 3 + 12, height: ROW - 8 }}>♪ {edit.music?.track}</span>}
+            {lay.music.map((m, k) => (
+              <span key={k} className={`absolute truncate rounded px-1 text-[10px] font-semibold text-white ${m.track === edit.music?.track ? "bg-violet-600/80" : "bg-fuchsia-700/80"}`}
+                style={{ left: 12 + m.a * pps, width: Math.max(4, (m.b - m.a) * pps - 1), top: 22 + ROW * 3 + 12, height: ROW - 8 }}>♪ {m.track.replace(/\.[a-z0-9]+$/i, "")}</span>
+            ))}
             {/* play head */}
             <span className="pointer-events-none absolute top-0 z-30 w-0.5 bg-amber-500" style={{ left: 12 + time * pps, height: 20 + ROW + 12 + ROW * 3 }} />
           </div>

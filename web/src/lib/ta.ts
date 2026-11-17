@@ -847,4 +847,14 @@ export const TA: Record<string, string> = {
   "Show the whole picture again": "முழுப் படத்தையும் மீண்டும் காட்டு",
   "Hold the last picture": "கடைசிப் படத்தை நிறுத்தி வை",
   "no": "இல்லை",
+
+  // editor: sound
+  "Sound": "ஒலி",
+  "Clip's sound fades in": "கிளிப் ஒலி மெதுவாகத் தொடங்கும்",
+  "fades out": "மெதுவாக முடியும்",
+  "Voice starts at": "குரல் தொடங்குவது",
+  "Music under this piece": "இந்தப் பகுதியின் கீழ் இசை",
+  "The video's music": "வீடியோவின் இசை",
+  "The video's music (none chosen)": "வீடியோவின் இசை (தேர்வு செய்யவில்லை)",
+  "No music here": "இங்கே இசை இல்லை",
 }

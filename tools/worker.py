@@ -577,6 +577,14 @@ def do_build(link: Link, job: dict, cfg: dict, progress) -> str:
             music["path"] = str(path)
         else:
             progress(f"the music {music['track']} is not in the library any more; building without it")
+    for kind in ("long", "short"):  # music chosen for single pieces, fetched once per laptop
+        for seg in (edit.get(kind) or {}).get("segments", []):
+            if seg.get("music"):
+                path = MUSIC / seg["music"]
+                if path.exists() or link.get_file(f"music/{seg['music']}", path):
+                    seg["music_path"] = str(path)
+                else:
+                    progress(f"the music {seg['music']} is not in the library any more; that piece has none")
     sync_channels(link)
     info_ch = (link.read_json(f"episodes/{ep}/episode.json") or {}).get("channels")
     if info_ch:

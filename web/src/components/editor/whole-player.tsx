@@ -10,7 +10,7 @@ import { Pause, Play, SkipBack, Wand2 } from "lucide-react"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useToast } from "@/components/toast"
 import { useLink } from "@/lib/app-context"
-import { VOICE_DELAY, framingAt, framingCss, lookCss, pieceAt, voiceUse, type Cue, type Layout } from "@/lib/edit-layout"
+import { framingAt, framingCss, lookCss, pieceAt, voiceUse, type Cue, type Layout } from "@/lib/edit-layout"
 import { T, useT } from "@/lib/i18n"
 import { newJob, type Job } from "@/lib/link"
 import type { ClipInfo, Edit, Segment } from "@/lib/types"
@@ -74,7 +74,7 @@ export function WholePlayer({ id, edit, kind, lay, clipBySrc, voices, time, onTi
   const voiceEl = useRef<HTMLAudioElement>(null)
   const musicEl = useRef<HTMLAudioElement>(null)
   const [urls, setUrls] = useState<Record<string, string>>({}) // link name → address
-  const [musicUrl, setMusicUrl] = useState("")
+  const [musicUrls, setMusicUrls] = useState<Record<string, string>>({})
   const [playing, setPlaying] = useState(false)
   const [shownT, setShownT] = useState(time)
   const [slots, setSlots] = useState<[number, number]>([-1, -1]) // which piece each layer holds
@@ -90,12 +90,15 @@ export function WholePlayer({ id, edit, kind, lay, clipBySrc, voices, time, onTi
     })
     return () => { gone = true }
   }, [names, link])
-  const track = edit.music?.track
+  const trackKey = [...new Set(lay.music.map((m) => m.track))].join("|")
   useEffect(() => {
     let gone = false
-    if (track) link.fileUrl(`music/${track}`).then((u) => { if (!gone) setMusicUrl(u) }).catch(() => {})
+    const tracks = trackKey ? trackKey.split("|") : []
+    Promise.all(tracks.map(async (tr) => [tr, await link.fileUrl(`music/${tr}`).catch(() => "")] as const)).then((pairs) => {
+      if (!gone) setMusicUrls(Object.fromEntries(pairs))
+    })
     return () => { gone = true }
-  }, [track, link])
+  }, [trackKey, link])
 
   const srcOf = useCallback((i: number) => (i >= 0 && lay.pieces[i] ? urls[clipBySrc[lay.pieces[i].seg.src]?.proxy ?? ""] ?? "" : ""), [lay, urls, clipBySrc])
 
@@ -122,7 +125,11 @@ export function WholePlayer({ id, edit, kind, lay, clipBySrc, voices, time, onTi
       const active = pi === cur || (local >= 0 && local < p.len) // the earlier piece stays on during an overlap
       const target = clamp(p.seg.in + clamp(local, 0, p.shown) * speed, p.seg.in, Math.max(p.seg.in, p.seg.out - 0.04))
       el.playbackRate = speed
-      el.volume = clamp((p.seg.clip_volume ?? (p.voice !== "none" ? 0.5 : 1)) * (edit.mix?.original ?? 1), 0, 1)
+      // the clip's own sound at its level, faded in and out as chosen
+      const end = Math.min(p.shown, p.len)
+      const fi = p.seg.fade_in ?? 0, fo = p.seg.fade_out ?? 0
+      const fade = Math.min(fi ? clamp(local / fi, 0, 1) : 1, fo ? clamp((end - local) / fo, 0, 1) : 1)
+      el.volume = clamp((p.seg.clip_volume ?? (p.voice !== "none" ? 0.5 : 1)) * (edit.mix?.original ?? 1) * fade, 0, 1)
       const holding = local >= p.shown || local < 0
       if (run && active && !holding) {
         if (Math.abs(el.currentTime - target) > 0.3) el.currentTime = target
@@ -139,7 +146,7 @@ export function WholePlayer({ id, edit, kind, lay, clipBySrc, voices, time, onTi
     const v = voiceEl.current
     const p = cur >= 0 ? lay.pieces[cur] : null
     const vurl = p ? voices.urls[p.i] : ""
-    const vt = p ? T - p.start - VOICE_DELAY : -1
+    const vt = p ? T - p.start - p.voiceAt : -1
     if (v) {
       if (p && vurl && vt >= 0 && vt < p.vlen) {
         if (v.getAttribute("src") !== vurl) { v.src = vurl; v.load() }
@@ -152,20 +159,25 @@ export function WholePlayer({ id, edit, kind, lay, clipBySrc, voices, time, onTi
     }
     // the music, lower under any voice
     const m = musicEl.current
-    if (m && musicUrl) {
+    const part = lay.music.find((x) => T >= x.a && T < x.b)
+    const murl = part ? musicUrls[part.track] : ""
+    if (m && !murl && !m.paused) m.pause()
+    if (m && part && murl) {
+      if (m.getAttribute("src") !== murl) { m.src = murl; m.load() }
       const base = clamp((edit.music?.volume ?? 0.14) * (edit.mix?.music ?? 1) * 2.5, 0, 1)
       const under = !!p && vt >= -0.3 && vt < p.vlen + 0.4
-      m.volume = under ? base * 0.35 : base
-      const fadeOut = lay.total - T < 2.5 ? clamp((lay.total - T) / 2.5, 0, 1) : 1
-      m.volume = m.volume * fadeOut
-      const mt = T % (m.duration || 1e9)
+      // each stretch of music fades in and out (longer at the very start and end of the video)
+      const fin = part.a < 0.1 ? 1.5 : 1, fout = part.b > lay.total - 0.1 ? 2.5 : 1
+      const edge = Math.min(clamp((T - part.a) / fin, 0, 1), clamp((part.b - T) / fout, 0, 1))
+      m.volume = (under ? base * 0.35 : base) * edge
+      const mt = (T - part.a) % (m.duration || 1e9)
       if (run) {
         if (Math.abs(m.currentTime - mt) > 0.5) m.currentTime = mt
         if (m.paused) m.play().catch(() => {})
       } else if (!m.paused) m.pause()
     }
     return loading
-  }, [lay, srcOf, voices.urls, edit.mix, edit.music, musicUrl]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [lay, srcOf, voices.urls, edit.mix, edit.music, musicUrls]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // the clock
   const report = useRef({ onTime, lastReport: 0 })
@@ -311,7 +323,7 @@ export function WholePlayer({ id, edit, kind, lay, clipBySrc, voices, time, onTi
         {!lay.pieces.length && <span className="absolute inset-0 grid place-items-center text-sm text-white/70"><T>{"No pieces yet. Add one below."}</T></span>}
       </div>
       <audio ref={voiceEl} preload="auto" />
-      {musicUrl && <audio ref={musicEl} src={musicUrl} preload="auto" loop />}
+      <audio ref={musicEl} preload="auto" loop />
       <div className="flex items-center gap-2">
         <button type="button" onClick={() => { clock.current.t = 0; setShownT(0); place(0, clock.current.playing); onTime(0, 0) }}
           aria-label={t("Back to the start")} className="grid size-11 place-items-center rounded-xl bg-white/10"><SkipBack className="size-5" aria-hidden /></button>
