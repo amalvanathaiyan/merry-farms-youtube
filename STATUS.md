@@ -123,6 +123,16 @@ black, slide); recorded voice written down as subtitles on the laptop (faster-wh
 Help updated; music now mixed in its own pass (a sound gap found in an end-to-end test). Plan for one name:
 `docs/rename-plan.md` (not done yet). Owner's setup (Vercel, Google Cloud, connect channels) planned for this evening.
 
+Evening of 17 Nov: tenants and Family ID sign-in, laptop-first storage, daily backup, Shorts maker, share from the
+phone's gallery, smarter automatic trimming. Then **captions** (`tools/captions.py`): the laptop writes down what
+people say in each piece (Tamil) and English (whisper's translation, also of the voice-over), the family corrects
+them in the editor ("Words said in this clip", "In English"), every upload carries a Tamil and an English caption
+track, and Settings → Captions chooses where subtitles are burned in. Listening is slow (about 10 s per second of
+speech on Amal-PC), so drafts don't wait: a captions job runs right after a draft, and the full-quality build always
+listens first. The caption files sent to YouTube are now timed to the whole video (they were early by the hook and
+opening). And the portal's **Usage** page (`tools/usage.py`, More → Usage, a warning on Today at 70%): each studio's
+share of the free Supabase space, measured once a day.
+
 Built, not yet tried against YouTube: publishing (`tools/youtube.py`, worker publish/unpublish/remove, automatic
 sending of ready videos with a time). Needs `docs/setup-youtube.md` first.
 

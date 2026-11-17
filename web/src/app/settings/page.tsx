@@ -74,6 +74,24 @@ export default function SettingsPage() {
         <p className="text-sm"><Link href="/channels" className="font-semibold text-brand underline">{t("Channels")}</Link>: {channels.map((c) => c.name).join(", ")}</p>
       </Group>
 
+      <Group title={t("Captions")}>
+        <p className="text-sm text-muted"><T>{"The laptop writes down what is said, with its own free speech model (no internet, no AI subscription). Correct the words in the editor; every video uploads with Tamil and English captions."}</T></p>
+        <Check label={t("Write down what people say in the clips")} checked={s.captions?.spoken !== false}
+          onChange={(v) => set({ captions: { ...s.captions, spoken: v } })} />
+        <Check label={t("English captions too")} checked={s.captions?.english !== false}
+          onChange={(v) => set({ captions: { ...s.captions, english: v } })} />
+        <label className="block">
+          <span className="text-sm font-semibold"><T>{"Subtitles in the picture"}</T></span>
+          <select value={s.captions?.burn ?? "both"} onChange={(e) => set({ captions: { ...s.captions, burn: e.target.value as "both" } })}
+            className="mt-1 w-full rounded-xl border border-line bg-white px-3 py-2">
+            <option value="both">{t("On long videos and Shorts")}</option>
+            <option value="shorts">{t("Only on Shorts (long videos: viewers switch captions on)")}</option>
+            <option value="none">{t("Never (only YouTube's captions)")}</option>
+          </select>
+          <span className="text-xs text-muted"><T>{"Many people watch Shorts with the sound off."}</T></span>
+        </label>
+      </Group>
+
       <Group title={t("Content review")}>
         <label className="block">
           <span className="text-sm font-semibold"><T>{"Your own words to look out for (separated by commas)"}</T></span>

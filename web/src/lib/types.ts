@@ -54,7 +54,17 @@ export interface Segment {
   transition?: "cut" | "fade" | "black" | "slide"
   /** Footage filmed the other way round: "fill" crops the middle to fill the frame; default: fit on blurred sides. */
   frame?: "fill" | "fit"
+  /** What people say in the clip, written down by the laptop (tools/captions.py), in the clip's own seconds; the
+   * family can correct it. It becomes the subtitles (Tamil, and English for YouTube). */
+  said?: Said[]
+  /** The part of the clip that was listened to; listened again only when the piece grows past it. */
+  said_range?: [number, number]
+  /** English of the voice-over line (for YouTube's English captions); line_en_from: the line it belongs to. */
+  line_en?: string
+  line_en_from?: string
 }
+
+export interface Said { s: number; e: number; ta: string; en?: string }
 
 /** How loud each sound track is in the whole video: 1 = normal, 0 = off, up to 2. */
 export interface Mix { original?: number; voice?: number; recorded?: number; music?: number }
@@ -168,6 +178,9 @@ export interface Settings {
   defaults?: { voice?: string; rate?: string; crisp?: boolean }
   uploads?: { time?: string }
   review?: { words?: string[] }
+  /** Captions (tools/captions.py): spoken = write down what people say in the clips; english = English captions
+   * too; burn = where the subtitles are also burned into the picture. */
+  captions?: { spoken?: boolean; english?: boolean; burn?: "both" | "shorts" | "none" }
   voices?: Record<string, string>
 }
 

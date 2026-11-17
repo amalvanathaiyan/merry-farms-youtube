@@ -5,6 +5,7 @@ import { CalendarDays, ChevronRight, CircleAlert, FolderOpen, Laptop, PlusCircle
 import Link from "next/link"
 import { useState } from "react"
 import { laptopOn, useLaptops } from "@/components/shell"
+import { UsageAlert } from "@/components/usage-alert"
 import { useVideos, VideoCard } from "@/components/videos"
 import { useJson, useLink, useWatch } from "@/lib/app-context"
 import { clipUses } from "@/lib/library"
@@ -42,6 +43,8 @@ export default function TodayPage() {
           <PlusCircle className="size-6" aria-hidden /> {t("New video from Drive")}
         </Link>
       </section>
+
+      <UsageAlert />
 
       {(needs.length > 0 || answers.length > 0) && (
         <section className="flex flex-col gap-2">

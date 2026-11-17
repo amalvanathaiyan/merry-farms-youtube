@@ -14,7 +14,7 @@ import { useEffect, useMemo, useRef, useState } from "react"
 import { useToast } from "@/components/toast"
 import { useJson, useLink } from "@/lib/app-context"
 import { newJob, type Job } from "@/lib/link"
-import type { ClipInfo, ClipsFile, Edit, EpisodeInfo, Mix, Segment } from "@/lib/types"
+import type { ClipInfo, ClipsFile, Edit, EpisodeInfo, Mix, Said, Segment } from "@/lib/types"
 
 type Kind = "long" | "short"
 const WORDS_PER_SECOND = 1.5
@@ -90,13 +90,22 @@ export default function EditorPage() {
     setBusy(true)
     if (draft) {
       const latest = (await link.readJson<Edit>(`${base}/edit.json`)) ?? {}
-      await link.writeJson(`${base}/edit.json`, { ...latest, long: draft.long, short: draft.short, mix: draft.mix })
+      const mine = withHeard(draft, latest) // words the laptop wrote down while this was being edited are kept
+      await link.writeJson(`${base}/edit.json`, { ...latest, long: mine.long, short: mine.short, mix: mine.mix })
       await reload()
       setDraft(null)
     }
     if (andBuild) await newJob(link, id, "build")
     setBusy(false)
     toast(andBuild ? "Saved; the laptop is building a draft" : "Saved")
+  }
+
+  /** The laptop finished writing down what is said: show it (into the unsaved edit too, if there is one). */
+  const heard = async () => {
+    const latest = await link.readJson<Edit>(`${base}/edit.json`)
+    if (!latest) return
+    if (draft) setDraft(withHeard(draft, latest))
+    else await reload()
   }
 
   if (!loadingEdit && !edit) {
@@ -209,6 +218,7 @@ export default function EditorPage() {
             </div>
           )}
           <LineEditor id={id} seg={seg} voice={edit.voice} onPatch={setSeg} />
+          {clipBySrc[seg.src]?.kind !== "photo" && <SaidEditor id={id} seg={seg} unsaved={!!draft} onPatch={setSeg} onHeard={heard} />}
           <label className="block">
             <span className="text-sm font-semibold"><T>{"Text on screen"}</T> <span className="font-normal text-muted">(first 4 seconds of the piece)</span></span>
             <input value={seg.text ?? ""} onChange={(e) => setSeg({ text: e.target.value })} lang="ta" placeholder="e.g. நாள் 10"
@@ -431,8 +441,89 @@ function LineEditor({ id, seg, voice, onPatch }: { id: string; seg: Segment; voi
           <Volume2 className="size-4 text-brand" aria-hidden /> <T>{state === "asking" ? "Voicing…" : state === "playing" ? "Playing" : "Hear it"}</T>
         </button>
       </span>
+      {seg.line?.trim() && (
+        <label className="block">
+          <span className="text-sm font-semibold"><T>{"In English"}</T> <span className="font-normal text-muted"><T>{"(YouTube's English captions; the laptop fills it in)"}</T></span></span>
+          <input value={seg.line_en_from === seg.line.trim() ? (seg.line_en ?? "") : ""} lang="en"
+            onChange={(e) => onPatch({ line_en: e.target.value, line_en_from: (seg.line ?? "").trim() })}
+            placeholder={t("Written by the laptop at the next build, or type it")} className="mt-1 w-full rounded-xl border border-line bg-white px-3 py-2" />
+        </label>
+      )}
       <Recorder id={id} seg={seg} secs={secs} onSaved={(rec) => onPatch({ rec, voice_src: "recorded" })}
         onRemove={() => onPatch({ rec: undefined, voice_src: undefined })} onText={(line) => onPatch({ line })} />
+    </div>
+  )
+}
+
+/** The caption fields of `latest` (the edit in the link) put into `mine` wherever a piece of mine has not been
+ * listened to yet and the same piece (clip, start, end) was, so saving never throws away what the laptop heard. */
+function withHeard(mine: Edit, latest: Edit): Edit {
+  const out = structuredClone(mine) as Edit
+  for (const k of ["long", "short"] as Kind[]) {
+    const theirs = latest[k]?.segments ?? []
+    for (const seg of out[k]?.segments ?? []) {
+      const got = theirs.find((x) => x.src === seg.src && x.in === seg.in && x.out === seg.out)
+      if (!got) continue
+      if (!seg.said_range && got.said_range) { seg.said = got.said; seg.said_range = got.said_range }
+      const line = (seg.line ?? "").trim()
+      if (seg.line_en_from !== line && got.line_en_from === line) { seg.line_en = got.line_en; seg.line_en_from = got.line_en_from }
+    }
+  }
+  return out
+}
+
+/** What people say in the clip, as the laptop wrote it down (Tamil, and English): correct a word, or remove a line
+ * it misheard (birdsong is sometimes taken for words). These become the subtitles and YouTube's captions. */
+function SaidEditor({ id, seg, unsaved, onPatch, onHeard }: {
+  id: string; seg: Segment; unsaved: boolean; onPatch: (p: Partial<Segment>) => void; onHeard: () => void
+}) {
+  const link = useLink()
+  const toast = useToast()
+  const { t } = useT()
+  const [asking, setAsking] = useState(false)
+  const range = seg.said_range
+  const listened = !!range && range[0] <= seg.in + 0.05 && range[1] >= seg.out - 0.05
+  const shown = (seg.said ?? []).map((x, i) => [x, i] as const).filter(([x]) => x.e > seg.in && x.s < seg.out)
+  const at = (s: number) => Math.max(0, (s - seg.in) / (seg.speed || 1))
+  const edit = (i: number, p: Partial<Said>) => onPatch({ said: (seg.said ?? []).map((x, j) => (j === i ? { ...x, ...p } : x)) })
+  const ask = async () => {
+    setAsking(true)
+    const jobId = await newJob(link, id, "captions")
+    for (let n = 0; n < 400; n++) { // up to 20 minutes: listening takes about 10 s per second of speech
+      await new Promise((r) => setTimeout(r, 3000))
+      const j = await link.readJson<Job>(`episodes/${id}/jobs/${jobId}.json`)
+      if (j?.state === "done") { setAsking(false); onHeard(); toast(j.message ?? t("Done")); return }
+      if (j?.state === "failed") break
+    }
+    setAsking(false)
+    toast(t("The laptop did not finish: is it on?"), "problem")
+  }
+  return (
+    <div className="flex flex-col gap-2 rounded-xl bg-cream p-2">
+      <span className="text-sm font-semibold"><T>{"Words said in this clip"}</T> <span className="font-normal text-muted"><T>{"(subtitles and captions)"}</T></span></span>
+      {!listened && (
+        <div className="flex flex-col gap-1 text-sm">
+          <span className="text-muted"><T>{"Not listened to yet. The laptop does it by itself after the next draft, or now:"}</T></span>
+          <button type="button" disabled={asking || unsaved} onClick={ask}
+            className="flex min-h-10 items-center justify-center gap-2 rounded-xl border-2 border-line bg-white px-3 font-semibold disabled:opacity-40">
+            <Mic className="size-4 text-brand" aria-hidden /> <T>{asking ? "Listening… (about 10 s for every second of speech)" : "Write down what is said now"}</T></button>
+          {unsaved && <span className="text-xs text-muted"><T>{"Save first."}</T></span>}
+        </div>
+      )}
+      {listened && !shown.length && <span className="text-sm text-muted"><T>{"No speech heard in this piece."}</T></span>}
+      {shown.map(([x, i]) => (
+        <div key={i} className="flex flex-col gap-1 rounded-lg border border-line bg-white p-2">
+          <div className="flex items-center justify-between text-xs text-muted">
+            <span>{at(x.s).toFixed(1)}–{at(x.e).toFixed(1)} s</span>
+            <button type="button" onClick={() => onPatch({ said: (seg.said ?? []).filter((_, j) => j !== i) })}
+              aria-label={t("Remove")} title={t("Remove")} className="rounded p-1"><Trash2 className="size-4 text-red-700" aria-hidden /></button>
+          </div>
+          <textarea rows={2} lang="ta" value={x.ta} onChange={(e) => edit(i, { ta: e.target.value })}
+            className="w-full rounded-lg border border-line px-2 py-1" />
+          {x.en !== undefined && <input lang="en" value={x.en} onChange={(e) => edit(i, { en: e.target.value })}
+            className="w-full rounded-lg border border-line px-2 py-1 text-sm" />}
+        </div>
+      ))}
     </div>
   )
 }

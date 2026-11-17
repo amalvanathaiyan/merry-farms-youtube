@@ -56,7 +56,7 @@ from analyse import analyse
 from common import ROOT, ffmpeg
 from link import Link, now, open_link
 
-VERSION = "1.1"
+VERSION = "1.2"
 HOME = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "MerryFarmsWorker"
 CONFIG = HOME / "config.json"
 HEARTBEAT = 20
@@ -360,12 +360,12 @@ def do_publish(link: Link, job: dict, cfg: dict, progress) -> str:
                     yt.set_thumbnail(vid, thumb)
                 except Exception as e:  # custom thumbnails need a phone-verified channel
                     rec["warnings"].append(f"thumbnail: {e}")
-            srt = out / f"{kind}.srt"
-            if srt.exists() and srt.stat().st_size > 10:
-                try:
-                    yt.add_captions(vid, srt)
-                except Exception as e:
-                    rec["warnings"].append(f"captions: {e}")
+            for srt, lang, label in ((out / f"{kind}.srt", "ta", "தமிழ்"), (out / f"{kind}.en.srt", "en", "English")):
+                if srt.exists() and srt.stat().st_size > 10:
+                    try:
+                        yt.add_captions(vid, srt, lang, label)
+                    except Exception as e:
+                        rec["warnings"].append(f"captions ({lang}): {e}")
             try:
                 chinfo = next((c for c in sync_channels(link) if c["id"] == ch), {})
                 yt.add_to_playlist(yt.playlist(chinfo.get("playlist") or f"{chinfo.get('name', ch)} videos"), vid)
@@ -442,6 +442,51 @@ def auto_publish(link: Link, cfg: dict) -> None:
         log(f"queued publishing of {e.get('name', e['id'])}")
 
 
+def listen_for_captions(link: Link, ep: str, edit: dict, settings: dict, progress) -> dict:
+    """Listen to the pieces not listened to yet and keep what was heard in the edit (in the link too, so the family
+    can correct it). Returns the edit to build from."""
+    import captions
+    import make_video
+    work = HOME / "voices-lines"
+    work.mkdir(parents=True, exist_ok=True)
+
+    def voice_of(seg: dict) -> Path | None:
+        use = seg.get("voice_src")
+        if seg.get("rec") and use in (None, "recorded"):
+            path = HOME / "episodes" / ep / "rec" / Path(seg["rec"]).name
+            if path.exists() or link.get_file(f"episodes/{ep}/{seg['rec']}", path):
+                return path
+            if use == "recorded":
+                return None
+        line = (seg.get("line") or "").strip()
+        return make_video.voice_line(line, edit.get("voice") or {}, work)[0] if line else None
+
+    if not captions.fill(edit, settings, make_video.source, make_video.has_audio, voice_of, progress):
+        return edit
+    latest = link.read_json(f"episodes/{ep}/edit.json") or edit  # someone may have saved while the laptop listened
+    merged = captions.merge_into(latest, edit)
+    link.write_json(f"episodes/{ep}/edit.json", merged)
+    return merged
+
+
+def do_captions(link: Link, job: dict, cfg: dict, progress) -> str:
+    """captions [again=1]: write down what is said in each piece (and English) now, without building, so the family
+    can check it in the editor. again=1 listens to every piece again (corrections are lost)."""
+    ep = job["episode"]
+    edit = link.read_json(f"episodes/{ep}/edit.json")
+    if not edit:
+        raise RuntimeError("this video has no pieces yet")
+    if job.get("params", {}).get("again"):
+        for kind in ("long", "short"):
+            for seg in (edit.get(kind) or {}).get("segments", []):
+                for k in ("said", "said_range", "line_en", "line_en_from"):
+                    seg.pop(k, None)
+        link.write_json(f"episodes/{ep}/edit.json", edit)
+    edit = listen_for_captions(link, ep, edit, link.read_json("settings.json", {}) or {}, progress)
+    n = sum(len(s.get("said") or []) for k in ("long", "short") for s in (edit.get(k) or {}).get("segments", []))
+    return f"{n} spoken line(s) written down" if n else "no speech heard in the pieces"
+
+
 def do_build(link: Link, job: dict, cfg: dict, progress) -> str:
     ep = job["episode"]
     local = HOME / "episodes" / ep
@@ -456,6 +501,19 @@ def do_build(link: Link, job: dict, cfg: dict, progress) -> str:
                     new[k] = edit[k]
         edit = new
         link.write_json(f"episodes/{ep}/edit.json", edit)
+    import captions
+    final = bool(job.get("params", {}).get("final"))
+    listen_after = False
+    settings = link.read_json("settings.json", {}) or {}
+    if captions.pending(edit, settings):
+        if final:  # captions: what is said in each piece, and English, written down once (tools/captions.py)
+            try:
+                edit = listen_for_captions(link, ep, edit, settings, progress)
+            except Exception as e:  # captions never stop a build
+                log("captions failed:", e)
+                progress(f"captions skipped this time: {e}")
+        else:  # a draft does not wait for the slow listening: it happens right after, for the next build
+            listen_after = True
     if edit.get("crisp", True):  # mark which pieces need steadying or lifting, from each clip's analysis
         progress("checking which pieces need cleaning up")
         found: dict[str, dict | None] = {}
@@ -486,12 +544,11 @@ def do_build(link: Link, job: dict, cfg: dict, progress) -> str:
     info_ch = (link.read_json(f"episodes/{ep}/episode.json") or {}).get("channels")
     if info_ch:
         edit["channels"] = info_ch  # build only for the channels this video is for
-    settings = link.read_json("settings.json", {}) or {}
     mark = (settings.get("copyright") or {}).get("mark")
     edit.setdefault("copyright", mark if mark is not None else f"© {time.strftime('%Y')} Merry Frames")
+    edit["captions"] = captions.options(settings)  # for make_video: which subtitles, burned in where
     local.mkdir(parents=True, exist_ok=True)
     (local / "edit.json").write_text(json.dumps(edit, ensure_ascii=False, indent=1), encoding="utf-8")
-    final = bool(job.get("params", {}).get("final"))
     # a quick 720p draft for checking in the app; the full quality (1440p, steadying …) only for final=1
     cmd = [PY, str(ROOT / "tools" / "make_video.py"), str(local / "edit.json"), *([] if final else ["--draft"])]
     if job.get("params", {}).get("only"):
@@ -531,7 +588,11 @@ def do_build(link: Link, job: dict, cfg: dict, progress) -> str:
     except Exception as e:  # the review never stops a build
         log("review failed:", e)
         n = 0
-    return f"draft {build['version']} ready ({len(shared)} files)" + (f"; {n} thing(s) to check" if n else "")
+    if listen_after:
+        newer = [j for j in link.jobs() if j.get("episode") == ep and j.get("type") == "captions" and j.get("state") in ("queued", "running")]
+        if not newer:
+            link.new_job(ep, "captions")
+    return f"draft {build['version']} ready ({len(shared)} files)" + (f"; {n} thing(s) to check" if n else "") +         ("; writing down what is said next" if listen_after else "")
 
 
 def write_review(link: Link, ep: str, edit: dict, videos: list[Path], progress, flags_extra: list[dict] | None = None,
@@ -1117,15 +1178,40 @@ def make_backup(base: Link) -> str:
     return f"backup {info['file']}: {info['rows']} records, {info['files']} files, {info['size'] // 1000} KB, {len(info['copies'])} copies"
 
 
+def make_usage(base: Link) -> str:
+    """usage.json: each studio's share of the free Supabase space (tools/usage.py), for the portal's Usage page."""
+    import backup
+    import usage
+    report = usage.measure(backup.rows(base))
+    report.update(at=now(), laptop=CONFIG_NAME[0], database_exact=usage.exact_database(base))
+    base.write_json("usage.json", report)
+    t, lim = report["total"], report["limits"]
+    return (f"usage: files {t['files'] / 1024 ** 2:.0f} of {lim['files'] / 1024 ** 2:.0f} MB, "
+            f"database about {(report['database_exact'] or t['database']) / 1024 ** 2:.1f} of {lim['database'] / 1024 ** 2:.0f} MB, "
+            f"{len(report['studios'])} studio(s)")
+
+
+def whole_link(link: Link) -> Link:
+    """The whole link, under any studio's view of it."""
+    while "base" in vars(link):
+        link = vars(link)["base"]
+    return link
+
+
+def do_usage(link: Link, job: dict, cfg: dict, progress) -> str:
+    """usage: measure every studio's use of the free Supabase space now (portal laptops only)."""
+    if CONFIG_TENANT[0]:
+        raise RuntimeError("usage is measured by the portal's laptops")
+    progress("measuring each studio's space")
+    return make_usage(whole_link(link))
+
+
 def do_backup(link: Link, job: dict, cfg: dict, progress) -> str:
     """backup: one now (portal laptops only: the backup holds every studio)."""
     if CONFIG_TENANT[0]:
         raise RuntimeError("backups are made by the portal's laptops")
     progress("backing up everything in the link")
-    whole = link
-    while "base" in vars(whole):  # the whole link, under any studio's view of it
-        whole = vars(whole)["base"]
-    return make_backup(whole)
+    return make_backup(whole_link(link))
 
 
 def do_make_short(link: Link, job: dict, cfg: dict, progress) -> str:
@@ -1191,7 +1277,8 @@ HANDLERS = {"scan": lambda link, job, cfg, progress: do_scan(link, job, cfg), "b
             "analyse": do_analyse, "suggest": do_suggest, "answer": do_answer, "storage": do_storage, "clear": do_clear,
             "archive": do_archive, "voice": do_voice,
             "publish": do_publish, "unpublish": do_unpublish, "remove": do_remove, "music": do_music, "review": do_review, "youtube": do_youtube, "art": do_art, "transcribe": do_transcribe, "move_files": do_move_files,
-            "backup": do_backup, "make_short": do_make_short}
+            "backup": do_backup, "make_short": do_make_short,
+            "captions": do_captions, "usage": do_usage}
 
 
 BASE_HOME = HOME
@@ -1331,6 +1418,11 @@ class Worker:
                 log(make_backup(self.base))
         except Exception as e:
             log("backup failed:", e)
+        try:  # and how much of the free space each studio uses
+            if ((self.base.read_json("usage.json", {}) or {}).get("at") or "")[:10] != now()[:10]:
+                log(make_usage(self.base))
+        except Exception as e:
+            log("usage failed:", e)
 
     def scan(self) -> None:
         try:

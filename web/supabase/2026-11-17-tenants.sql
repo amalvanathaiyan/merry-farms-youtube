@@ -93,3 +93,10 @@ grant execute on function public.my_email(), public.is_portal_admin(), public.in
   public.can_use(text) to authenticated;
 
 -- Check: select public.can_use('episodes/x/edit.json'), public.can_use('t/someone/x.json'), public.is_portal_admin();
+
+-- Usage page: the database's real size, for portal admins only (the laptop compares it with the free 500 MB).
+create or replace function public.database_size() returns bigint
+language sql stable security definer set search_path = public as $$
+  select case when public.is_portal_admin() then pg_database_size(current_database()) end
+$$;
+grant execute on function public.database_size() to authenticated;

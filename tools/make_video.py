@@ -35,7 +35,7 @@ line for each. Everything else comes from the channels' folders: opening, ending
 - `copyright`: a small mark on the whole video (top right on long videos, top left on Shorts); the worker fills it
   from the app's settings (default "© <year> Merry Frames").
 
-Writes into episodes/<id>/out/: `<channel>-long.mp4`, `<channel>-short.mp4`, `long.srt`, `short.srt`
+Writes into episodes/<id>/out/: `<channel>-long.mp4`, `<channel>-short.mp4`, `long.srt`, `short.srt`, `long.en.srt`, `short.en.srt`
 (for uploading as YouTube captions), `chapters.json`, `<channel>-thumbnail-1…3.png` (three choices) and
 `<channel>-thumbnail.png` (the chosen one, `thumbnail.choice`); with --preview also small 720p copies for the app.
 Voice-over lines are cached in out/work/, so changing one line only re-voices that line.
@@ -377,10 +377,14 @@ def music_volume(cues: list[tuple[float, float, str]], base: float, low: float) 
 
 
 def build_body(kind: str, part: dict, voice: dict, out_dir: Path, work: Path, mark: str = "",
-               crisp: bool = True, strap: str = "", music: dict | None = None) -> tuple[Path, Path, list[float]]:
+               crisp: bool = True, strap: str = "", music: dict | None = None,
+               subs: dict | None = None) -> tuple[Path, list, list, list[float]]:
     # (the last pass encodes the body at the finished settings, so it is joined to openings and endings by copying)
     """All segments of one kind, joined, with subtitles burned in and the loudness levelled.
-    Returns the body, its subtitles and where each piece starts in it (for chapters)."""
+    Returns the body, its Tamil and English subtitles (seconds in the body) and where each piece starts in it.
+    subs (settings.captions, tools/captions.py): spoken (what people say in the clips), english, burn."""
+    subs = {"spoken": True, "english": True, "burn": "both", **(subs or {})}
+    en_cues: list[tuple[float, float, str]] = []
     w, h = SIZES[kind]
     limit = 42 if kind == "long" else 26
     files, cues, t, starts, captions = [], [], 0.0, [], []
@@ -406,13 +410,12 @@ def build_body(kind: str, part: dict, voice: dict, out_dir: Path, work: Path, ma
         if vlen:
             spoken.append((t + VOICE_DELAY, t + VOICE_DELAY + vlen, ""))
         if vlen and (seg.get("line") or "").strip():
-            pieces = chunks(seg["line"], limit)
-            total = sum(len(p) for p in pieces)
-            start = t + VOICE_DELAY
-            for p in pieces:
-                end = start + vlen * len(p) / total
-                cues.append((start, end, p))
-                start = end
+            spread(cues, seg["line"], t + VOICE_DELAY, t + VOICE_DELAY + vlen, limit)
+            if subs["english"] and (seg.get("line_en") or "").strip():
+                spread(en_cues, seg["line_en"], t + VOICE_DELAY, t + VOICE_DELAY + vlen, limit + 8)
+        if subs["spoken"] and seg.get("said"):
+            said_cues(seg, t, length, (t + VOICE_DELAY, t + VOICE_DELAY + vlen) if vlen else None,
+                      cues, en_cues if subs["english"] else None, limit)
         t += length
     joined = work / f"{kind}-joined.mp4"
     if blended:
@@ -430,11 +433,14 @@ def build_body(kind: str, part: dict, voice: dict, out_dir: Path, work: Path, ma
         lst = work / f"{kind}-list.txt"
         lst.write_text("".join(f"file '{f.name}'\n" for f in files), encoding="utf-8")
         ffmpeg("-f", "concat", "-safe", "0", "-i", rel(lst), "-c", "copy", rel(joined))
-    srt = out_dir / f"{kind}.srt"
-    write_srt(cues, srt)
+    cues.sort()
+    en_cues.sort()
+    burn = subs["burn"] == "both" or (subs["burn"] == "shorts" and kind == "short")
+    srt = work / f"{kind}-burn.srt"  # what is burned into the picture
+    write_srt(cues if burn else [], srt)
     body = work / f"{kind}-body.mp4"
     vf = "null"
-    if cues or mark or strap or captions:
+    if (cues and burn) or mark or strap or captions:
         ass = srt_to_ass(srt, work / f"{kind}.ass", w, h)
         if captions:
             add_captions(ass, captions, kind)
@@ -463,7 +469,43 @@ def build_body(kind: str, part: dict, voice: dict, out_dir: Path, work: Path, ma
                *ENC_FINAL, *ENC_A, rel(body))
     else:
         ffmpeg("-i", rel(joined), "-vf", vf, "-af", level, *ENC_FINAL, *ENC_A, rel(body))
-    return body, srt, starts
+    return body, cues, en_cues, starts
+
+
+def spread(out: list, text: str, a: float, b: float, limit: int) -> None:
+    """A line as subtitles over a..b, in screen-sized pieces, each on screen for its share of the time."""
+    pieces = chunks(text.strip(), limit)
+    total = sum(len(p) for p in pieces) or 1
+    span, start = b - a, a
+    for p in pieces:
+        end = start + span * len(p) / total
+        out.append((start, end, p))
+        start = end
+
+
+def said_cues(seg: dict, t: float, length: float, voice: tuple[float, float] | None, ta: list, en: list | None,
+              limit: int) -> None:
+    """What people say in the clip (seg["said"], clip seconds) as subtitles at their place in the body. Not under a
+    voice-over (the clip is quieter there and two subtitles would collide), not on a muted clip."""
+    if float(seg.get("clip_volume", 1)) <= 0 or MIX["original"] <= 0:
+        return
+    t_in, t_out = float(seg.get("in", 0)), float(seg.get("out", 0))
+    speed = max(0.25, min(4.0, float(seg.get("speed", 1) or 1)))
+    for x in seg["said"]:
+        s, e = max(t_in, float(x["s"])), min(t_out, float(x["e"]))
+        if e - s < 0.3:
+            continue
+        a, b = t + (s - t_in) / speed, min(t + length, t + (e - t_in) / speed)
+        if voice and a < voice[1] and b > voice[0]:
+            continue
+        if (x.get("ta") or "").strip():
+            spread(ta, x["ta"], a, b, limit)
+        if en is not None and (x.get("en") or "").strip():
+            spread(en, x["en"], a, b, limit + 8)
+
+
+def shifted(cues: list, by: float) -> list:
+    return [(a + by, b + by, text) for a, b, text in cues]
 
 
 NORM_V = "fps=30,scale={w}:{h},setsar=1,format=yuv420p,settb=AVTB"
@@ -608,9 +650,8 @@ def main() -> None:
         strap = edit.get("strap") or " · ".join(x for x in (f"நாள் {day}" if day else "", (edit.get("title") or {}).get("ta", "")) if x)
         music = edit.get("music") or {}
         music = music.get(kind, music) if isinstance(music.get(kind), dict) else music  # one track for both, or per kind
-        body, srt, starts = build_body(kind, edit[kind], voice, out_dir, work, edit.get("copyright", ""), crisp, strap,
-                                       music if music.get("track") else None)
-        written.append(srt)
+        body, cues, en_cues, starts = build_body(kind, edit[kind], voice, out_dir, work, edit.get("copyright", ""), crisp,
+                                                 strap, music if music.get("track") else None, edit.get("captions"))
         hook = None
         segs = edit[kind]["segments"]
         if kind == "long" and edit.get("hook", True) and len(segs) >= 2:
@@ -628,6 +669,17 @@ def main() -> None:
             marks = chapters(edit, starts, lead, duration(body))
             (out_dir / "chapters.json").write_text(json.dumps(marks, ensure_ascii=False, indent=1), encoding="utf-8")
             written.append(out_dir / "chapters.json")
+        # the caption files for YouTube, timed to the whole video (the long one starts with the hook and opening)
+        by = lead if kind == "long" else 0.0
+        srt = out_dir / f"{kind}.srt"
+        write_srt(shifted(cues, by), srt)
+        written.append(srt)
+        en_srt = out_dir / f"{kind}.en.srt"
+        if en_cues:
+            write_srt(shifted(en_cues, by), en_srt)
+            written.append(en_srt)
+        elif en_srt.exists():
+            en_srt.unlink()
         for key, ch in CHANNELS.items():
             # a draft is only the small version for the app; the full-quality file keeps its own name
             out = out_dir / (f"{key}-{kind}-preview.mp4" if DRAFT else f"{key}-{kind}.mp4")
