@@ -29,9 +29,10 @@ type Drag =
   | { kind: "move"; from: number; x0: number; x: number; at: number; started: boolean; pointer: number }
   | { kind: "trim"; i: number; side: "in" | "out"; x0: number; x: number; pointer: number }
 
-export function Timeline({ lay, edit, sel, time, clipBySrc, onSel, onSeek, onMove, onTrim }: {
+export function Timeline({ lay, edit, sel, time, clipBySrc, picked, selecting, onSel, onPick, onSeek, onMove, onTrim }: {
   lay: Layout; edit: Edit; sel: number; time: number; clipBySrc: Record<string, ClipInfo>
-  onSel: (i: number) => void; onSeek: (t: number) => void; onMove: (from: number, to: number) => void
+  picked: Set<number>; selecting: boolean
+  onSel: (i: number) => void; onPick: (i: number, range: boolean) => void; onSeek: (t: number) => void; onMove: (from: number, to: number) => void
   onTrim: (i: number, patch: Partial<Segment>) => void
 }) {
   const { t } = useT()
@@ -99,7 +100,10 @@ export function Timeline({ lay, edit, sel, time, clipBySrc, onSel, onSeek, onMov
     setDrag(null)
     if (!d) return
     if (d.kind === "move") {
-      if (!d.started) { onSel(d.from); onSeek(lay.pieces[d.from].start + 0.01); return }
+      if (!d.started) {
+        if (selecting || e.ctrlKey || e.metaKey || e.shiftKey) { onPick(d.from, e.shiftKey); return }
+        onSel(d.from); onSeek(lay.pieces[d.from].start + 0.01); return
+      }
       const at = xToT(e.clientX)
       let to = lay.pieces.findIndex((p) => at < p.start + p.len / 2)
       if (to < 0) to = lay.pieces.length
@@ -172,7 +176,7 @@ export function Timeline({ lay, edit, sel, time, clipBySrc, onSel, onSeek, onMov
                 <div key={i} role="button" tabIndex={0} aria-label={`${t("piece")} ${i + 1}`} aria-pressed={i === sel}
                   onKeyDown={(e) => { if (e.key === "Enter") onSel(i) }}
                   onPointerDown={(e) => down(e, { kind: "move", from: i, x0: e.clientX, x: e.clientX, at: p.start, started: false, pointer: e.pointerId })}
-                  className={`absolute overflow-hidden rounded-md border-2 bg-slate-500 bg-cover bg-center select-none [touch-action:pan-x] ${i === sel ? "z-10 border-amber-400" : "border-white"} ${moving ? "opacity-40" : ""}`}
+                  className={`absolute overflow-hidden rounded-md border-2 bg-slate-500 bg-cover bg-center select-none [touch-action:pan-x] ${i === sel ? "z-10 border-amber-400" : "border-white"} ${picked.has(i) ? "ring-3 ring-sky-500 ring-offset-1" : ""} ${moving ? "opacity-40" : ""}`}
                   style={{ left: 12 + g.left, width: Math.max(6, g.w - 1), top: 22, height: ROW + 8, backgroundImage: thumb ? `url(${thumb})` : undefined }}>
                   {g.w - g.shown > 2 && <span className="absolute inset-y-0 right-0 bg-[repeating-linear-gradient(45deg,#0006_0_4px,#0000_4px_8px)]" style={{ width: g.w - g.shown }} title={t("last picture held for the voice")} />}
                   <span className="absolute bottom-0 left-0 rounded-tr bg-black/60 px-1 text-[10px] font-bold text-white">

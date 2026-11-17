@@ -19,7 +19,10 @@ import { SoundEditor } from "@/components/editor/sound-editor"
 import { TextsEditor } from "@/components/editor/texts-editor"
 import { Timeline } from "@/components/editor/timeline"
 import { useVoices, WholePlayer } from "@/components/editor/whole-player"
-import { layout } from "@/lib/edit-layout"
+import { layout, pieceAt } from "@/lib/edit-layout"
+import { patchMany, removeMany, slowMoAt, splitAt, styleOf, trimTo, withStyle, type Style } from "@/lib/edit-ops"
+import { EditBar, type SavedStyle } from "@/components/editor/edit-bar"
+import { PRESETS } from "@/components/editor/look-editor"
 import type { ClipInfo, ClipsFile, Edit, EpisodeInfo, Mix, Said, Segment } from "@/lib/types"
 
 type Kind = "long" | "short"
@@ -80,6 +83,10 @@ export default function EditorPage() {
   const [time, setTime] = useState(0)
   const voices = useVoices(id, edit, segs)
   const lay = useMemo(() => layout(segs, k, voices.seconds, edit ?? undefined), [segs, k, voices.seconds, edit])
+  const [picked, setPicked] = useState<Set<number>>(new Set())
+  const [selecting, setSelecting] = useState(false)
+  const [styleClip, setStyleClip] = useState<Style | null>(null)
+  const [savedStyles, reloadStyles] = useJson<{ styles: SavedStyle[] }>("styles.json")
 
   const clipBySrc = useMemo(() => {
     const m: Record<string, ClipInfo> = {}
@@ -95,6 +102,86 @@ export default function EditorPage() {
     commit(copy)
   }
   const setSeg = (patch: Partial<Segment>) => change((s) => s.map((x, i) => (i === sel ? { ...x, ...patch } : x)))
+
+  // editing at the play head and on several pieces (lib/edit-ops.ts)
+  const here = () => {
+    const i = pieceAt(lay, time)
+    return i >= 0 ? { i, local: time - lay.pieces[i].start } : null
+  }
+  const targets = () => (picked.size ? picked : new Set([sel]))
+  const ops = {
+    split: () => {
+      const h = here()
+      const next = h && splitAt(segs, h.i, h.local)
+      if (!next) { toast(t("Move the play head inside a piece, away from its ends"), "info"); return }
+      change(() => next); setSel(h.i + 1); setPicked(new Set())
+    },
+    slow: () => {
+      const h = here()
+      const next = h && slowMoAt(segs, h.i, h.local)
+      if (!next) { toast(t("Slow motion works on video pieces"), "info"); return }
+      change(() => next); setPicked(new Set()); toast(t("Two seconds around the play head now play at half speed"))
+    },
+    duplicate: () => { change((s) => [...s.slice(0, sel + 1), structuredClone(s[sel]), ...s.slice(sel + 1)]); setSel(sel + 1) },
+    remove: () => {
+      const gone = targets()
+      change((s) => removeMany(s, gone)); setPicked(new Set()); setSel(Math.max(0, Math.min(...gone) - 1))
+    },
+    copyStyle: () => { if (seg) { setStyleClip(styleOf(seg)); toast(t("Style copied: choose pieces and paste it")) } },
+    pasteStyle: () => { const st = styleClip; if (st) change((s) => patchMany(s, targets(), (x) => withStyle(x, st))) },
+    trim: (side: "start" | "end") => {
+      const h = here()
+      const next = h && trimTo(segs, h.i, h.local, side)
+      if (next) change(() => next)
+    },
+  }
+  const saveStyle = async (name: string) => {
+    if (!seg) return
+    const all = (await link.readJson<{ styles: SavedStyle[] }>("styles.json"))?.styles ?? []
+    await link.writeJson("styles.json", { styles: [...all.filter((x) => x.name !== name), { name, style: styleOf(seg) }] })
+    await reloadStyles()
+    toast(t("Style “{name}” saved for every video", { name }))
+  }
+  const deleteStyle = async (name: string) => {
+    const all = (await link.readJson<{ styles: SavedStyle[] }>("styles.json"))?.styles ?? []
+    await link.writeJson("styles.json", { styles: all.filter((x) => x.name !== name) })
+    await reloadStyles()
+  }
+  const bulk = (patch: Record<string, unknown>) => change((s) => patchMany(s, targets(), (x) => {
+    if ("look" in patch) {
+      const p = PRESETS.find(([id]) => id === patch.look)
+      return { ...x, look: !p || p[0] === "none" ? undefined : { ...p[2], preset: p[0] } }
+    }
+    const out = { ...x, ...patch } as Segment
+    for (const key of Object.keys(patch)) if (patch[key] === undefined) delete (out as unknown as Record<string, unknown>)[key]
+    return out
+  }))
+  // keys for the whole-video view (the frame-by-frame player has its own)
+  const keyActs = useRef({ ops, seek: (_d: number) => {}, step: (_d: number) => {} }) // eslint-disable-line @typescript-eslint/no-unused-vars
+  useEffect(() => {
+    keyActs.current = {
+      ops,
+      seek: (d: number) => setTime((x) => Math.max(0, Math.min(lay.total, x + d))),
+      step: (d: number) => { const j = Math.max(0, Math.min(lay.pieces.length - 1, sel + d)); setSel(j); if (lay.pieces[j]) setTime(lay.pieces[j].start + 0.01) },
+    }
+  })
+  useEffect(() => {
+    if (mode !== "whole") return
+    const key = (e: KeyboardEvent) => {
+      if ((e.target as HTMLElement).closest("input, textarea, select, [contenteditable]") || e.altKey) return
+      const A = keyActs.current
+      const ctrl = e.ctrlKey || e.metaKey
+      const k = e.key.toLowerCase()
+      const act = ctrl
+        ? (k === "d" ? A.ops.duplicate : e.shiftKey && k === "c" ? A.ops.copyStyle : e.shiftKey && k === "v" ? A.ops.pasteStyle : null)
+        : ({ s: A.ops.split, m: A.ops.slow, delete: A.ops.remove, backspace: A.ops.remove, "[": () => A.ops.trim("start"), "]": () => A.ops.trim("end"),
+          arrowleft: () => A.seek(e.shiftKey ? -5 : -1), arrowright: () => A.seek(e.shiftKey ? 5 : 1), ",": () => A.seek(-1 / 30), ".": () => A.seek(1 / 30),
+          arrowup: () => A.step(-1), arrowdown: () => A.step(1) } as Record<string, () => void>)[k]
+      if (act) { e.preventDefault(); act() }
+    }
+    window.addEventListener("keydown", key)
+    return () => window.removeEventListener("keydown", key)
+  }, [mode])
 
   const save = async (andBuild: boolean) => {
     setBusy(true)
@@ -166,6 +253,11 @@ export default function EditorPage() {
 
       {mode === "whole" && <WholePlayer id={id} edit={edit} kind={k} lay={lay} clipBySrc={clipBySrc} voices={voices}
         time={time} onTime={(tt, piece) => { setTime(tt); if (piece >= 0 && piece !== sel) setSel(piece) }} />}
+      {mode === "whole" && segs.length > 0 && <EditBar picked={picked.size} selecting={selecting} canPaste={!!styleClip}
+        styles={savedStyles?.styles ?? []} onSelecting={(on) => { setSelecting(on); if (!on) setPicked(new Set()) }} onClear={() => setPicked(new Set())}
+        onSplit={ops.split} onSlow={ops.slow} onDuplicate={ops.duplicate} onRemove={ops.remove} onCopyStyle={ops.copyStyle} onPasteStyle={ops.pasteStyle}
+        onSaveStyle={saveStyle} onApplyStyle={(st) => change((s) => patchMany(s, targets(), (x) => withStyle(x, st.style)))}
+        onDeleteStyle={deleteStyle} onBulk={bulk} />}
       {mode === "piece" && (seg ? <Player seg={seg} clip={clipBySrc[seg.src]} k={k}
         onIn={(t) => setSeg({ in: t })} onOut={(t) => setSeg({ out: t })}
         onSplit={(t) => {
@@ -179,7 +271,14 @@ export default function EditorPage() {
         <b>{segs.length} piece{segs.length === 1 ? "" : "s"}</b><span className={k === "short" && total > 60 ? "font-semibold text-amber-700" : "text-muted"}>about {Math.round(total)} s{k === "short" && total > 60 ? " (over a minute)" : ""}</span>
       </div>
       {segs.length > 0 && <Timeline lay={lay} edit={edit} sel={sel} time={time} clipBySrc={clipBySrc}
-        onSel={setSel} onSeek={setTime}
+        onSel={(i) => { setSel(i); setPicked(new Set()) }} onSeek={setTime} picked={picked} selecting={selecting}
+        onPick={(i, range) => setPicked((p) => {
+          const n = new Set(p.size ? p : [sel])
+          if (range) { const a = Math.min(sel, i), b = Math.max(sel, i); for (let j = a; j <= b; j++) n.add(j) }
+          else if (n.has(i)) n.delete(i)
+          else n.add(i)
+          return n
+        })}
         onMove={(from, to) => { change((s) => { const b = [...s]; const [x] = b.splice(from, 1); b.splice(to, 0, x); return b }); setSel(to) }}
         onTrim={(i, patch) => change((s) => s.map((x, j) => (j === i ? { ...x, ...patch } : x)))} />}
       <div className="flex gap-1.5">

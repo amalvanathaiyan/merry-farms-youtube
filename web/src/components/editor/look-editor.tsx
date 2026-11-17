@@ -9,7 +9,7 @@ import { FULL, framing, lookCss, windowOf } from "@/lib/edit-layout"
 import { T, useT } from "@/lib/i18n"
 import type { ClipInfo, Framing, Look, Segment } from "@/lib/types"
 
-const PRESETS: [string, string, Look][] = [
+export const PRESETS: [string, string, Look][] = [
   ["none", "Natural", {}],
   ["vivid", "Vivid", { sat: 0.35, contrast: 0.25 }],
   ["warm", "Warm", { warm: 0.5, sat: 0.1 }],

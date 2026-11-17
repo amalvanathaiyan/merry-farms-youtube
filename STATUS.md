@@ -150,7 +150,10 @@ still or a slow zoom and pan from a start framing to an end framing; **hold the 
 draft match. Step 4 done: **sound** per piece: the
 clip's own sound fades in/out, the voice moved earlier or later in its piece ("Now" takes the play head), and the
 music under each piece (the video's, none, or another track; pieces in a row share one stretch that fades at its
-edges), all shown on the timeline and heard in the preview.
+edges), all shown on the timeline and heard in the preview. Then **editing tools** in the whole-video view: split
+and slow motion at the play head, copy, remove; select several pieces (Ctrl/Shift+click, or "Select several" on a
+phone) and change transition, speed, clip sound, music or look on all of them; copy and paste a piece's style; saved
+styles by name for every video (`styles.json`); keys for all of it (`lib/edit-ops.ts`, `components/editor/edit-bar.tsx`).
 
 Built, not yet tried against YouTube: publishing (`tools/youtube.py`, worker publish/unpublish/remove, automatic
 sending of ready videos with a time). Needs `docs/setup-youtube.md` first.
