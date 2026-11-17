@@ -649,4 +649,9 @@ export const TA: Record<string, string> = {
   "Videos and pictures played once are kept here, so they are not downloaded again.": "ஒருமுறை பார்த்த வீடியோக்களும் படங்களும் இங்கே வைக்கப்படும்; மீண்டும் பதிவிறக்கத் தேவையில்லை.",
   "Free this space": "இந்த இடத்தை விடுவி",
   "This draft is kept on the laptop. Open the app on that laptop to watch it, or switch on small copies for phones in Settings.": "இந்த வரைவு லேப்டாப்பில் உள்ளது. பார்க்க அந்த லேப்டாப்பில் செயலியைத் திறங்கள், அல்லது அமைப்புகளில் போன்களுக்கான சிறிய நகல்களை இயக்குங்கள்.",
+
+  // moving big files
+  "A laptop moves the big files already in Supabase; this can take a while": "Supabase-இல் ஏற்கனவே உள்ள பெரிய கோப்புகளை லேப்டாப் நகர்த்தும்; சிறிது நேரம் ஆகலாம்",
+  "Move existing big files to the laptop now": "இருக்கும் பெரிய கோப்புகளை இப்போதே லேப்டாப்புக்கு நகர்த்து",
+  "Save the settings first.": "முதலில் அமைப்புகளைச் சேமியுங்கள்.",
 }

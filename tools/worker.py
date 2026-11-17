@@ -1078,6 +1078,30 @@ def do_art(link: Link, job: dict, cfg: dict, progress) -> str:
     return result
 
 
+def do_move_files(link: Link, job: dict, cfg: dict, progress) -> str:
+    """move_files: the studio switched to keeping big files on the laptop; move the ones already in Supabase (the
+    editor's clip copies and drafts) to this laptop, leaving a note (and a small copy of each draft for phones)."""
+    import localfiles
+    if not isinstance(link, localfiles.LaptopFirst):
+        raise RuntimeError("first choose Settings → Where big files are kept → On this studio's laptop (Supabase link only)")
+    moved, freed = 0, 0
+    names = [n for n in link.list("") if localfiles.BIG.search(n)]
+    for name in names:
+        note = link.read_json(name) or {}
+        if not note.get("file") or note.get("local"):
+            continue
+        tmp = HOME / "moving" / Path(name).name
+        if not link.base.get_file(name, tmp):
+            continue
+        progress(f"moving {name} ({moved + 1})")
+        link.base.delete(name)
+        link.put_file(tmp, name)
+        freed += int(note.get("size", 0)) - int((link.read_json(name) or {}).get("phone_size", 0))
+        tmp.unlink(missing_ok=True)
+        moved += 1
+    return f"moved {moved} file(s) to {cfg['name']}; about {freed // 1_000_000} MB freed in Supabase"
+
+
 def do_music(link: Link, job: dict, cfg: dict, progress) -> str:
     """music remove=<file>: take a track out of the shared library (videos already made keep their sound).
     music fetch=<url> name=<file> credit=<text>: download a free track found in the app (Openverse: CC0 or CC BY)
@@ -1112,7 +1136,7 @@ def do_music(link: Link, job: dict, cfg: dict, progress) -> str:
 HANDLERS = {"scan": lambda link, job, cfg, progress: do_scan(link, job, cfg), "build": do_build,
             "analyse": do_analyse, "suggest": do_suggest, "answer": do_answer, "storage": do_storage, "clear": do_clear,
             "archive": do_archive, "voice": do_voice,
-            "publish": do_publish, "unpublish": do_unpublish, "remove": do_remove, "music": do_music, "review": do_review, "youtube": do_youtube, "art": do_art, "transcribe": do_transcribe}
+            "publish": do_publish, "unpublish": do_unpublish, "remove": do_remove, "music": do_music, "review": do_review, "youtube": do_youtube, "art": do_art, "transcribe": do_transcribe, "move_files": do_move_files}
 
 
 BASE_HOME = HOME

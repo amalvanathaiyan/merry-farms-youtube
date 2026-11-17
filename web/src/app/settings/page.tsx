@@ -12,6 +12,7 @@ import { useChannels } from "@/lib/channels"
 import { CLIENT_ID } from "@/lib/drive-upload"
 import { clearKept, keptBytes } from "@/lib/file-access"
 import { T, useT } from "@/lib/i18n"
+import { newJob } from "@/lib/link"
 import { VOICES, type Settings } from "@/lib/types"
 
 export default function SettingsPage() {
@@ -94,8 +95,14 @@ export default function SettingsPage() {
           </label>
         ))}
         {s.storage?.files === "laptop" && (
-          <Check label={t("Small copies of drafts for phones (360p, about a seventh of the size)")} checked={s.storage?.phone_copies !== false}
-            onChange={(v) => set({ storage: { ...s.storage, phone_copies: v } })} />
+          <>
+            <Check label={t("Small copies of drafts for phones (360p, about a seventh of the size)")} checked={s.storage?.phone_copies !== false}
+              onChange={(v) => set({ storage: { ...s.storage, phone_copies: v } })} />
+            <button type="button" disabled={!!draft || saved?.storage?.files !== "laptop"}
+              onClick={async () => { await newJob(link, "_app", "move_files"); toast(t("A laptop moves the big files already in Supabase; this can take a while"), "info") }}
+              className="min-h-10 rounded-xl border-2 border-line bg-white px-3 font-semibold disabled:opacity-40"><T>{"Move existing big files to the laptop now"}</T></button>
+            {(draft || saved?.storage?.files !== "laptop") && <p className="text-xs text-muted"><T>{"Save the settings first."}</T></p>}
+          </>
         )}
         <KeptOnDevice />
       </Group>
