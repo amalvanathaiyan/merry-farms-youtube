@@ -29,8 +29,8 @@ EN = "Everyday life on our farm"
 WARM = "radial-gradient(ellipse at 40% 38%,#FFF9E8 0,#FCE7B0 60%,#F6CF78 100%)"
 TRIO = ('<svg viewBox="0 0 380 250" style="width:100%;height:100%">'
         '<use href="#joy" x="102" y="46" width="176" height="191"/>'
-        '<use href="#niva" x="30" y="108" width="104" height="122"/>'
-        '<use href="#nithin" x="246" y="108" width="104" height="122"/></svg>')
+        '<use href="#niva" x="28" y="108" width="104" height="122"/>'
+        '<use href="#nithin" x="248" y="108" width="104" height="122"/></svg>')
 
 
 def page(w: int, h: int, body: str, css: str = "") -> str:

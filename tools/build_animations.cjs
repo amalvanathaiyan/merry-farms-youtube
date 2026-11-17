@@ -116,8 +116,8 @@ const njnField = `<svg class="abs hills" style="inset:0" width="1920" height="10
 const WARM = "radial-gradient(ellipse at 40% 38%,#FFF9E8 0,#FCE7B0 60%,#F6CF78 100%)"
 const trio = (style) => `<svg class="abs" style="${style}" viewBox="0 0 380 250">
 <g id="gJoy" class="bird"><use href="#joy" x="102" y="46" width="176" height="191"/></g>
-<g id="gNiva" class="bird"><use href="#niva" x="30" y="108" width="104" height="122"/></g>
-<g id="gNithin" class="bird"><use href="#nithin" x="246" y="108" width="104" height="122"/></g></svg>`
+<g id="gNiva" class="bird"><use href="#niva" x="28" y="108" width="104" height="122"/></g>
+<g id="gNithin" class="bird"><use href="#nithin" x="248" y="108" width="104" height="122"/></g></svg>`
 const NAME = '<span id="wNiva" class="w" style="color:#C98316">Niva</span><span id="wJoy" class="w" style="color:#8A4A22">Joy</span><span id="wNithin" class="w" style="color:#B23A1E">Nithin</span>'
 
 const njnOpening = page(`
