@@ -965,6 +965,31 @@ def do_youtube(link: Link, job: dict, cfg: dict, progress) -> str:
     return f"{youtube.CHANNELS[ch]}: {entry['message']}"
 
 
+_WHISPER = {}
+
+
+def do_transcribe(link: Link, job: dict, cfg: dict, progress) -> str:
+    """transcribe rec=<rec/file> [lang=ta]: write down what was said in a voice recorded in the app, on this laptop
+    (faster-whisper, no internet, no AI subscription). The text goes back in the job ("text") and the app puts it in
+    the piece's line for the family to check; it then becomes the subtitles."""
+    from faster_whisper import WhisperModel
+    from common import MODELS
+    p = job.get("params", {})
+    name = f"episodes/{job['episode']}/{p.get('rec', '')}"
+    local = HOME / "episodes" / job["episode"] / "rec" / Path(p.get("rec", "")).name
+    if not (local.exists() or link.get_file(name, local)):
+        raise RuntimeError("the recording was not found")
+    size = p.get("model", "medium")
+    if size not in _WHISPER:  # kept loaded: the next recording is quick
+        progress("loading the speech model (once)")
+        _WHISPER[size] = WhisperModel(size, device="cpu", compute_type="int8", download_root=str(MODELS))
+    progress("listening to the recording")
+    segments, _ = _WHISPER[size].transcribe(str(local), language=p.get("lang", "ta"), vad_filter=True, beam_size=5)
+    text = " ".join(s.text.strip() for s in segments).strip()
+    link.update_job(job, text=text)
+    return text or "no words heard"
+
+
 def do_art(link: Link, job: dict, cfg: dict, progress) -> str:
     """art action=gallery|refine|apply|reject (the Art studio, tools/art.py).
     refine item=<item> request=<text>: Claude edits a copy and the laptop renders a preview (needs Claude Code here).
@@ -1054,7 +1079,7 @@ def do_music(link: Link, job: dict, cfg: dict, progress) -> str:
 HANDLERS = {"scan": lambda link, job, cfg, progress: do_scan(link, job, cfg), "build": do_build,
             "analyse": do_analyse, "suggest": do_suggest, "answer": do_answer, "storage": do_storage, "clear": do_clear,
             "archive": do_archive, "voice": do_voice,
-            "publish": do_publish, "unpublish": do_unpublish, "remove": do_remove, "music": do_music, "review": do_review, "youtube": do_youtube, "art": do_art}
+            "publish": do_publish, "unpublish": do_unpublish, "remove": do_remove, "music": do_music, "review": do_review, "youtube": do_youtube, "art": do_art, "transcribe": do_transcribe}
 
 
 class Worker:

@@ -372,15 +372,15 @@ function LineEditor({ id, seg, voice, onPatch }: { id: string; seg: Segment; voi
         </button>
       </span>
       <Recorder id={id} seg={seg} secs={secs} onSaved={(rec) => onPatch({ rec, voice_src: "recorded" })}
-        onRemove={() => onPatch({ rec: undefined, voice_src: undefined })} />
+        onRemove={() => onPatch({ rec: undefined, voice_src: undefined })} onText={(line) => onPatch({ line })} />
     </div>
   )
 }
 
 /** Record a voice-over on this phone or laptop while the piece plays (muted) in the player, so the words land on the
  * right pictures. The take is sent to the link (episodes/<id>/rec/…) and used instead of the app voice. */
-function Recorder({ id, seg, secs, onSaved, onRemove }: {
-  id: string; seg: Segment; secs: number; onSaved: (rec: string) => void; onRemove: () => void
+function Recorder({ id, seg, secs, onSaved, onRemove, onText }: {
+  id: string; seg: Segment; secs: number; onSaved: (rec: string) => void; onRemove: () => void; onText: (line: string) => void
 }) {
   const link = useLink()
   const toast = useToast()
@@ -389,7 +389,27 @@ function Recorder({ id, seg, secs, onSaved, onRemove }: {
   const [state, setState] = useState<"" | "count" | "rec" | "saving">("")
   const [left, setLeft] = useState(0)
   const [took, setTook] = useState(0)
+  const [writing, setWriting] = useState(false)
   const started = useRef(0)
+
+  /** The laptop writes down what was said (speech model on the laptop, no AI); the text goes into the line box. */
+  const writeDown = async (rec: string, quiet = false) => {
+    setWriting(true)
+    const jobId = await newJob(link, id, "transcribe", { rec })
+    for (let i = 0; i < 80; i++) {
+      await new Promise((r) => setTimeout(r, 2000))
+      const j = await link.readJson<Job & { text?: string }>(`episodes/${id}/jobs/${jobId}.json`)
+      if (j?.state === "done") {
+        setWriting(false)
+        if (j.text) { onText(j.text); toast(t("Your words are in the line box: check and correct them"), "info") }
+        else if (!quiet) toast(t("No words were heard in the recording"), "info")
+        return
+      }
+      if (j?.state === "failed") break
+    }
+    setWriting(false)
+    if (!quiet) toast(t("The laptop did not answer: is it on?"), "problem")
+  }
 
   const start = async () => {
     let stream: MediaStream
@@ -415,6 +435,7 @@ function Recorder({ id, seg, secs, onSaved, onRemove }: {
         setTook((Date.now() - started.current) / 1000)
         onSaved(name)
         toast(t("Recording kept: save, then build a draft to hear it in the video"))
+        if (!seg.line?.trim()) writeDown(name, true) // fill the subtitles from what was said
       } catch (e) {
         toast((e as Error).message, "problem")
       }
@@ -459,6 +480,9 @@ function Recorder({ id, seg, secs, onSaved, onRemove }: {
           <button type="button" onClick={onRemove} aria-label={t("Remove the recording")}
             className="flex min-h-10 items-center rounded-lg border-2 border-line bg-white px-2.5 text-red-700">
             <Trash2 className="size-4" aria-hidden /></button>
+          <button type="button" disabled={writing} onClick={() => seg.rec && writeDown(seg.rec)}
+            className="flex min-h-10 items-center gap-1 rounded-lg border-2 border-line bg-white px-3 font-semibold disabled:opacity-60">
+            {writing ? t("Writing down…") : t("Write down what I said")}</button>
           {took > secs + 0.5 && <span className="text-xs text-amber-700"><T>{"Longer than the piece: the last picture is held."}</T></span>}
         </>
       )}

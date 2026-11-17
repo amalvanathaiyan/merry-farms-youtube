@@ -463,4 +463,11 @@ export const TA: Record<string, string> = {
   "Crossfade": "கலந்து மாறு",
   "Through black": "கருப்பு வழியாக",
   "Slide": "நகர்ந்து மாறு",
+
+  // writing down a recording
+  "Your words are in the line box: check and correct them": "உங்கள் வார்த்தைகள் வரிப் பெட்டியில் உள்ளன: சரிபார்த்துத் திருத்துங்கள்",
+  "No words were heard in the recording": "பதிவில் வார்த்தைகள் கேட்கவில்லை",
+  "Writing down…": "எழுதுகிறது…",
+  "Write down what I said": "நான் சொன்னதை எழுது",
+  "The laptop did not answer: is it on?": "லேப்டாப் பதில் தரவில்லை: அது இயங்குகிறதா?",
 }
