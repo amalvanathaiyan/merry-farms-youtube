@@ -1,11 +1,11 @@
 /* Every place in the app, in one list: its address, picture, name and one line of help. The menu, the More page and
  * each page's header all read from here (the Farm For You pattern), so names and pictures never disagree. */
 import {
-  Bot, CalendarDays, CircleHelp, Music, Tv, Clapperboard, FolderOpen, HardDrive, LayoutGrid, Laptop, Palette, PlusCircle, Sun, Upload, type LucideIcon,
+  Bot, CalendarDays, CircleHelp, CloudUpload, Music, Tv, Clapperboard, FolderOpen, HardDrive, LayoutGrid, Laptop, Palette, PlusCircle, Sun, Upload, type LucideIcon,
 } from "lucide-react"
 
 export type SectionKey =
-  | "today" | "drive" | "videos" | "new" | "upload" | "more" | "plan" | "storage" | "laptops" | "claude" | "display" | "help" | "channels" | "music"
+  | "today" | "drive" | "videos" | "new" | "upload" | "more" | "plan" | "storage" | "laptops" | "claude" | "display" | "help" | "channels" | "music" | "add"
 
 export interface Section {
   href: string
@@ -27,6 +27,7 @@ export const SECTIONS: Record<SectionKey, Section> = {
   claude: { href: "/claude", title: "Claude", hint: "AI help: on or off, and how much is used", icon: Bot },
   display: { href: "/display", title: "Colours and text", hint: "Your colours and text size, on every device", icon: Palette },
   channels: { href: "/channels", title: "Channels", hint: "The YouTube channels videos go to", icon: Tv },
+  add: { href: "/add", title: "Add clips", hint: "Upload to Google Drive, through the app or from a laptop", icon: CloudUpload },
   music: { href: "/music", title: "Music", hint: "Free background music for the videos", icon: Music },
   help: { href: "/help", title: "Help", hint: "How to use Merry Frames, step by step", icon: CircleHelp },
 }

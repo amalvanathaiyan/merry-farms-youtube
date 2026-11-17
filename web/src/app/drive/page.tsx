@@ -1,11 +1,10 @@
 "use client"
 /* Clips: every clip in the library (Google Drive by default; also added from a laptop or uploaded in the app), by day, with what happened to it (not used yet, in which video, ready, on YouTube),
  * its quality, and a way to make a video from the clips not used yet. */
-import { CheckCircle2, CircleDashed, Clapperboard, FolderOpen, PlusCircle, RefreshCw, Upload } from "lucide-react"
+import { CheckCircle2, CircleDashed, Clapperboard, CloudUpload, FolderOpen, PlusCircle, RefreshCw, Upload } from "lucide-react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useEffect, useState } from "react"
-import { AddVideos } from "@/components/add-videos"
 import { SectionHeader } from "@/components/section-header"
 import { useToast } from "@/components/toast"
 import { dayLabel, timeAgo } from "@/components/ui"
@@ -59,7 +58,9 @@ export default function DrivePage() {
         </button>
       </div>
 
-      <AddVideos />
+      <Link href="/add" className="flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-brand px-4 font-bold text-white">
+        <CloudUpload className="size-5" aria-hidden /> <T>{"Add clips"}</T>
+      </Link>
 
       {days.map((day) => (
         <section key={day} className="flex flex-col gap-2">

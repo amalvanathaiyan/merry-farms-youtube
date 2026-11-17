@@ -359,4 +359,23 @@ export const TA: Record<string, string> = {
   "Ask Claude to check too": "Claude-இடமும் சரிபார்க்கக் கேள்",
   "Checked after every draft, without AI: sensitive words, flashing, background sound and children. The laptop never changes the video by itself.": "ஒவ்வொரு வரைவுக்குப் பிறகும் AI இல்லாமல் சரிபார்க்கப்படும்: உணர்வுப்பூர்வமான சொற்கள், மின்னல் ஒளி, பின்னணி ஒலி, குழந்தைகள். லேப்டாப் தானாக வீடியோவை மாற்றாது.",
   "Look at the {n} thing(s) under Before uploading first": "முதலில் ‘பதிவேற்றும் முன்’ பகுதியிலுள்ள {n} விஷயங்களைப் பாருங்கள்",
+
+  // add clips
+  "Add clips": "கிளிப்புகளைச் சேர்",
+  "Upload to Google Drive, through the app or from a laptop": "Google Drive-க்கு, செயலி வழியாக, அல்லது லேப்டாப்பிலிருந்து பதிவேற்று",
+  "Upload to Google Drive": "Google Drive-க்குப் பதிவேற்று",
+  "Straight from this phone or laptop into Merry-Farms-Clips, in the folder of the day each video was filmed. Any size; the original quality is kept.": "இந்தப் போன் அல்லது லேப்டாப்பிலிருந்து நேராக Merry-Farms-Clips-க்கு, ஒவ்வொரு வீடியோவும் எடுத்த நாளின் ஃபோல்டரில். எந்த அளவும்; அசல் தரம் மாறாது.",
+  "Uploading…": "பதிவேற்றுகிறது…",
+  "Choose videos": "வீடியோக்களைத் தேர்ந்தெடு",
+  "Signed in to Google for this visit.": "இந்த முறைக்கு Google-இல் உள்நுழைந்துள்ளீர்கள்.",
+  "The first time, Google asks which account: choose the Merry Farms account.": "முதல் முறை எந்தக் கணக்கு என்று Google கேட்கும்: Merry Farms கணக்கைத் தேர்ந்தெடுங்கள்.",
+  "Keep this page open until every video shows ✓.": "ஒவ்வொரு வீடியோவிலும் ✓ வரும் வரை இந்தப் பக்கத்தைத் திறந்தே வையுங்கள்.",
+  "Not switched on yet: the owner adds a free Google sign-in for the app once (docs/setup-drive-upload.md). Until then, use the Google Drive app or the ways below.": "இன்னும் இயக்கப்படவில்லை: உரிமையாளர் ஒருமுறை செயலிக்கு இலவச Google உள்நுழைவைச் சேர்க்க வேண்டும் (docs/setup-drive-upload.md). அதுவரை Google Drive செயலியையோ கீழே உள்ள வழிகளையோ பயன்படுத்துங்கள்.",
+  "Day folder": "நாள் ஃபோல்டர்",
+  "Try the failed ones again": "தோல்வியடைந்தவற்றை மீண்டும் முயல்",
+  "Through the app (small videos)": "செயலி வழியாக (சிறிய வீடியோக்கள்)",
+  "Videos already on a laptop": "ஏற்கனவே லேப்டாப்பில் உள்ள வீடியோக்கள்",
+  "Drop them in the folder Videos\\Merry Frames Inbox on a laptop that runs the worker; they move into the clips by themselves.": "வேலை செய்யும் லேப்டாப்பில் Videos\\Merry Frames Inbox ஃபோல்டரில் போடுங்கள்; அவை தானாகக் கிளிப்புகளுக்குள் நகரும்.",
+  "Google sign-in did not finish": "Google உள்நுழைவு முடியவில்லை",
+  "{n} video(s) in Google Drive; the laptop shows them under Clips in a few minutes": "{n} வீடியோ Google Drive-இல்; சில நிமிடங்களில் லேப்டாப் அவற்றைக் கிளிப் பகுதியில் காட்டும்",
 }

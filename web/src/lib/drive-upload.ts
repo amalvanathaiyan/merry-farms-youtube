@@ -1,0 +1,99 @@
+"use client"
+/* Uploading clips from this phone or laptop straight into Google Drive (Merry-Farms-Clips/<YYYYMMDD>/), any size,
+ * in 16 MB pieces with progress. Google sign-in in the browser (Google Identity Services); the access lasts about an
+ * hour and is kept in memory only. Needs NEXT_PUBLIC_GOOGLE_CLIENT_ID: a free OAuth client of type "Web application"
+ * (docs/setup-drive-upload.md). Nothing goes through Supabase. */
+
+export const CLIENT_ID = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID ?? ""
+const SCOPE = "https://www.googleapis.com/auth/drive"
+const FOLDER = "Merry-Farms-Clips"
+const DIR = "application/vnd.google-apps.folder"
+const PIECE = 16 * 1024 * 1024 // a multiple of 256 KB, as Drive asks
+
+interface TokenClient { requestAccessToken: (o?: { prompt?: string }) => void }
+interface GoogleOAuth {
+  accounts: { oauth2: { initTokenClient: (c: { client_id: string; scope: string; callback: (r: { access_token?: string; error?: string; expires_in?: number }) => void }) => TokenClient } }
+}
+declare global { interface Window { google?: GoogleOAuth } }
+
+let token = ""
+let expires = 0
+
+function loadScript(): Promise<void> {
+  if (window.google?.accounts) return Promise.resolve()
+  return new Promise((ok, fail) => {
+    const s = document.createElement("script")
+    s.src = "https://accounts.google.com/gsi/client"
+    s.onload = () => ok()
+    s.onerror = () => fail(new Error("Google sign-in could not load"))
+    document.head.appendChild(s)
+  })
+}
+
+export const signedIn = () => !!token && Date.now() < expires - 60_000
+
+/** Google's sign-in window (choose the Merry Farms account the first time). */
+export async function signIn(): Promise<void> {
+  await loadScript()
+  await new Promise<void>((ok, fail) => {
+    const client = window.google!.accounts.oauth2.initTokenClient({
+      client_id: CLIENT_ID, scope: SCOPE,
+      callback: (r) => {
+        if (!r.access_token) return fail(new Error(r.error ?? "not signed in"))
+        token = r.access_token
+        expires = Date.now() + (r.expires_in ?? 3600) * 1000
+        ok()
+      },
+    })
+    client.requestAccessToken({ prompt: token ? "" : "select_account" })
+  })
+}
+
+async function api(path: string, init: RequestInit = {}) {
+  const r = await fetch(`https://www.googleapis.com/drive/v3/${path}`, {
+    ...init, headers: { authorization: `Bearer ${token}`, "content-type": "application/json", ...(init.headers ?? {}) },
+  })
+  if (!r.ok) throw new Error(`Google Drive: ${r.status} ${(await r.text()).slice(0, 200)}`)
+  return r.json()
+}
+
+async function folder(name: string, parent?: string): Promise<string> {
+  const q = `name='${name.replace(/'/g, "\\'")}' and mimeType='${DIR}' and trashed=false` + (parent ? ` and '${parent}' in parents` : "")
+  const found = await api(`files?q=${encodeURIComponent(q)}&fields=files(id)&spaces=drive`)
+  if (found.files?.length) return found.files[0].id
+  const made = await api("files?fields=id", { method: "POST", body: JSON.stringify({ name, mimeType: DIR, ...(parent ? { parents: [parent] } : {}) }) })
+  return made.id
+}
+
+/** One file into Merry-Farms-Clips/<day>/, resumable; onProgress gets 0..1. Returns the Drive file id. */
+export async function uploadToDrive(file: File, day: string, onProgress: (p: number) => void): Promise<string> {
+  if (!signedIn()) await signIn()
+  const parent = await folder(day, await folder(FOLDER))
+  const start = await fetch("https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id", {
+    method: "POST",
+    headers: { authorization: `Bearer ${token}`, "content-type": "application/json; charset=UTF-8",
+      "x-upload-content-type": file.type || "video/mp4", "x-upload-content-length": String(file.size) },
+    body: JSON.stringify({ name: file.name, parents: [parent] }),
+  })
+  const where = start.headers.get("location")
+  if (!start.ok || !where) throw new Error(`Google Drive did not start the upload (${start.status})`)
+  let sent = 0
+  while (sent < file.size) {
+    const end = Math.min(sent + PIECE, file.size)
+    const r = await fetch(where, { method: "PUT", headers: { "content-range": `bytes ${sent}-${end - 1}/${file.size}` }, body: file.slice(sent, end) })
+    if (r.status === 200 || r.status === 201) {
+      onProgress(1)
+      return (await r.json()).id
+    }
+    if (r.status !== 308) throw new Error(`Google Drive stopped the upload (${r.status})`)
+    const range = r.headers.get("range")
+    sent = range ? Number(range.split("-")[1]) + 1 : end
+    onProgress(sent / file.size)
+  }
+  throw new Error("the upload ended without an answer")
+}
+
+export const ymd = (ms: number) => {
+  const d = new Date(ms)
+  return `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, "0")}${String(d.getDate()).padStart(2, "0")}`
+}
