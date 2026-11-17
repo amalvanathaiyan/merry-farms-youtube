@@ -1332,9 +1332,10 @@ class Worker:
             j = self.job
             try:
                 import youtube
+                has_client = youtube.CLIENT.exists()
                 yt = sorted(youtube.connected())
             except Exception:
-                yt = []
+                yt, has_client = [], False
             import tenants
             for t in self.tenants:
                 tl = tenants.PrefixLink(self.base, t)
@@ -1343,6 +1344,7 @@ class Worker:
                              computer=platform.node(), claude=shutil.which("claude") is not None,
                              clips_folder=str(clips.clips_dir() or ""), inbox=str(clips.INBOX),
                              shared_library=clips._library() != clips.LOCAL_LIBRARY, youtube=yt,
+                             youtube_client=has_client,
                              tenants=self.tenants if t == tenants.TENANT1 else [t],
                              files_port=getattr(self, "files_port", None), files_key=getattr(self, "files_key", None))
             if j:

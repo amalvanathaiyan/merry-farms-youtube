@@ -131,7 +131,9 @@ track, and Settings → Captions chooses where subtitles are burned in. Listenin
 speech on Amal-PC), so drafts don't wait: a captions job runs right after a draft, and the full-quality build always
 listens first. The caption files sent to YouTube are now timed to the whole video (they were early by the hook and
 opening). And the portal's **Usage** page (`tools/usage.py`, More → Usage, a warning on Today at 70%): each studio's
-share of the free Supabase space, measured once a day.
+share of the free Supabase space, measured once a day. Then **More → Setup checklist**: tonight's steps checked live from the app
+(database rules, sign-in switch, online address, password and username, Google clients, connected channels, first
+upload), with tick boxes for what an app cannot see.
 
 Built, not yet tried against YouTube: publishing (`tools/youtube.py`, worker publish/unpublish/remove, automatic
 sending of ready videos with a time). Needs `docs/setup-youtube.md` first.

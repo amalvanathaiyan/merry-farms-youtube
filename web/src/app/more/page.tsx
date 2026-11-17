@@ -19,7 +19,7 @@ export default function MorePage() {
     <>
       <SectionHeader section="more" />
       <ul className="grid grid-cols-2 gap-3">
-        {(portalAdmin ? (["tenants", "usage", ...MORE_TILES] as const) : MORE_TILES).map((key) => {
+        {(portalAdmin ? (["setup", "tenants", "usage", ...MORE_TILES] as const) : MORE_TILES).map((key) => {
           const s = SECTIONS[key]
           const Icon = s.icon
           return (

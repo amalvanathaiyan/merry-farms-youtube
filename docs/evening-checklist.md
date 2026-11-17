@@ -3,6 +3,9 @@
 Everything else is built and pushed; these steps need the owner's accounts. Do them in this order. Each step says how
 to check it worked.
 
+**Easiest:** open the app's **More → Setup checklist** (on the Vercel address once step 3 is done, or on the laptop's
+app before that). It checks each step for real and ticks it as soon as it works, and says what is wrong if not.
+
 ## 1. Supabase: database rules (about 5 minutes)
 
 Supabase → project "Merry Farms Studio" → **SQL editor**:
