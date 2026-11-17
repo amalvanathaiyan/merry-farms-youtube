@@ -13,7 +13,7 @@ makes it start at every sign-in and starts it.
 Before the worker can see clips: Google Drive for desktop, signed in as the Merry Farms account
 (docs/setup-google-drive.md). Optional, for automatic Claude: Claude Code, signed in (https://claude.com/claude-code).
 #>
-param([switch]$NoWorker, [string]$Name = $env:COMPUTERNAME)
+param([switch]$NoWorker, [string]$Name = $env:COMPUTERNAME, [string]$Tenant = "", [string]$FamilyId = "", [string]$Email = "")
 $ErrorActionPreference = "Stop"
 $Root = Split-Path -Parent $PSScriptRoot
 $Res = Join-Path $Root "resources"
@@ -62,7 +62,11 @@ if ($NoWorker) { Step "Done (tools only)"; exit 0 }
 
 Step "Worker for '$Name'"
 Write-Host "Sign in the worker to Supabase (password of merryfarms4u+worker@gmail.com, from the password manager):"
-& $py (Join-Path $PSScriptRoot "worker.py") setup --name $Name
+$extra = @()
+if ($Tenant) { $extra += @("--tenant", $Tenant) }    # a studio's own laptop (docs/channel-onboarding-plan.md)
+if ($FamilyId) { $extra += @("--family-id", $FamilyId) }
+if ($Email) { $extra += @("--email", $Email) }
+& $py (Join-Path $PSScriptRoot "worker.py") setup --name $Name @extra
 & $py (Join-Path $PSScriptRoot "worker.py") install
 Write-Host "The worker is running and will start at every sign-in. Log: $env:LOCALAPPDATA\MerryFarmsWorker\worker.log"
 if (-not (Have "claude")) { Write-Host "Claude Code is not installed: suggestions from this laptop will use the manual (copy) way." -ForegroundColor Yellow }

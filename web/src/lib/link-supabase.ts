@@ -1,5 +1,6 @@
 /* "supabase" link: table `kv` (JSON by name; for files a row {"file": true}) + Storage bucket "link" for the bytes.
  * Schema: web/supabase/schema.sql. Live updates through Supabase Realtime. */
+import { keptUrl, localUrl, type FileNote } from "./file-access"
 import { createClient, type SupabaseClient } from "@supabase/supabase-js"
 import type { Link } from "./link"
 
@@ -52,8 +53,13 @@ export const supabaseLink: Link = {
   },
   async fileUrl(name) {
     if (isJson(name)) return ""
-    const { data } = await supabase().storage.from(BUCKET).createSignedUrl(name, 60 * 60)
-    return data?.signedUrl ?? ""
+    // the laptop's own copy first (big files kept on the laptop), then this device's kept copy, then Supabase
+    const note = (await supabaseLink.readJson<FileNote>(name)) ?? {}
+    const local = await localUrl(name, note, supabaseLink.readJson)
+    if (local) return local
+    if (note.local && !note.phone) return "" // only on the laptop: open the app there to watch
+    const signed = async () => (await supabase().storage.from(BUCKET).createSignedUrl(name, 60 * 60)).data?.signedUrl ?? ""
+    return keptUrl(name, note.local ? note.phone_size : note.size, signed)
   },
   watch(prefix, onChange) {
     const ch = supabase()

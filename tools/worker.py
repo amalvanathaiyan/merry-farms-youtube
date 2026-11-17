@@ -56,7 +56,7 @@ from analyse import analyse
 from common import ROOT, ffmpeg
 from link import Link, now, open_link
 
-VERSION = "1.0"
+VERSION = "1.1"
 HOME = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "MerryFarmsWorker"
 CONFIG = HOME / "config.json"
 HEARTBEAT = 20
@@ -1119,13 +1119,28 @@ BASE_HOME = HOME
 
 
 def enter_tenant(base: Link, tenant: str) -> Link:
-    """Work for one tenant: its view of the link, its working folder and clip library (tools/tenants.py)."""
+    """Work for one tenant: its view of the link, its working folder and clip library (tools/tenants.py), and where
+    its big files are kept (Settings → Where big files are kept: online, or this laptop; tools/localfiles.py)."""
     import tenants
     global HOME, MUSIC
     HOME = tenants.home_for(BASE_HOME, tenant)
     MUSIC = HOME / "music"
-    os.environ["MF_TENANT"] = "" if tenant == tenants.TENANT1 else tenant
-    return tenants.PrefixLink(base, tenant)
+    own_laptop = CONFIG_TENANT[0] == tenant  # a studio's own laptop: its clips are the laptop's whole library
+    os.environ["MF_TENANT"] = "" if tenant == tenants.TENANT1 or own_laptop else tenant
+    view = tenants.PrefixLink(base, tenant)
+    try:
+        files = ((view.read_json("settings.json", {}) or {}).get("storage") or {})
+    except Exception:
+        files = {}
+    if files.get("files") == "laptop" and hasattr(base, "_rows"):  # only when the shared link is Supabase
+        import localfiles
+        from common import FFMPEG
+        return localfiles.LaptopFirst(view, BASE_HOME / "served", CONFIG_NAME[0], files.get("phone_copies", True), FFMPEG)
+    return view
+
+
+CONFIG_NAME = ["laptop"]  # this laptop's name, set when the worker starts
+CONFIG_TENANT = [""]  # the studio this laptop belongs to ("" = a portal laptop)
 
 
 def _plain(job: dict) -> dict:
@@ -1137,9 +1152,11 @@ def _plain(job: dict) -> dict:
 class Worker:
     def __init__(self, cfg: dict):
         self.cfg, self.name = cfg, cfg["name"]
+        CONFIG_NAME[0] = cfg["name"]
+        CONFIG_TENANT[0] = cfg.get("tenant", "")
         self.base = open_link(cfg)
-        self.link = enter_tenant(self.base, "merryframes")
-        self.tenants = ["merryframes"]
+        self.tenants = [cfg["tenant"]] if cfg.get("tenant") else ["merryframes"]  # a studio's own laptop: only that one
+        self.link = enter_tenant(self.base, self.tenants[0])
         self.job: dict | None = None
         self.lock = threading.Lock()
         self.stop = threading.Event()
@@ -1160,7 +1177,8 @@ class Worker:
                              computer=platform.node(), claude=shutil.which("claude") is not None,
                              clips_folder=str(clips.clips_dir() or ""), inbox=str(clips.INBOX),
                              shared_library=clips._library() != clips.LOCAL_LIBRARY, youtube=yt,
-                             tenants=self.tenants if t == tenants.TENANT1 else [t])
+                             tenants=self.tenants if t == tenants.TENANT1 else [t],
+                             files_port=getattr(self, "files_port", None), files_key=getattr(self, "files_key", None))
             if j:
                 tenants.PrefixLink(self.base, j.get("_tenant", tenants.TENANT1)).update_job(
                     {k: v for k, v in j.items() if k != "_tenant"})
@@ -1194,7 +1212,7 @@ class Worker:
                 job["_tenant"] = t
                 break
         if not job:
-            self.link = enter_tenant(self.base, tenants.TENANT1)
+            self.link = enter_tenant(self.base, self.tenants[0])
             return False
         with self.lock:
             self.job = job
@@ -1239,7 +1257,8 @@ class Worker:
             log("could not read the channel list:", e)
         try:
             import art
-            art.gallery(self.link)  # the channels' art for the Art studio
+            if self.tenants[0] == "merryframes":  # the portal's own laptops share the portal's art
+                art.gallery(self.link)  # the channels' art for the Art studio
         except Exception as e:
             log("could not share the art:", e)
         if forever:
@@ -1248,6 +1267,10 @@ class Worker:
                 return
             (HOME / "worker.pid").write_text(str(os.getpid()))
         log(f"worker {VERSION} on '{self.name}', link: {self.cfg['link']}")
+        if forever:
+            import localfiles
+            self.files_key = localfiles.key(BASE_HOME)
+            self.files_port = localfiles.PORT if localfiles.serve(BASE_HOME / "served", self.files_key) else None
         self.beat()
         threading.Thread(target=self.heartbeat_loop, daemon=True).start()
         last_scan = 0.0
@@ -1270,7 +1293,7 @@ class Worker:
                             auto_publish(self.link, self.cfg)
                         except Exception as e:
                             log("automatic publishing check failed:", e)
-                    self.link = enter_tenant(self.base, tenants.TENANT1)
+                    self.link = enter_tenant(self.base, self.tenants[0])
                     last_scan = time.time()
                 worked = self.run_one()
                 if not forever and not worked:
@@ -1294,6 +1317,8 @@ def main() -> None:
     s.add_argument("--link", choices=["supabase", "folder"], default="supabase")
     s.add_argument("--link-folder", help="folder link: the folder both sides see (default: Merry-Farms-App next to the clips)")
     s.add_argument("--email", help="Supabase: the laptops' user (default merryfarms4u+worker@gmail.com)")
+    s.add_argument("--tenant", help="a studio's own laptop: works only for this studio (its id, e.g. ravi-village-kitchen)")
+    s.add_argument("--family-id", help="with --tenant: sign in with this Family ID instead of an email")
     sub.add_parser("run")
     sub.add_parser("once")
     j = sub.add_parser("job")
@@ -1312,16 +1337,20 @@ def main() -> None:
     if a.cmd == "setup" and a.link == "supabase":
         import getpass
         from link_supabase import DEFAULT_EMAIL, DEFAULT_KEY, DEFAULT_URL, SupabaseLink, protect
-        email = a.email or DEFAULT_EMAIL
-        password = os.environ.get("MF_WORKER_PASSWORD") or getpass.getpass(f"Password of {email} (not shown): ")
+        import tenants
+        if a.family_id and a.tenant:  # the hidden login of a Family ID (web/supabase/2026-11-17-sign-in.sql)
+            email = f"{a.family_id.strip().lower()}.{a.tenant.strip().lower()}@family.merryframes.internal"
+        else:
+            email = a.email or DEFAULT_EMAIL
+        password = os.environ.get("MF_WORKER_PASSWORD") or getpass.getpass(f"Password of {a.family_id or email} (not shown): ")
         test = SupabaseLink(DEFAULT_URL, DEFAULT_KEY, email, password)
         try:
-            test.heartbeat(a.name, state="off", job=None, version=VERSION)
+            tenants.PrefixLink(test, a.tenant or tenants.TENANT1).heartbeat(a.name, state="off", job=None, version=VERSION)
         except Exception as e:
             sys.exit(f"Could not sign in to Supabase as {email}: {e}")
         HOME.mkdir(parents=True, exist_ok=True)
         cfg = {"name": a.name, "link": "supabase", "supabase_url": DEFAULT_URL, "supabase_key": DEFAULT_KEY,
-               "email": email, "password": protect(password)}
+               "email": email, "password": protect(password), **({"tenant": a.tenant} if a.tenant else {})}
         CONFIG.write_text(json.dumps(cfg, indent=1), encoding="utf-8")
         print(f"set up as '{a.name}' on Supabase ({email}); the password is stored encrypted for this Windows user")
         print(f"settings: {CONFIG}")

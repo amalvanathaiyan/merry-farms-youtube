@@ -161,7 +161,7 @@ export interface ClaudeMonth {
 
 export interface Settings {
   claude?: { automatic?: boolean; model?: string; ai_off?: boolean }
-  storage?: { auto?: boolean; start?: number; target?: number }
+  storage?: { auto?: boolean; start?: number; target?: number; files?: "online" | "laptop"; phone_copies?: boolean }
   copyright?: { mark?: string }
   defaults?: { voice?: string; rate?: string; crisp?: boolean }
   uploads?: { time?: string }

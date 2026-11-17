@@ -3,13 +3,14 @@
  * this app is connected (link, Supabase, Google Drive upload, laptops). Channels, music, Claude and colours keep their
  * own pages; this page links to them. */
 import Link from "next/link"
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { SectionHeader } from "@/components/section-header"
 import { laptopOn, useLaptops } from "@/components/shell"
 import { useToast } from "@/components/toast"
 import { useJson, useLink } from "@/lib/app-context"
 import { useChannels } from "@/lib/channels"
 import { CLIENT_ID } from "@/lib/drive-upload"
+import { clearKept, keptBytes } from "@/lib/file-access"
 import { T, useT } from "@/lib/i18n"
 import { VOICES, type Settings } from "@/lib/types"
 
@@ -81,6 +82,24 @@ export default function SettingsPage() {
         </label>
       </Group>
 
+      <Group title={t("Where big files are kept")}>
+        <p className="text-sm text-muted"><T>{"The editor's clip copies and the drafts are the big files. Details, edits and pictures always go through Supabase."}</T></p>
+        {(["online", "laptop"] as const).map((m) => (
+          <label key={m} className="flex cursor-pointer items-start gap-3">
+            <input type="radio" name="files" checked={(s.storage?.files ?? "online") === m} onChange={() => set({ storage: { ...s.storage, files: m } })} className="mt-1 size-5 shrink-0" />
+            <span><b>{t(m === "online" ? "Online (Supabase)" : "On this studio's laptop")}</b><br />
+              <span className="text-sm text-muted">{t(m === "online"
+                ? "Every phone and laptop can watch everything. Uses Supabase's free space (1 GB) and downloads."
+                : "Big files stay on the laptop that makes the videos and play there straight from it. Saves most of Supabase's space.")}</span></span>
+          </label>
+        ))}
+        {s.storage?.files === "laptop" && (
+          <Check label={t("Small copies of drafts for phones (360p, about a seventh of the size)")} checked={s.storage?.phone_copies !== false}
+            onChange={(v) => set({ storage: { ...s.storage, phone_copies: v } })} />
+        )}
+        <KeptOnDevice />
+      </Group>
+
       <Group title={t("Space")}>
         <Check label={t("Free space automatically")} checked={s.storage?.auto !== false} onChange={(v) => set({ storage: { ...s.storage, auto: v } })} />
         <div className="grid grid-cols-2 gap-2 text-sm">
@@ -144,5 +163,19 @@ function Pct({ label, value, onChange }: { label: string; value: number; onChang
         {[0.5, 0.6, 0.7, 0.75, 0.8, 0.85, 0.9].map((p) => <option key={p} value={p}>{Math.round(p * 100)}%</option>)}
       </select>
     </label>
+  )
+}
+
+/** Files this device keeps after playing them once (so they are not downloaded from Supabase again). */
+function KeptOnDevice() {
+  const { t } = useT()
+  const [bytes, setBytes] = useState<number | null>(null)
+  useEffect(() => { keptBytes().then(setBytes).catch(() => setBytes(0)) }, [])
+  return (
+    <div className="flex flex-wrap items-center gap-2 rounded-xl bg-cream p-2 text-sm">
+      <span className="flex-1">{t("Kept on this device")}: <b>{bytes === null ? "…" : `${Math.round(bytes / 1e6)} MB`}</b>
+        <span className="block text-xs text-muted"><T>{"Videos and pictures played once are kept here, so they are not downloaded again."}</T></span></span>
+      <button type="button" onClick={async () => { await clearKept(); setBytes(0) }} className="rounded-lg border-2 border-line bg-white px-3 py-1.5 font-semibold"><T>{"Free this space"}</T></button>
+    </div>
   )
 }

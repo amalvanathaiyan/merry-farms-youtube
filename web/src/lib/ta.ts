@@ -636,4 +636,17 @@ export const TA: Record<string, string> = {
   "Editor: clips, videos and uploads. Viewer: watch only. Owner: also people and settings. They can change the password themselves after signing in.": "திருத்துபவர்: கிளிப்புகள், வீடியோக்கள், பதிவேற்றம். பார்வையாளர்: பார்க்க மட்டும். உரிமையாளர்: நபர்களும் அமைப்புகளும் கூட. உள்நுழைந்த பிறகு அவர்களே கடவுச்சொல்லை மாற்றலாம்.",
   "A Family ID is 2–20 letters or digits, starting with a letter.": "குடும்ப அடையாளம் 2–20 எழுத்துகள் அல்லது எண்கள், எழுத்தில் தொடங்க வேண்டும்.",
   "This works after tonight's sign-in SQL.": "இது இன்றிரவு sign-in SQL-க்குப் பிறகு வேலை செய்யும்.",
+
+  // big files on the laptop
+  "Where big files are kept": "பெரிய கோப்புகள் எங்கே வைக்கப்படும்",
+  "The editor's clip copies and the drafts are the big files. Details, edits and pictures always go through Supabase.": "எடிட்டரின் கிளிப் நகல்களும் வரைவுகளும்தான் பெரிய கோப்புகள். விவரங்கள், திருத்தங்கள், படங்கள் எப்போதும் Supabase வழியாக.",
+  "Online (Supabase)": "ஆன்லைன் (Supabase)",
+  "On this studio's laptop": "இந்த ஸ்டுடியோவின் லேப்டாப்பில்",
+  "Every phone and laptop can watch everything. Uses Supabase's free space (1 GB) and downloads.": "எல்லாப் போன்களும் லேப்டாப்புகளும் எல்லாவற்றையும் பார்க்கலாம். Supabase-இன் இலவச இடத்தையும் (1 GB) பதிவிறக்கங்களையும் பயன்படுத்தும்.",
+  "Big files stay on the laptop that makes the videos and play there straight from it. Saves most of Supabase's space.": "பெரிய கோப்புகள் வீடியோ உருவாக்கும் லேப்டாப்பிலேயே இருக்கும், அங்கேயே நேரடியாக ஓடும். Supabase இடத்தின் பெரும்பகுதி மிச்சம்.",
+  "Small copies of drafts for phones (360p, about a seventh of the size)": "போன்களுக்கு வரைவுகளின் சிறிய நகல்கள் (360p, ஏறத்தாழ ஏழில் ஒரு பங்கு அளவு)",
+  "Kept on this device": "இந்தச் சாதனத்தில் வைக்கப்பட்டவை",
+  "Videos and pictures played once are kept here, so they are not downloaded again.": "ஒருமுறை பார்த்த வீடியோக்களும் படங்களும் இங்கே வைக்கப்படும்; மீண்டும் பதிவிறக்கத் தேவையில்லை.",
+  "Free this space": "இந்த இடத்தை விடுவி",
+  "This draft is kept on the laptop. Open the app on that laptop to watch it, or switch on small copies for phones in Settings.": "இந்த வரைவு லேப்டாப்பில் உள்ளது. பார்க்க அந்த லேப்டாப்பில் செயலியைத் திறங்கள், அல்லது அமைப்புகளில் போன்களுக்கான சிறிய நகல்களை இயக்குங்கள்.",
 }

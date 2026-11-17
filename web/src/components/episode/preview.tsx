@@ -82,6 +82,9 @@ export function PreviewCard({ id, status }: { id: string; status: Status }) {
         <video ref={video} key={urls[tab]} src={urls[tab]} controls playsInline
           className={`mx-auto rounded-xl bg-black ${kind === "short" ? "max-h-[70vh]" : "w-full"}`} />
       )}
+      {tab && urls[tab] === "" && (
+        <p className="rounded-xl bg-amber-50 p-4 text-center text-sm text-amber-900"><T>{"This draft is kept on the laptop. Open the app on that laptop to watch it, or switch on small copies for phones in Settings."}</T></p>
+      )}
 
       <p className="mt-2 text-center text-xs text-muted">
         {build.draft ? "Quick draft (720p) " : ""}version {build.version} · made {timeAgo(build.built)} on {build.laptop}
