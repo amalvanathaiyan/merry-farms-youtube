@@ -10,10 +10,10 @@ import { SectionHeader } from "@/components/section-header"
 import { useLaptops } from "@/components/shell"
 import { useToast } from "@/components/toast"
 import { VideoCard, useVideos, type VideoRow } from "@/components/videos"
-import { useLink } from "@/lib/app-context"
+import { useJson, useLink } from "@/lib/app-context"
 import { useChannels } from "@/lib/channels"
 import { newJob } from "@/lib/link"
-import type { EpisodeInfo } from "@/lib/types"
+import type { EpisodeInfo, Settings } from "@/lib/types"
 
 type Schedule = NonNullable<EpisodeInfo["schedule"]>
 
@@ -39,7 +39,9 @@ export default function UploadsPage() {
   const toast = useToast()
   const [rows, loading] = useVideos()
   const laptops = useLaptops()
-  const [time, setTime] = useState("18:00")
+  const [settings] = useJson<Settings>("settings.json")
+  const [chosen, setTime] = useState("")
+  const time = chosen || settings?.uploads?.time || "18:00"
   const ready = rows.filter((r) => r.status.stage === "ready")
     .sort((a, b) => (first(a) || "9").localeCompare(first(b) || "9") || (a.info.ready_at ?? "").localeCompare(b.info.ready_at ?? ""))
   const done = rows.filter((r) => r.status.stage === "uploaded")

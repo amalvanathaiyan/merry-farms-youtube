@@ -35,7 +35,7 @@ WORDS = {
 }
 
 
-def text_flags(edit: dict) -> list[dict]:
+def text_flags(edit: dict, extra_words: list[str] | None = None) -> list[dict]:
     texts: list[tuple[str, str]] = []
     t = edit.get("title") or {}
     texts += [("title", t.get("ta", "")), ("title", t.get("en", ""))]
@@ -46,8 +46,13 @@ def text_flags(edit: dict) -> list[dict]:
         for i, s in enumerate((edit.get(kind) or {}).get("segments", [])):
             texts += [(f"{kind} piece {i + 1} voice line", s.get("line") or ""), (f"{kind} piece {i + 1} text", s.get("text") or "")]
     out = []
+    words = dict(WORDS)
+    if extra_words:  # the family's own list (Settings → Content review)
+        words["on your own list"] = "|".join(re.escape(w.strip()) for w in extra_words if w.strip())
     for where, text in texts:
-        for what, pattern in WORDS.items():
+        for what, pattern in words.items():
+            if not pattern:
+                continue
             m = re.search(pattern, text or "", re.I)
             if m:
                 out.append({"check": "words", "level": "look", "where": where,
@@ -117,8 +122,8 @@ def claude_flags(video: Path, edit: dict, work: Path, ffmpeg: str = FFMPEG, mode
              "why": str(f.get("why", ""))} for f in found if isinstance(f, dict)], usage
 
 
-def review(video: Path | None, edit: dict, ffmpeg: str = FFMPEG) -> list[dict]:
-    flags = text_flags(edit)
+def review(video: Path | None, edit: dict, ffmpeg: str = FFMPEG, extra_words: list[str] | None = None) -> list[dict]:
+    flags = text_flags(edit, extra_words)
     if video and video.exists():
         flags += flashes(video, ffmpeg)
     return flags + reminders(edit)

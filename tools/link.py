@@ -73,6 +73,9 @@ class Link:
     def claim_next(self, laptop: str) -> dict | None:
         """Take the oldest waiting job, one whose laptop stopped answering, or one resting until a time now past."""
         for j in self.jobs():
+            meant = (j.get("params") or {}).get("laptop")
+            if meant and meant != laptop:
+                continue  # for another laptop (connecting a channel happens on the laptop someone sits at)
             waiting = j["state"] == "queued"
             abandoned = j["state"] == "running" and age(j.get("heartbeat")) > STALE_AFTER
             rested = j["state"] == "resting" and age(j.get("retry_at")) >= 0

@@ -5,7 +5,7 @@
 import { Plus, Trash2 } from "lucide-react"
 import { useState } from "react"
 import { SectionHeader } from "@/components/section-header"
-import { laptopOn, useLaptops } from "@/components/shell"
+import { ChannelConnections } from "@/components/channel-connections"
 import { useToast } from "@/components/toast"
 import { useLink } from "@/lib/app-context"
 import { useChannels, type Channel } from "@/lib/channels"
@@ -18,7 +18,6 @@ export default function ChannelsPage() {
   const toast = useToast()
   const { t } = useT()
   const [channels, reload] = useChannels()
-  const laptops = useLaptops()
   const [editing, setEditing] = useState<Channel | null>(null)
   const [removing, setRemoving] = useState("")
 
@@ -32,7 +31,6 @@ export default function ChannelsPage() {
     <>
       <SectionHeader section="channels" back={{ href: "/more", label: "More" }} />
       {channels.map((c) => {
-        const on = laptops.filter((l) => l.youtube?.includes(c.id))
         return (
           <section key={c.id} className="flex flex-col gap-2 rounded-2xl border-2 border-line bg-white p-4">
             <div className="flex items-center gap-3">
@@ -42,12 +40,7 @@ export default function ChannelsPage() {
                 <div className="text-sm text-muted wrap-anywhere">{c.handle ?? ""}{c.playlist ? ` · ${c.playlist}` : ""}</div>
               </div>
             </div>
-            <p className="text-sm text-muted">
-              {on.length
-                ? <>{t("Uploads from")}: {on.map((l) => `${l.name}${laptopOn(l) ? "" : ` (${t("off")})`}`).join(", ")}</>
-                : <T>Not connected on any laptop yet: on a laptop, run the connect command from Help → Publishing.</T>}
-            </p>
-            <p className="text-xs text-muted">{t("Connect command")}: <code className="wrap-anywhere">tools\youtube.py connect {c.id}</code></p>
+            <ChannelConnections channel={c} />
             <div className="flex flex-wrap gap-2">
               <button type="button" onClick={() => setEditing(c)} className="rounded-xl border-2 border-line px-3 py-2 font-semibold"><T>Change</T></button>
               {removing !== c.id ? (

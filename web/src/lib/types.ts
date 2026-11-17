@@ -158,8 +158,11 @@ export interface ClaudeMonth {
 
 export interface Settings {
   claude?: { automatic?: boolean; model?: string; ai_off?: boolean }
-  storage?: { auto?: boolean; start?: number }
+  storage?: { auto?: boolean; start?: number; target?: number }
   copyright?: { mark?: string }
+  defaults?: { voice?: string; rate?: string; crisp?: boolean }
+  uploads?: { time?: string }
+  review?: { words?: string[] }
   voices?: Record<string, string>
 }
 

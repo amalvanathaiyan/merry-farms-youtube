@@ -506,7 +506,8 @@ def write_review(link: Link, ep: str, edit: dict, videos: list[Path], progress, 
     checked stay checked while their text is the same."""
     import review
     progress("checking the content (sensitive words, flashing)")
-    flags = review.review(videos[0] if videos else None, edit) + (flags_extra or [])
+    extra_words = ((link.read_json("settings.json", {}) or {}).get("review") or {}).get("words") or []
+    flags = review.review(videos[0] if videos else None, edit, extra_words=extra_words) + (flags_extra or [])
     old = link.read_json(f"episodes/{ep}/review.json", {}) or {}
     cleared = {f"{f.get('check')}|{f.get('where')}|{f.get('what')}": f.get("checked") for f in old.get("flags", []) if f.get("checked")}
     for f in flags:
@@ -606,7 +607,9 @@ def plain_edit(link: Link, job: dict, progress) -> dict:
         clips_of_kind = [a for a in analyses if (a.get("orientation") == "portrait") == (kind == "short")]
         for a, x, y in autotrim.plan(clips_of_kind, targets[kind]):
             group.append({"src": a["src"], "in": x, "out": y, "line": ""})
-    edit = {"title": {"ta": "", "en": info.get("name", "")}, "voice": {"name": "pallavi", "rate": "+0%"}, "crisp": True}
+    defaults = (link.read_json("settings.json", {}) or {}).get("defaults", {})
+    edit = {"title": {"ta": "", "en": info.get("name", "")}, "crisp": defaults.get("crisp", True),
+            "voice": {"name": defaults.get("voice", "pallavi"), "rate": defaults.get("rate", "+0%")}}
     # the shooting plan's day for these clips (folder 20261116 → plan date 2026-11-16, or info["plan_day"]):
     # its day number, Tamil title and voice-over lines, one line per piece in order (no AI; the family adjusts them)
     plan = link.read_json("plan.json") or {}
@@ -827,7 +830,7 @@ def auto_cleanup(link: Link, cfg: dict, report: dict) -> list[str]:
     eps = sorted(episodes(link), key=lambda e: e.get("ready_at") or e.get("created", ""))
     lk = report["link"]
     if lk.get("limit") and lk["total"] > lk["limit"] * start:
-        target, total = lk["limit"] * AUTO_TARGET, lk["total"]
+        target, total = lk["limit"] * settings.get("target", AUTO_TARGET), lk["total"]
         for e in eps:
             if total <= target:
                 break
@@ -895,6 +898,100 @@ def do_clear(link: Link, job: dict, cfg: dict, progress) -> str:
     return f"cleared {done} item(s)"
 
 
+def do_youtube(link: Link, job: dict, cfg: dict, progress) -> str:
+    """youtube channel=<id> action=test|connect|disconnect, on one laptop (params.laptop).
+    test: ask YouTube for the channel's name and numbers with this laptop's saved access.
+    connect: open Google's sign-in in this laptop's browser (someone must be at the laptop) and keep the access.
+    disconnect: forget this laptop's access for the channel.
+    The result goes to youtube-status.json (per channel, per laptop) for the Channels page."""
+    import youtube
+    youtube.CHANNELS.clear()
+    youtube.CHANNELS.update({c["id"]: c["name"] for c in sync_channels(link)})
+    p = job.get("params", {})
+    ch, action = p.get("channel", ""), p.get("action", "test")
+    if ch not in youtube.CHANNELS:
+        raise RuntimeError(f"no channel {ch!r} in the channel list")
+    entry = {"checked": now(), "action": action}
+    try:
+        if action == "disconnect":
+            (youtube.TOKENS / f"{ch}.json").unlink(missing_ok=True)
+            entry.update(ok=False, connected=False, message="access removed on this laptop")
+        else:
+            if action == "connect":
+                progress("Google's sign-in is open in this laptop's browser: choose the channel's account")
+                youtube.connect(ch)
+            yt = youtube.YouTube(ch)
+            d = yt.get("channels", {"part": "snippet,statistics", "mine": "true"})
+            item = (d.get("items") or [{}])[0]
+            stats = item.get("statistics", {})
+            entry.update(ok=True, connected=True, title=item.get("snippet", {}).get("title"),
+                         subscribers=stats.get("subscriberCount"), videos=stats.get("videoCount"),
+                         views=stats.get("viewCount"), message="connected and working")
+    except Exception as e:
+        entry.update(ok=False, connected=(youtube.TOKENS / f"{ch}.json").exists(), message=str(e)[:300])
+    status = link.read_json("youtube-status.json", {}) or {}
+    status.setdefault(ch, {})[cfg["name"]] = entry
+    link.write_json("youtube-status.json", status)
+    if not entry["ok"] and action != "disconnect":
+        raise RuntimeError(entry["message"])
+    return f"{youtube.CHANNELS[ch]}: {entry['message']}"
+
+
+def do_art(link: Link, job: dict, cfg: dict, progress) -> str:
+    """art action=gallery|refine|apply|reject (the Art studio, tools/art.py).
+    refine item=<item> request=<text>: Claude edits a copy and the laptop renders a preview (needs Claude Code here).
+    apply / reject id=<proposal>: on the laptop that made the proposal (params.laptop)."""
+    import art
+    import suggest
+    p = job.get("params", {})
+    action = p.get("action", "gallery")
+    if action == "gallery":
+        art.gallery(link)
+        return "art shared with the app"
+    data = link.read_json("art.json", {}) or {}
+    props = data.get("proposals", [])
+    if action == "refine":
+        item = p.get("item", "")
+        if item not in art.ITEMS:
+            raise RuntimeError(f"unknown art item {item!r}")
+        if not shutil.which("claude"):
+            raise RuntimeError("Claude Code is not on this laptop; the Art studio needs it")
+        model = ((link.read_json("settings.json", {}) or {}).get("claude") or {}).get("model", "sonnet")
+        work = HOME / "art" / job["id"]
+        progress("Claude is changing a copy of the art")
+        try:
+            said, files, usage = art.propose(item, p.get("request", ""), work, model)
+        except suggest.Resting as e:
+            raise Outcome("resting", str(e)) from None
+        suggest.record_usage(link, "_app", {**usage, "what": f"art: {item}", "at": now()})
+        progress("sending the preview")
+        shared = []
+        for f in files:
+            name = f"art/proposals/{job['id']}{f.suffix}"
+            link.put_file(f, name)
+            shared.append(name)
+        data = link.read_json("art.json", {}) or {}
+        data.setdefault("proposals", []).insert(0, {
+            "id": job["id"], "item": item, "request": p.get("request", ""), "said": said, "files": shared,
+            "laptop": cfg["name"], "made": now(), "state": "proposed"})
+        link.write_json("art.json", data)
+        return "a preview is ready in the Art studio"
+    prop = next((x for x in props if x["id"] == p.get("id")), None)
+    if not prop:
+        raise RuntimeError("that proposal is not in the list")
+    if action == "apply":
+        progress("putting the new art in place and rebuilding")
+        result = art.apply(prop["item"], HOME / "art" / prop["id"])
+        prop.update(state="used", used=now())
+    else:
+        prop.update(state="rejected")
+        result = "set aside"
+    link.write_json("art.json", {**data, "proposals": props})
+    if action == "apply":
+        art.gallery(link)
+    return result
+
+
 def do_music(link: Link, job: dict, cfg: dict, progress) -> str:
     """music remove=<file>: take a track out of the shared library (videos already made keep their sound).
     music fetch=<url> name=<file> credit=<text>: download a free track found in the app (Openverse: CC0 or CC BY)
@@ -929,7 +1026,7 @@ def do_music(link: Link, job: dict, cfg: dict, progress) -> str:
 HANDLERS = {"scan": lambda link, job, cfg, progress: do_scan(link, job, cfg), "build": do_build,
             "analyse": do_analyse, "suggest": do_suggest, "answer": do_answer, "storage": do_storage, "clear": do_clear,
             "archive": do_archive, "voice": do_voice,
-            "publish": do_publish, "unpublish": do_unpublish, "remove": do_remove, "music": do_music, "review": do_review}
+            "publish": do_publish, "unpublish": do_unpublish, "remove": do_remove, "music": do_music, "review": do_review, "youtube": do_youtube, "art": do_art}
 
 
 class Worker:
@@ -1010,6 +1107,11 @@ class Worker:
             sync_channels(self.link)
         except Exception as e:
             log("could not read the channel list:", e)
+        try:
+            import art
+            art.gallery(self.link)  # the channels' art for the Art studio
+        except Exception as e:
+            log("could not share the art:", e)
         if forever:
             if running():
                 log("another worker is already running here; this one stops")

@@ -1,0 +1,72 @@
+"use client"
+/* One channel's YouTube connection on every laptop: test it, connect it (Google's sign-in opens in that laptop's
+ * browser, so someone must be at the laptop) or disconnect it. Results come back in youtube-status.json. */
+import { Link2, Link2Off, PlugZap } from "lucide-react"
+import { useState } from "react"
+import { laptopOn, useLaptops } from "@/components/shell"
+import { useToast } from "@/components/toast"
+import { useJson, useLink } from "@/lib/app-context"
+import type { Channel } from "@/lib/channels"
+import { T, useT } from "@/lib/i18n"
+import { newJob } from "@/lib/link"
+
+interface Entry { checked: string; ok: boolean; connected: boolean; title?: string; subscribers?: string; videos?: string; message?: string }
+type Status = Record<string, Record<string, Entry>>
+
+const ago = (iso: string) => {
+  const m = Math.round((Date.now() - Date.parse(iso)) / 60000)
+  return m < 1 ? "now" : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} d ago`
+}
+
+export function ChannelConnections({ channel }: { channel: Channel }) {
+  const link = useLink()
+  const toast = useToast()
+  const { t } = useT()
+  const laptops = useLaptops()
+  const [status] = useJson<Status>("youtube-status.json")
+  const [asked, setAsked] = useState("")
+
+  const ask = async (laptop: string, action: "test" | "connect" | "disconnect") => {
+    await newJob(link, "_app", "youtube", { channel: channel.id, action, laptop })
+    setAsked(`${laptop}:${action}`)
+    toast(t(action === "connect" ? "Google's sign-in opens on {laptop}: choose {name}'s account there" : "Asked {laptop}; the answer appears here in a moment",
+      { laptop, name: channel.name }), "info")
+  }
+
+  if (!laptops.length) return <p className="text-sm text-muted"><T>{"No laptop has joined yet."}</T></p>
+  return (
+    <div className="flex flex-col gap-2">
+      {laptops.map((l) => {
+        const e = status?.[channel.id]?.[l.name]
+        const has = l.youtube?.includes(channel.id) || e?.connected
+        const on = laptopOn(l)
+        return (
+          <div key={l.name} className="flex flex-col gap-1.5 rounded-xl border border-line p-2 text-sm">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className={`size-2.5 rounded-full ${e ? (e.ok ? "bg-green-600" : "bg-red-600") : has ? "bg-amber-500" : "bg-line"}`} aria-hidden />
+              <b className="mr-auto">{l.name}{on ? "" : ` (${t("off")})`}</b>
+              <button type="button" disabled={!on || !has} onClick={() => ask(l.name, "test")}
+                className="flex min-h-9 items-center gap-1 rounded-lg border-2 border-line px-2.5 font-semibold disabled:opacity-40"><PlugZap className="size-4" aria-hidden /> <T>{"Test"}</T></button>
+              <button type="button" disabled={!on} onClick={() => ask(l.name, "connect")}
+                className="flex min-h-9 items-center gap-1 rounded-lg border-2 border-brand px-2.5 font-semibold text-brand disabled:opacity-40"><Link2 className="size-4" aria-hidden /> {has ? t("Connect again") : t("Connect")}</button>
+              {has && (
+                <button type="button" disabled={!on} onClick={() => ask(l.name, "disconnect")} aria-label={t("Disconnect")}
+                  className="flex min-h-9 items-center rounded-lg border-2 border-line px-2 text-red-700 disabled:opacity-40"><Link2Off className="size-4" aria-hidden /></button>
+              )}
+            </div>
+            {e ? (
+              <p className={e.ok ? "text-green-800" : "text-red-700 wrap-anywhere"}>
+                {e.ok ? `✓ “${e.title}” · ${e.subscribers ?? "?"} ${t("subscribers")} · ${e.videos ?? "?"} ${t("videos")}` : e.message}
+                <span className="text-muted"> · {ago(e.checked)}</span>
+              </p>
+            ) : (
+              <p className="text-muted">{has ? t("Connected; not tested from the app yet.") : t("Not connected on this laptop.")}</p>
+            )}
+            {asked.startsWith(`${l.name}:`) && !e && <p className="text-xs text-muted"><T>{"Waiting for the laptop…"}</T></p>}
+          </div>
+        )
+      })}
+      <p className="text-xs text-muted"><T>{"Connecting needs the Google Cloud client file on that laptop first (docs/setup-youtube.md). Sign in with the Google account that owns the channel."}</T></p>
+    </div>
+  )
+}

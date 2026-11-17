@@ -170,9 +170,12 @@ const JOBS = {
   "njn-badge": ["NivaJoyNithin", "short-badge", njnBadge, 1, 1080, 1920],
 }
 
-async function render(browser, dir, name, html, seconds, w = 1920, h = 1080) {
-  const htmlPath = path.join(ROOT, dir, "animations", `${name}.html`)
-  fs.writeFileSync(htmlPath, html)
+async function render(browser, dir, name, html, seconds, w = 1920, h = 1080, only = null) {
+  // a version refined in the Art studio (<name>.custom.html) is used instead of the template
+  const custom = path.join(ROOT, dir, "animations", `${name}.custom.html`)
+  if (!only && fs.existsSync(custom)) html = fs.readFileSync(custom, "utf8")
+  const htmlPath = only ? only.html : path.join(ROOT, dir, "animations", `${name}.html`)
+  if (!only) fs.writeFileSync(htmlPath, html)
   const frames = fs.mkdtempSync(path.join(os.tmpdir(), "anim-"))
   const tab = await browser.newPage()
   await tab.setViewport({ width: w, height: h, deviceScaleFactor: 1 })
@@ -184,7 +187,7 @@ async function render(browser, dir, name, html, seconds, w = 1920, h = 1080) {
     await tab.screenshot({ path: path.join(frames, `f${String(f).padStart(5, "0")}.png`) })
   }
   await tab.close()
-  const mp4 = path.join(ROOT, dir, "animations", `${name}.mp4`)
+  const mp4 = only ? only.mp4 : path.join(ROOT, dir, "animations", `${name}.mp4`)
   execFileSync(FFMPEG, ["-hide_banner", "-loglevel", "error", "-y", "-framerate", String(FPS), "-i", path.join(frames, "f%05d.png"),
     "-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo", "-shortest", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "18",
     "-c:a", "aac", "-b:a", "128k", mp4])
@@ -196,6 +199,13 @@ async function render(browser, dir, name, html, seconds, w = 1920, h = 1080) {
   const want = process.argv.slice(2)
   const browser = await puppeteer.launch({ executablePath: CHROME, headless: true, args: ["--force-device-scale-factor=1"] })
   try {
+    // any page into a video: --html <file> --out <mp4> --seconds <n> [--size WxH]  (Art studio previews)
+    const arg = (k) => { const i = want.indexOf(k); return i >= 0 ? want[i + 1] : null }
+    if (arg("--html")) {
+      const [w, h] = (arg("--size") ?? "1920x1080").split("x").map(Number)
+      await render(browser, "", "", "", Number(arg("--seconds") ?? 3), w, h, { html: path.resolve(arg("--html")), mp4: path.resolve(arg("--out")) })
+      return
+    }
     for (const [key, [dir, name, html, secs, w, h]] of Object.entries(JOBS)) if (!want.length || want.includes(key)) await render(browser, dir, name, html, secs, w, h)
   } finally {
     await browser.close()

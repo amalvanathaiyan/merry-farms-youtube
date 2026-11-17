@@ -1,6 +1,148 @@
-import { redirect } from "next/navigation"
+"use client"
+/* Settings: every choice the app and the laptops use, in one place (settings.json in the link), and, read-only, how
+ * this app is connected (link, Supabase, Google Drive upload, laptops). Channels, music, Claude and colours keep their
+ * own pages; this page links to them. */
+import Link from "next/link"
+import { useState } from "react"
+import { SectionHeader } from "@/components/section-header"
+import { laptopOn, useLaptops } from "@/components/shell"
+import { useToast } from "@/components/toast"
+import { useJson, useLink } from "@/lib/app-context"
+import { useChannels } from "@/lib/channels"
+import { CLIENT_ID } from "@/lib/drive-upload"
+import { T, useT } from "@/lib/i18n"
+import { VOICES, type Settings } from "@/lib/types"
 
-// Settings were split into Colours and text, Claude and Laptops (all on More).
 export default function SettingsPage() {
-  redirect("/more")
+  const link = useLink()
+  const toast = useToast()
+  const { t } = useT()
+  const [saved, reload] = useJson<Settings>("settings.json")
+  const [draft, setDraft] = useState<Settings | null>(null)
+  const s: Settings = draft ?? saved ?? {}
+  const set = (patch: Partial<Settings>) => setDraft({ ...s, ...patch })
+  const laptops = useLaptops()
+  const [channels] = useChannels()
+  const year = new Date().getFullYear()
+
+  const save = async () => {
+    const latest = (await link.readJson<Settings>("settings.json")) ?? {}
+    await link.writeJson("settings.json", { ...latest, ...draft })
+    await reload()
+    setDraft(null)
+    toast(t("Settings saved"))
+  }
+
+  return (
+    <>
+      <SectionHeader section="settings" back={{ href: "/more", label: "More" }} />
+
+      <Group title={t("New videos")}>
+        <label className="block">
+          <span className="text-sm font-semibold"><T>{"Voice for new videos"}</T></span>
+          <select value={s.defaults?.voice ?? "pallavi"} onChange={(e) => set({ defaults: { ...s.defaults, voice: e.target.value } })}
+            className="mt-1 w-full rounded-xl border border-line bg-white px-3 py-2">
+            {VOICES.map((v) => <option key={v.id} value={v.id}>{v.label} · {v.note}</option>)}
+          </select>
+        </label>
+        <label className="block">
+          <span className="text-sm font-semibold"><T>{"Voice speed"}</T></span>
+          <select value={s.defaults?.rate ?? "+0%"} onChange={(e) => set({ defaults: { ...s.defaults, rate: e.target.value } })}
+            className="mt-1 w-full rounded-xl border border-line bg-white px-3 py-2">
+            {["-20%", "-10%", "+0%", "+10%", "+20%"].map((r) => <option key={r} value={r}>{r === "+0%" ? t("normal") : r}</option>)}
+          </select>
+        </label>
+        <Check label={t("Make it crisp (steady, brighten, clean the sound)")} checked={s.defaults?.crisp !== false}
+          onChange={(v) => set({ defaults: { ...s.defaults, crisp: v } })} />
+        <label className="block">
+          <span className="text-sm font-semibold"><T>{"Copyright mark on every video"}</T></span>
+          <input value={s.copyright?.mark ?? `© ${year} Merry Frames`} onChange={(e) => set({ copyright: { mark: e.target.value } })}
+            className="mt-1 w-full rounded-xl border border-line px-3 py-2" />
+          <span className="text-xs text-muted"><T>{"Empty: no mark in the corner."}</T></span>
+        </label>
+      </Group>
+
+      <Group title={t("Uploading")}>
+        <label className="block">
+          <span className="text-sm font-semibold"><T>{"Usual time for “One a day”"}</T></span>
+          <input type="time" value={s.uploads?.time ?? "18:00"} onChange={(e) => set({ uploads: { ...s.uploads, time: e.target.value } })}
+            className="mt-1 block rounded-xl border border-line px-3 py-2" />
+        </label>
+        <p className="text-sm"><Link href="/channels" className="font-semibold text-brand underline">{t("Channels")}</Link>: {channels.map((c) => c.name).join(", ")}</p>
+      </Group>
+
+      <Group title={t("Content review")}>
+        <label className="block">
+          <span className="text-sm font-semibold"><T>{"Your own words to look out for (separated by commas)"}</T></span>
+          <textarea rows={2} value={(s.review?.words ?? []).join(", ")} lang="ta"
+            onChange={(e) => set({ review: { words: e.target.value.split(",").map((w) => w.trim()).filter(Boolean) } })}
+            className="mt-1 w-full rounded-xl border border-line px-3 py-2" />
+          <span className="text-xs text-muted"><T>{"Added to the built-in list (injury, death of animals, medicines, weapons, misleading claims) in every check."}</T></span>
+        </label>
+      </Group>
+
+      <Group title={t("Space")}>
+        <Check label={t("Free space automatically")} checked={s.storage?.auto !== false} onChange={(v) => set({ storage: { ...s.storage, auto: v } })} />
+        <div className="grid grid-cols-2 gap-2 text-sm">
+          <Pct label={t("Start when full at")} value={s.storage?.start ?? 0.8} onChange={(v) => set({ storage: { ...s.storage, start: v } })} />
+          <Pct label={t("Free down to")} value={s.storage?.target ?? 0.7} onChange={(v) => set({ storage: { ...s.storage, target: v } })} />
+        </div>
+      </Group>
+
+      <Group title={t("More settings on their own pages")}>
+        <ul className="flex flex-wrap gap-2 text-sm font-semibold">
+          {[["/claude", "Claude"], ["/music", "Music"], ["/display", "Colours and text"], ["/laptops", "Laptops"], ["/storage", "Storage"], ["/brand", "Art studio"]].map(([href, label]) => (
+            <li key={href}><Link href={href} className="block rounded-xl border-2 border-line px-3 py-2">{t(label)}</Link></li>
+          ))}
+        </ul>
+      </Group>
+
+      <Group title={t("How this app is connected (read only)")}>
+        <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
+          <dt className="font-semibold"><T>{"Shared link"}</T></dt><dd className="wrap-anywhere">{link.kind === "supabase" ? `Supabase · ${process.env.NEXT_PUBLIC_SUPABASE_URL ?? ""}` : t("a folder on this laptop")}</dd>
+          <dt className="font-semibold"><T>{"Drive upload"}</T></dt><dd>{CLIENT_ID ? t("switched on") : t("not set up (docs/setup-drive-upload.md)")}</dd>
+          <dt className="font-semibold"><T>{"Laptops"}</T></dt>
+          <dd className="flex flex-col">
+            {laptops.length ? laptops.map((l) => (
+              <span key={l.name} className="wrap-anywhere">{l.name} · {laptopOn(l) ? t("on") : t("off")} · {t("worker")} {l.version ?? "?"}{l.claude ? " · Claude" : ""} · {l.clips_folder ?? ""}</span>
+            )) : t("none yet")}
+          </dd>
+        </dl>
+        <p className="text-xs text-muted"><T>{"Passwords and keys never appear here: they stay on each laptop or in Vercel."}</T></p>
+      </Group>
+
+      <div className="sticky bottom-[76px] z-10 flex items-center gap-2 rounded-2xl border border-line bg-cream/95 p-2 backdrop-blur lg:bottom-2">
+        <button type="button" disabled={!draft} onClick={save} className="flex-1 rounded-xl bg-brand py-2.5 font-semibold text-white disabled:opacity-40"><T>{"Save settings"}</T></button>
+        {draft && <button type="button" onClick={() => setDraft(null)} className="rounded-xl border-2 border-line bg-white px-4 py-2.5 font-semibold"><T>{"Undo"}</T></button>}
+      </div>
+    </>
+  )
+}
+
+function Group({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <section className="flex flex-col gap-3 rounded-2xl border-2 border-line bg-white p-4">
+      <h2 className="text-lg font-bold">{title}</h2>
+      {children}
+    </section>
+  )
+}
+
+function Check({ label, checked, onChange }: { label: string; checked: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <label className="flex min-h-10 cursor-pointer items-center gap-3 font-semibold">
+      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="size-6 shrink-0" />{label}
+    </label>
+  )
+}
+
+function Pct({ label, value, onChange }: { label: string; value: number; onChange: (v: number) => void }) {
+  return (
+    <label className="block">
+      <span className="font-semibold">{label}</span>
+      <select value={String(value)} onChange={(e) => onChange(Number(e.target.value))} className="mt-1 w-full rounded-xl border border-line bg-white px-2 py-2">
+        {[0.5, 0.6, 0.7, 0.75, 0.8, 0.85, 0.9].map((p) => <option key={p} value={p}>{Math.round(p * 100)}%</option>)}
+      </select>
+    </label>
+  )
 }
