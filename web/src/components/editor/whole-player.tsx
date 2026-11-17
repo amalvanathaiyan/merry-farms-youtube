@@ -1,0 +1,330 @@
+"use client"
+/* The whole video, played in the browser straight from the edit: every piece back to back from the clips' small
+ * copies, with the transitions, the voices (recorded, or the app voice once the laptop has voiced the line), the
+ * clip sound at its level, the music dipping under the voice, the text on screen and the subtitles. Nothing is built:
+ * a change shows at once. (The laptop's draft remains the exact result: steadying, colour and the sound levelling.)
+ *
+ * Two video layers take turns, so the next piece is loaded and waiting before it starts; one clock (wall time) drives
+ * everything, and pauses itself while a clip is still loading. */
+import { Pause, Play, SkipBack, Wand2 } from "lucide-react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { useToast } from "@/components/toast"
+import { useLink } from "@/lib/app-context"
+import { VOICE_DELAY, pieceAt, voiceUse, type Layout } from "@/lib/edit-layout"
+import { T, useT } from "@/lib/i18n"
+import { newJob, type Job } from "@/lib/link"
+import type { ClipInfo, Edit, Segment } from "@/lib/types"
+import { voiceFileName } from "@/lib/voice-files"
+
+export interface Voices { seconds: Record<number, number>; urls: Record<number, string>; missing: number; reload: () => void }
+
+/** For each piece: its voice's address and length when known (recordings: from the file; app voice: once voiced). */
+export function useVoices(id: string, edit: Edit | null | undefined, segs: Segment[]): Voices {
+  const link = useLink()
+  const [found, setFound] = useState<{ key: string; seconds: Record<number, number>; urls: Record<number, string>; missing: number }>({ key: "", seconds: {}, urls: {}, missing: 0 })
+  const [round, setRound] = useState(0)
+  const key = JSON.stringify([segs.map((s) => [s.rec, s.line, s.voice_src]), edit?.voice, round])
+  useEffect(() => {
+    let gone = false
+    ;(async () => {
+      const index = (await link.readJson<Record<string, number>>(`episodes/${id}/voice/index.json`)) ?? {}
+      const seconds: Record<number, number> = {}
+      const urls: Record<number, string> = {}
+      let missing = 0
+      await Promise.all(segs.map(async (s, i) => {
+        const use = voiceUse(s)
+        if (use === "recorded" && s.rec) {
+          const url = await link.fileUrl(`episodes/${id}/${s.rec}`).catch(() => "")
+          if (!url) return
+          urls[i] = url
+          const secs = await new Promise<number>((ok) => {
+            const a = new Audio()
+            a.preload = "metadata"
+            a.onloadedmetadata = () => ok(Number.isFinite(a.duration) ? a.duration : 0)
+            a.onerror = () => ok(0)
+            a.src = url
+          })
+          if (secs > 0) seconds[i] = secs
+        } else if (use === "app") {
+          const file = await voiceFileName(s.line ?? "", edit?.voice)
+          if (index[file]) {
+            seconds[i] = index[file]
+            urls[i] = await link.fileUrl(`episodes/${id}/voice/${file}`).catch(() => "")
+          } else missing++
+        }
+      }))
+      if (!gone) setFound({ key, seconds, urls, missing })
+    })()
+    return () => { gone = true }
+  }, [key, id, link]) // eslint-disable-line react-hooks/exhaustive-deps
+  const reload = useCallback(() => setRound((r) => r + 1), [])
+  return { seconds: found.seconds, urls: found.urls, missing: found.missing, reload }
+}
+
+const clamp = (x: number, a: number, b: number) => Math.max(a, Math.min(b, x))
+
+export function WholePlayer({ id, edit, kind, lay, clipBySrc, voices, time, onTime }: {
+  id: string; edit: Edit; kind: "long" | "short"; lay: Layout; clipBySrc: Record<string, ClipInfo>; voices: Voices
+  time: number; onTime: (t: number, piece: number) => void
+}) {
+  const link = useLink()
+  const toast = useToast()
+  const { t } = useT()
+  const vids = [useRef<HTMLVideoElement>(null), useRef<HTMLVideoElement>(null)]
+  const voiceEl = useRef<HTMLAudioElement>(null)
+  const musicEl = useRef<HTMLAudioElement>(null)
+  const [urls, setUrls] = useState<Record<string, string>>({}) // link name → address
+  const [musicUrl, setMusicUrl] = useState("")
+  const [playing, setPlaying] = useState(false)
+  const [shownT, setShownT] = useState(time)
+  const [slots, setSlots] = useState<[number, number]>([-1, -1]) // which piece each layer holds
+  const [voicing, setVoicing] = useState(false)
+  const clock = useRef({ t: time, last: 0, playing: false })
+
+  // the small copies (and photos) of every clip in the video
+  const names = useMemo(() => [...new Set(lay.pieces.map((p) => clipBySrc[p.seg.src]?.proxy).filter(Boolean) as string[])], [lay, clipBySrc])
+  useEffect(() => {
+    let gone = false
+    Promise.all(names.map(async (n) => [n, await link.fileUrl(n).catch(() => "")] as const)).then((pairs) => {
+      if (!gone) setUrls(Object.fromEntries(pairs))
+    })
+    return () => { gone = true }
+  }, [names, link])
+  const track = edit.music?.track
+  useEffect(() => {
+    let gone = false
+    if (track) link.fileUrl(`music/${track}`).then((u) => { if (!gone) setMusicUrl(u) }).catch(() => {})
+    return () => { gone = true }
+  }, [track, link])
+
+  const srcOf = useCallback((i: number) => (i >= 0 && lay.pieces[i] ? urls[clipBySrc[lay.pieces[i].seg.src]?.proxy ?? ""] ?? "" : ""), [lay, urls, clipBySrc])
+
+  /** Put everything where it belongs at time T (and play or hold each layer). Returns whether a clip is still loading. */
+  const place = useCallback((T: number, run: boolean): boolean => {
+    const cur = pieceAt(lay, T)
+    let loading = false
+    const want: [number, number] = [-1, -1]
+    if (cur >= 0) {
+      want[cur % 2] = cur
+      const other = cur + 1 < lay.pieces.length ? cur + 1 : cur - 1
+      if (other >= 0) want[other % 2] = other
+    }
+    setSlots((s) => (s[0] === want[0] && s[1] === want[1] ? s : want))
+    want.forEach((pi, slot) => {
+      const el = vids[slot].current
+      if (!el || pi < 0) return
+      const p = lay.pieces[pi]
+      const src = srcOf(pi)
+      if (p.photo || !src) return
+      if (el.getAttribute("src") !== src) { el.src = src; el.load() }
+      const speed = clamp(p.seg.speed || 1, 0.25, 4)
+      const local = T - p.start
+      const active = pi === cur || (local >= 0 && local < p.len) // the earlier piece stays on during an overlap
+      const target = clamp(p.seg.in + clamp(local, 0, p.shown) * speed, p.seg.in, Math.max(p.seg.in, p.seg.out - 0.04))
+      el.playbackRate = speed
+      el.volume = clamp((p.seg.clip_volume ?? (p.voice !== "none" ? 0.5 : 1)) * (edit.mix?.original ?? 1), 0, 1)
+      const holding = local >= p.shown || local < 0
+      if (run && active && !holding) {
+        if (Math.abs(el.currentTime - target) > 0.3) el.currentTime = target
+        if (el.paused) el.play().catch(() => {})
+        if (el.readyState < 3) loading = true
+      } else {
+        if (!el.paused) el.pause()
+        if (Math.abs(el.currentTime - target) > 0.04) el.currentTime = target
+        el.muted = !active
+      }
+      if (active) el.muted = false
+    })
+    // the voice of the piece on screen
+    const v = voiceEl.current
+    const p = cur >= 0 ? lay.pieces[cur] : null
+    const vurl = p ? voices.urls[p.i] : ""
+    const vt = p ? T - p.start - VOICE_DELAY : -1
+    if (v) {
+      if (p && vurl && vt >= 0 && vt < p.vlen) {
+        if (v.getAttribute("src") !== vurl) { v.src = vurl; v.load() }
+        v.volume = clamp(p.voice === "recorded" ? (edit.mix?.recorded ?? 1) : (edit.mix?.voice ?? 1), 0, 1)
+        if (run) {
+          if (Math.abs(v.currentTime - vt) > 0.3) v.currentTime = vt
+          if (v.paused) v.play().catch(() => {})
+        }
+      } else if (!v.paused) v.pause()
+    }
+    // the music, lower under any voice
+    const m = musicEl.current
+    if (m && musicUrl) {
+      const base = clamp((edit.music?.volume ?? 0.14) * (edit.mix?.music ?? 1) * 2.5, 0, 1)
+      const under = !!p && vt >= -0.3 && vt < p.vlen + 0.4
+      m.volume = under ? base * 0.35 : base
+      const fadeOut = lay.total - T < 2.5 ? clamp((lay.total - T) / 2.5, 0, 1) : 1
+      m.volume = m.volume * fadeOut
+      const mt = T % (m.duration || 1e9)
+      if (run) {
+        if (Math.abs(m.currentTime - mt) > 0.5) m.currentTime = mt
+        if (m.paused) m.play().catch(() => {})
+      } else if (!m.paused) m.pause()
+    }
+    return loading
+  }, [lay, srcOf, voices.urls, edit.mix, edit.music, musicUrl]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // the clock
+  const report = useRef({ onTime, lastReport: 0 })
+  useEffect(() => { report.current.onTime = onTime })
+  useEffect(() => {
+    let raf = 0
+    const tick = (now: number) => {
+      const c = clock.current
+      if (c.playing) {
+        const dt = c.last ? (now - c.last) / 1000 : 0
+        c.last = now
+        const loading = place(c.t, true)
+        if (!loading) c.t += dt
+        if (c.t >= lay.total) { c.t = lay.total; c.playing = false; setPlaying(false); place(c.t, false) }
+        setShownT(c.t) // the picture, texts and transitions every frame; the rest of the editor 5 times a second
+        if (now - report.current.lastReport > 200) {
+          report.current.lastReport = now
+          report.current.onTime(c.t, pieceAt(lay, c.t))
+        }
+      }
+      raf = requestAnimationFrame(tick)
+    }
+    raf = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(raf)
+  }, [place, lay])
+
+  // a seek from outside (the timeline) while not playing
+  useEffect(() => {
+    const c = clock.current
+    if (c.playing || Math.abs(c.t - time) < 0.05) return
+    c.t = clamp(time, 0, lay.total)
+    const id = setTimeout(() => { setShownT(c.t); place(c.t, false) }, 0)
+    return () => clearTimeout(id)
+  }, [time, lay, place])
+  useEffect(() => { const id = setTimeout(() => place(clock.current.t, false), 0); return () => clearTimeout(id) }, [urls, place])
+
+  const toggle = useCallback(() => {
+    const c = clock.current
+    if (c.playing) {
+      c.playing = false
+      setPlaying(false)
+      place(c.t, false)
+      onTime(c.t, pieceAt(lay, c.t))
+      return
+    }
+    if (c.t >= lay.total - 0.05) c.t = 0
+    c.last = 0
+    c.playing = true
+    setPlaying(true)
+  }, [lay, place, onTime])
+  const keys = useRef(toggle)
+  useEffect(() => { keys.current = toggle })
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if ((e.target as HTMLElement).closest("input, textarea, select, [contenteditable]") || e.key !== " ") return
+      e.preventDefault()
+      keys.current()
+    }
+    window.addEventListener("keydown", key)
+    const voice = voiceEl.current
+    const music = musicEl.current
+    return () => {
+      window.removeEventListener("keydown", key)
+      voice?.pause()
+      music?.pause()
+    }
+  }, [])
+
+  const voiceAll = async () => {
+    setVoicing(true)
+    const jobId = await newJob(link, id, "voice_all")
+    for (let n = 0; n < 200; n++) {
+      await new Promise((r) => setTimeout(r, 2500))
+      const j = await link.readJson<Job>(`episodes/${id}/jobs/${jobId}.json`)
+      if (j?.state === "done") { setVoicing(false); voices.reload(); toast(j.message ?? t("Done")); return }
+      if (j?.state === "failed") break
+    }
+    setVoicing(false)
+    toast(t("The laptop did not finish: is it on?"), "problem")
+  }
+
+  const T0 = shownT
+  const cur = pieceAt(lay, T0)
+  const texts = lay.texts.filter((x) => T0 >= x.a && T0 < x.b)
+  const subs = lay.cues.filter((x) => T0 >= x.a && T0 < x.b)
+  const box = kind === "short" ? "mx-auto aspect-[9/16] h-[min(60vh,560px)] max-w-full" : "aspect-video w-full"
+  const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`
+
+  const layerStyle = (pi: number): React.CSSProperties => {
+    if (pi < 0) return { opacity: 0 }
+    const p = lay.pieces[pi]
+    const local = T0 - p.start
+    if (local < 0 || local >= p.len) return { opacity: 0 }
+    const how = p.seg.transition ?? "cut"
+    if (pi > 0 && p.overlap > 0.05 && local < p.overlap) {
+      const k = local / p.overlap
+      if (how === "slide") return { opacity: 1, transform: `translateX(${(1 - k) * 100}%)`, zIndex: 2 }
+      if (how === "black") return { opacity: k < 0.5 ? 0 : (k - 0.5) * 2, zIndex: 2 }
+      return { opacity: k, zIndex: 2 }
+    }
+    const next = lay.pieces[pi + 1]
+    if (next && (next.seg.transition ?? "cut") === "black" && T0 >= next.start) {
+      const k = (T0 - next.start) / Math.max(0.05, next.overlap)
+      return { opacity: k < 0.5 ? 1 - k * 2 : 0, zIndex: 1 }
+    }
+    return { opacity: 1, zIndex: pi === cur ? 1 : 0 }
+  }
+  const fit = (pi: number) => {
+    const p = pi >= 0 ? lay.pieces[pi] : null
+    const c = p ? clipBySrc[p.seg.src] : undefined
+    const sameWay = (c?.orientation === "portrait") === (kind === "short")
+    return p?.seg.frame === "fill" || sameWay ? "object-cover" : "object-contain"
+  }
+
+  return (
+    <section className="flex flex-col gap-2 rounded-2xl bg-ink p-2 text-white">
+      <div className={`relative overflow-hidden rounded-xl bg-black [container-type:inline-size] ${box}`}>
+        {[0, 1].map((slot) => {
+          const pi = slots[slot]
+          const p = pi >= 0 ? lay.pieces[pi] : null
+          const style = layerStyle(pi)
+          if (p?.photo) {
+            const k = clamp((T0 - p.start) / Math.max(0.1, p.len), 0, 1)
+            return (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img key={slot} src={srcOf(pi) || undefined} alt="" className={`absolute inset-0 size-full ${fit(pi)}`}
+                style={{ ...style, transform: `${style.transform ?? ""} scale(${1 + 0.06 * k})` }} />
+            )
+          }
+          return <video key={slot} ref={vids[slot]} playsInline preload="auto" className={`absolute inset-0 size-full ${fit(pi)}`} style={style} />
+        })}
+        {texts.map((x) => (
+          <span key={`${x.a}`} className="absolute inset-x-4 top-[6%] z-10 text-center">
+            <span className="inline rounded-lg bg-[#18402a]/60 px-3 py-1 text-[clamp(14px,4.5cqw,28px)] font-extrabold [box-decoration-break:clone]" lang="ta">{x.text}</span>
+          </span>
+        ))}
+        {subs.slice(-1).map((x) => (
+          <span key={`${x.a}`} className="absolute inset-x-3 bottom-[8%] z-10 text-center text-[clamp(13px,4cqw,24px)] font-bold [text-shadow:0_0_4px_#000,0_0_8px_#000]" lang="ta">{x.text}</span>
+        ))}
+        {!lay.pieces.length && <span className="absolute inset-0 grid place-items-center text-sm text-white/70"><T>{"No pieces yet. Add one below."}</T></span>}
+      </div>
+      <audio ref={voiceEl} preload="auto" />
+      {musicUrl && <audio ref={musicEl} src={musicUrl} preload="auto" loop />}
+      <div className="flex items-center gap-2">
+        <button type="button" onClick={() => { clock.current.t = 0; setShownT(0); place(0, clock.current.playing); onTime(0, 0) }}
+          aria-label={t("Back to the start")} className="grid size-11 place-items-center rounded-xl bg-white/10"><SkipBack className="size-5" aria-hidden /></button>
+        <button type="button" onClick={toggle} aria-label={t(playing ? "Pause" : "Play the whole video")}
+          className="flex h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-brand font-bold">
+          {playing ? <Pause className="size-5" aria-hidden /> : <Play className="size-5" aria-hidden />} {t(playing ? "Pause" : "Play the whole video")}
+        </button>
+        <span className="w-24 shrink-0 text-right text-sm tabular-nums">{mmss(T0)} / {mmss(lay.total)}</span>
+      </div>
+      {voices.missing > 0 && (
+        <button type="button" disabled={voicing} onClick={voiceAll}
+          className="flex min-h-10 items-center justify-center gap-2 rounded-xl border border-white/30 text-sm font-semibold disabled:opacity-60">
+          <Wand2 className="size-4" aria-hidden /> {voicing ? t("The laptop is voicing the lines…") : t("{n} line(s) not voiced yet: voice them on the laptop", { n: voices.missing })}
+        </button>
+      )}
+      <p className="text-center text-xs text-white/70"><T>{"A quick preview from the small copies. The draft is the exact result (steadying, colour, sound levels)."}</T></p>
+    </section>
+  )
+}

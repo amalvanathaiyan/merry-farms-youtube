@@ -238,9 +238,46 @@ def do_voice(link: Link, job: dict, cfg: dict, progress) -> str:
     mp3, secs = make_video.voice_line(text, {"name": params.get("voice", "pallavi"), "rate": params.get("rate", "+0%")}, work)
     name = f"episodes/{job['episode']}/voice/{mp3.name}"
     link.put_file(mp3, name)
+    remember_voices(link, job["episode"], {mp3.name: round(secs, 2)})
     job["voice_file"] = name
     job["voice_seconds"] = round(secs, 2)
     return f"{secs:.1f} s of voice"
+
+
+def remember_voices(link: Link, ep: str, add: dict) -> None:
+    """episodes/<id>/voice/index.json: every voiced line's file and length, for the editor's whole-video preview."""
+    index = link.read_json(f"episodes/{ep}/voice/index.json", {}) or {}
+    index.update(add)
+    link.write_json(f"episodes/{ep}/voice/index.json", index)
+
+
+def do_voice_all(link: Link, job: dict, cfg: dict, progress) -> str:
+    """voice_all: voice every written line of the video (the app's voice) that is not voiced yet, so the editor can
+    play the whole video with its voices before any build."""
+    import make_video
+    ep = job["episode"]
+    edit = link.read_json(f"episodes/{ep}/edit.json") or {}
+    voice = edit.get("voice") or {}
+    index = link.read_json(f"episodes/{ep}/voice/index.json", {}) or {}
+    lines = []
+    for kind in ("long", "short"):
+        for seg in (edit.get(kind) or {}).get("segments", []):
+            line = (seg.get("line") or "").strip()
+            if line and seg.get("voice_src") != "none" and line not in lines:
+                lines.append(line)
+    work = HOME / "voices-lines"
+    work.mkdir(parents=True, exist_ok=True)
+    made = {}
+    for n, line in enumerate(lines, 1):
+        progress(f"voicing line {n} of {len(lines)}")
+        mp3, secs = make_video.voice_line(line, voice, work)
+        if mp3.name in index:
+            continue
+        link.put_file(mp3, f"episodes/{ep}/voice/{mp3.name}")
+        made[mp3.name] = round(secs, 2)
+    if made:
+        remember_voices(link, ep, made)
+    return f"{len(made)} line(s) voiced, {len(lines) - len(made)} already were"
 
 
 FOOTER = "© {year} Merry Frames. All rights reserved. Please do not re-upload."
@@ -1278,7 +1315,8 @@ HANDLERS = {"scan": lambda link, job, cfg, progress: do_scan(link, job, cfg), "b
             "archive": do_archive, "voice": do_voice,
             "publish": do_publish, "unpublish": do_unpublish, "remove": do_remove, "music": do_music, "review": do_review, "youtube": do_youtube, "art": do_art, "transcribe": do_transcribe, "move_files": do_move_files,
             "backup": do_backup, "make_short": do_make_short,
-            "captions": do_captions, "usage": do_usage}
+            "captions": do_captions, "usage": do_usage,
+            "voice_all": do_voice_all}
 
 
 BASE_HOME = HOME

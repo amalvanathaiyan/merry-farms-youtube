@@ -14,6 +14,9 @@ import { useEffect, useMemo, useRef, useState } from "react"
 import { useToast } from "@/components/toast"
 import { useJson, useLink } from "@/lib/app-context"
 import { newJob, type Job } from "@/lib/link"
+import { Timeline } from "@/components/editor/timeline"
+import { useVoices, WholePlayer } from "@/components/editor/whole-player"
+import { layout } from "@/lib/edit-layout"
 import type { ClipInfo, ClipsFile, Edit, EpisodeInfo, Mix, Said, Segment } from "@/lib/types"
 
 type Kind = "long" | "short"
@@ -66,10 +69,14 @@ export default function EditorPage() {
   }, [])
   const [kind, setKind] = useState<Kind | null>(null)
   const k: Kind = kind ?? (edit?.long ? "long" : "short")
-  const segs = edit?.[k]?.segments ?? []
+  const segs = useMemo(() => edit?.[k]?.segments ?? [], [edit, k])
   const [sel, setSel] = useState(0)
   const seg = segs[Math.min(sel, Math.max(0, segs.length - 1))]
   const [busy, setBusy] = useState(false)
+  const [mode, setMode] = useState<"whole" | "piece">("whole")
+  const [time, setTime] = useState(0)
+  const voices = useVoices(id, edit, segs)
+  const lay = useMemo(() => layout(segs, k, voices.seconds, edit ?? undefined), [segs, k, voices.seconds, edit])
 
   const clipBySrc = useMemo(() => {
     const m: Record<string, ClipInfo> = {}
@@ -117,7 +124,7 @@ export default function EditorPage() {
     )
   }
   if (!edit || !info) return <p className="text-muted"><T>{"Loading…"}</T></p>
-  const total = segs.reduce((t, s) => t + Math.max((s.out - s.in) / (s.speed || 1), words(s.line) / WORDS_PER_SECOND + 0.65), 0)
+  const total = lay.total
 
   return (
     <div className="flex flex-col gap-3">
@@ -145,41 +152,40 @@ export default function EditorPage() {
       )}
       {draft && edit.long && !edit.short && <p className="-mt-2 text-center text-xs text-muted"><T>{"Save first, then make the Short."}</T></p>}
 
-      {seg ? <Player seg={seg} clip={clipBySrc[seg.src]} k={k}
+      <div className="grid grid-cols-2 gap-1 rounded-2xl bg-white p-1" role="tablist">
+        {(["whole", "piece"] as const).map((m) => (
+          <button key={m} type="button" role="tab" aria-selected={mode === m} onClick={() => setMode(m)}
+            className={`rounded-xl py-2 text-sm font-semibold ${mode === m ? "bg-ink text-white" : "text-muted"}`}>
+            {t(m === "whole" ? "Whole video" : "This piece (frame by frame)")}
+          </button>
+        ))}
+      </div>
+
+      {mode === "whole" && <WholePlayer id={id} edit={edit} kind={k} lay={lay} clipBySrc={clipBySrc} voices={voices}
+        time={time} onTime={(tt, piece) => { setTime(tt); if (piece >= 0 && piece !== sel) setSel(piece) }} />}
+      {mode === "piece" && (seg ? <Player seg={seg} clip={clipBySrc[seg.src]} k={k}
         onIn={(t) => setSeg({ in: t })} onOut={(t) => setSeg({ out: t })}
         onSplit={(t) => {
           if (t <= seg.in + 0.5 || t >= seg.out - 0.5) { toast("Move inside the piece to split it", "info"); return }
           change((s) => [...s.slice(0, sel), { ...seg, out: round(t) }, { ...seg, in: round(t), line: "", text: "" }, ...s.slice(sel + 1)])
           toast("Split in two")
         }} />
-        : <p className="rounded-2xl border border-dashed border-line p-6 text-center text-muted"><T>{"No pieces yet. Add one below."}</T></p>}
+        : <p className="rounded-2xl border border-dashed border-line p-6 text-center text-muted"><T>{"No pieces yet. Add one below."}</T></p>)}
 
-      {/* timeline: one block per piece, as wide as it is long */}
       <div className="flex items-center justify-between px-1 text-sm">
         <b>{segs.length} piece{segs.length === 1 ? "" : "s"}</b><span className={k === "short" && total > 60 ? "font-semibold text-amber-700" : "text-muted"}>about {Math.round(total)} s{k === "short" && total > 60 ? " (over a minute)" : ""}</span>
       </div>
-      <div className="flex gap-1.5 overflow-x-auto pb-2" role="listbox" aria-label="Pieces">
-        {segs.map((s, i) => {
-          const len = (s.out - s.in) / (s.speed || 1)
-          return (
-            <button key={i} type="button" role="option" aria-selected={i === sel} onClick={() => setSel(i)}
-              style={{ width: `${Math.max(64, Math.min(220, len * 12))}px` }}
-              className={`relative h-16 shrink-0 overflow-hidden rounded-xl border-2 text-left ${i === sel ? "border-brand" : "border-line"}`}>
-              <Thumb clip={clipBySrc[s.src]} />
-              <span className="absolute inset-x-0 bottom-0 flex justify-between bg-black/55 px-1.5 text-xs font-semibold text-white">
-                <span>{i > 0 && s.transition && s.transition !== "cut" ? "⟩ " : ""}{i + 1}{clipBySrc[s.src]?.kind === "photo" ? " 📷" : ""}{s.rec ? " 🎙" : s.line ? " 🗣" : ""}{s.text ? " T" : ""}</span><span>{len.toFixed(1)}s</span>
-              </span>
-            </button>
-          )
-        })}
+      {segs.length > 0 && <Timeline lay={lay} edit={edit} sel={sel} time={time} clipBySrc={clipBySrc}
+        onSel={setSel} onSeek={setTime}
+        onMove={(from, to) => { change((s) => { const b = [...s]; const [x] = b.splice(from, 1); b.splice(to, 0, x); return b }); setSel(to) }}
+        onTrim={(i, patch) => change((s) => s.map((x, j) => (j === i ? { ...x, ...patch } : x)))} />}
+      <div className="flex gap-1.5">
         <AddPiece clips={info.clips.map((src) => clipBySrc[src]).filter(Boolean)} library={clips?.days ?? {}} onAdd={(c) => {
           const secs = c.seconds ?? 5
           change((s) => [...s.slice(0, sel + 1), { src: c.src, in: 0, out: round(c.kind === "photo" ? 4 : Math.min(secs, 8)), line: "" }, ...s.slice(sel + 1)])
           setSel(segs.length ? sel + 1 : 0)
         }} />
       </div>
-
-      {segs.length > 0 && <Tracks segs={segs} edit={edit} sel={sel} onSel={setSel} />}
 
       {seg && (
         <section className="flex flex-col gap-3 rounded-2xl border-2 border-line bg-white p-3">
@@ -726,55 +732,6 @@ const swap = <X,>(a: X[], i: number, j: number) => { const b = [...a]; [b[i], b[
 
 /** Every sound track under the pictures, piece by piece, like a video editor's timeline: what plays where.
  * Original sound (shade = how loud), voice (app voice, my recording, or none), music (dips under a voice). */
-function Tracks({ segs, edit, sel, onSel }: { segs: Segment[]; edit: Edit; sel: number; onSel: (i: number) => void }) {
-  const { t } = useT()
-  const mix = edit.mix ?? {}
-  const music = !!edit.music?.track
-  const widths = segs.map((s) => Math.max(40, Math.min(200, ((s.out - s.in) / (s.speed || 1)) * 10)))
-  const rows: { name: string; cell: (s: Segment) => { bg: string; label: string; opacity?: number } }[] = [
-    { name: t("Pictures"), cell: (s) => ({ bg: "bg-slate-500", label: `${((s.out - s.in) / (s.speed || 1)).toFixed(1)}s${s.speed && s.speed !== 1 ? ` ${s.speed}×` : ""}` }) },
-    { name: t("Original sound"), cell: (s) => {
-      const v = (s.clip_volume ?? (s.line || s.rec ? 0.5 : 1)) * (mix.original ?? 1)
-      return { bg: "bg-emerald-600", label: v ? `${Math.round(v * 100)}%` : t("off"), opacity: v ? 0.35 + Math.min(1, v) * 0.65 : 0.12 }
-    } },
-    { name: t("Voice"), cell: (s) => {
-      const use = s.voice_src ?? (s.rec ? "recorded" : s.line?.trim() ? "app" : "none")
-      if (use === "recorded") return { bg: "bg-red-600", label: `🎙 ${Math.round((mix.recorded ?? 1) * 100)}%` }
-      if (use === "app") return { bg: "bg-sky-600", label: `🗣 ${Math.round((mix.voice ?? 1) * 100)}%` }
-      return { bg: "bg-transparent", label: "" }
-    } },
-    { name: t("Music"), cell: (s) => {
-      if (!music) return { bg: "bg-transparent", label: "" }
-      const under = (s.voice_src ?? (s.rec ? "recorded" : s.line?.trim() ? "app" : "none")) !== "none"
-      return { bg: "bg-violet-600", label: under ? t("lower") : "♪", opacity: under ? 0.45 : 1 }
-    } },
-  ]
-  return (
-    <section className="rounded-2xl border-2 border-line bg-white p-2" aria-label={t("Sound tracks")}>
-      <div className="flex gap-2 overflow-x-auto">
-        <div className="flex shrink-0 flex-col gap-1 text-xs font-semibold">
-          {rows.map((r) => <span key={r.name} className="flex h-7 items-center">{r.name}</span>)}
-        </div>
-        <div className="flex flex-col gap-1">
-          {rows.map((r) => (
-            <div key={r.name} className="flex h-7 gap-0.5">
-              {segs.map((s, i) => {
-                const c = r.cell(s)
-                return (
-                  <button key={i} type="button" onClick={() => onSel(i)} style={{ width: widths[i], opacity: c.opacity }}
-                    className={`shrink-0 truncate rounded px-1 text-left text-[11px] font-semibold text-white ${c.bg} ${i === sel ? "ring-2 ring-amber-400" : ""} ${c.bg === "bg-transparent" ? "border border-dashed border-line" : ""}`}>
-                    {c.label}
-                  </button>
-                )
-              })}
-            </div>
-          ))}
-        </div>
-      </div>
-    </section>
-  )
-}
-
 /** How loud each track is in the whole video (0–200%). */
 function MixPanel({ edit, onChange }: { edit: Edit; onChange: (m: Mix) => void }) {
   const { t } = useT()

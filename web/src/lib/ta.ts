@@ -788,4 +788,21 @@ export const TA: Record<string, string> = {
   "problem": "சிக்கல்",
   "checking": "சரிபார்க்கிறது",
   "to do": "செய்ய வேண்டியது",
+
+  // editor: whole video and timeline
+  "Whole video": "முழு வீடியோ",
+  "This piece (frame by frame)": "இந்தப் பகுதி (ஃப்ரேம் வாரியாக)",
+  "Timeline": "காலவரிசை",
+  "Zoom out": "சிறிதாக்கு",
+  "Zoom in": "பெரிதாக்கு",
+  "Text": "எழுத்து",
+  "Drag to trim the start": "தொடக்கத்தைக் குறைக்க இழுக்கவும்",
+  "Drag to trim the end": "முடிவைக் குறைக்க இழுக்கவும்",
+  "last picture held for the voice": "குரலுக்காகக் கடைசிப் படம் நிறுத்தி வைக்கப்பட்டது",
+  "length estimated until the line is voiced": "வரிக்குக் குரல் வரும் வரை நீளம் தோராயமானது",
+  "Back to the start": "தொடக்கத்துக்குத் திரும்பு",
+  "Play the whole video": "முழு வீடியோவை இயக்கு",
+  "The laptop is voicing the lines…": "லேப்டாப் வரிகளுக்குக் குரல் தருகிறது…",
+  "{n} line(s) not voiced yet: voice them on the laptop": "{n} வரி(கள்)க்கு இன்னும் குரல் இல்லை: லேப்டாப்பில் குரல் கொடு",
+  "A quick preview from the small copies. The draft is the exact result (steadying, colour, sound levels).": "சிறிய நகல்களிலிருந்து விரைவு முன்னோட்டம். சரியான முடிவு வரைவில்தான் (நிலைப்படுத்தல், நிறம், ஒலி அளவுகள்).",
 }

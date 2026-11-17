@@ -135,6 +135,15 @@ share of the free Supabase space, measured once a day. Then **More → Setup che
 (database rules, sign-in switch, online address, password and username, Google clients, connected channels, first
 upload), with tick boxes for what an app cannot see.
 
+**Editor, stronger (17 Nov, step 1 of 4):** the editor opens on the **whole video**, played in the browser straight
+from the edit (pieces back to back from the small copies, transitions, voices, recordings, music dipping under the
+voice, text on screen, subtitles), with no build. Under it a **timeline** to scale: play head, zoom, tracks for
+pictures (held last frames striped), voice, text/subtitles and music; drag a piece to reorder, drag the chosen
+piece's edges to trim. "Voice all lines" asks the laptop to voice every line once (worker `voice_all`,
+`episodes/<id>/voice/index.json`). The per-piece frame-by-frame player stays as the second tab. Next steps: titles and
+text (several, timed, placed, styled); look (colour, zoom/crop/pan, freeze frame); sound (fades, voice offset, music
+on part of the video).
+
 Built, not yet tried against YouTube: publishing (`tools/youtube.py`, worker publish/unpublish/remove, automatic
 sending of ready videos with a time). Needs `docs/setup-youtube.md` first.
 
