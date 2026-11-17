@@ -58,14 +58,46 @@ def pieces(a: dict, budget: float) -> list[tuple[float, float]]:
     if not chosen:  # nothing moves: the clip's best stretch
         b0, b1 = a["best"]
         chosen = [(float(b0), float(b1))]
-    chosen.sort()
-    merged = [chosen[0]]
-    for start, end in chosen[1:]:  # pieces less than a second apart become one
-        if start - merged[-1][1] < 1:
-            merged[-1] = (merged[-1][0], end)
+    return refine(a, chosen)
+
+
+SNAP = 0.7       # a boundary this close to a scene change moves onto it
+SPEECH_TAIL = 0.3  # a little of the pause after someone stops speaking
+JOIN_GAP = 1.5   # pieces closer than this become one
+MIN_KEEP = 2.0   # leftovers shorter than this are dropped (unless they are all there is)
+
+
+def refine(a: dict, chosen: list[tuple[float, float]]) -> list[tuple[float, float]]:
+    """Clean cuts, without AI: never in the middle of someone speaking (a piece grows to the whole sentence), on a scene
+    change when one is close, pieces close together joined, tiny leftovers dropped."""
+    secs = a["seconds"]
+    speech = [(float(s), float(e)) for s, e in a.get("speech", [])]
+    changes = [float(sc[0]) for sc in a.get("scenes", [])[1:]]
+    out = []
+    for x, y in sorted(chosen):
+        for s, e in speech:
+            if s < x < e:
+                x = s
+            if s < y < e:
+                y = min(secs, e + SPEECH_TAIL)
+        spoken = any(s < y and x < e for s, e in speech)
+        if not spoken:  # (a cut during speech stays at the sentence's edge)
+            near = [c for c in changes if abs(c - x) <= SNAP]
+            if near:
+                x = min(near, key=lambda c: abs(c - x))
+            near = [c for c in changes if abs(c - y) <= SNAP and c > x + 1]
+            if near:
+                y = min(near, key=lambda c: abs(c - y))
+        out.append((max(0.0, x), min(secs, y)))
+    out.sort()
+    merged = [out[0]]
+    for x, y in out[1:]:
+        if x - merged[-1][1] < JOIN_GAP:
+            merged[-1] = (merged[-1][0], max(merged[-1][1], y))
         else:
-            merged.append((start, end))
-    return [(round(x, 2), round(min(y, secs), 2)) for x, y in merged]
+            merged.append((x, y))
+    kept = [p for p in merged if p[1] - p[0] >= MIN_KEEP] or [max(merged, key=lambda p: p[1] - p[0])]
+    return [(round(x, 2), round(y, 2)) for x, y in kept]
 
 
 def usable(a: dict) -> float:
