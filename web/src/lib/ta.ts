@@ -878,4 +878,5 @@ export const TA: Record<string, string> = {
   "Two seconds around the play head now play at half speed": "இயக்கும் இடத்தைச் சுற்றி இரண்டு வினாடிகள் இப்போது பாதி வேகத்தில்",
   "Style copied: choose pieces and paste it": "பாணி நகலெடுக்கப்பட்டது: பகுதிகளைத் தேர்ந்து ஒட்டுங்கள்",
   "Style “{name}” saved for every video": "“{name}” பாணி எல்லா வீடியோக்களுக்கும் சேமிக்கப்பட்டது",
+  "Loading the video…": "வீடியோ ஏற்றுகிறது…",
 }

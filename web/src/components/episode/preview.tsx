@@ -19,20 +19,23 @@ export function PreviewCard({ id, status }: { id: string; status: Status }) {
   const [build] = useJson<Build>(`${base}/build.json`)
   const [notesFile, reloadNotes] = useJson<{ notes: FeedbackNote[] }>(`${base}/feedback.json`)
   const [urls, setUrls] = useState<Record<string, string>>({})
-  const [tab, setTab] = useState<string>("")
+  const [chosen, setTab] = useState<string>("")
   const [note, setNote] = useState("")
   const video = useRef<HTMLVideoElement>(null)
 
   const previews = (build?.files ?? []).filter((f) => f.endsWith("-preview.mp4"))
+  const tab = chosen && previews.includes(chosen) ? chosen : previews[0] ?? "" // the first channel's until one is chosen
   const thumbs = (build?.files ?? []).filter((f) => f.endsWith("-thumbnail.png"))
   useEffect(() => {
     if (!build) return
-    ;(async () => {
-      const out: Record<string, string> = {}
-      for (const f of build.files) out[f] = `${await link.fileUrl(`${base}/out/${f}`)}${link.kind === "local" ? `?v=${build.version}` : ""}`
-      setUrls(out)
-      setTab((t) => t || build.files.find((f) => f.endsWith("-preview.mp4")) || "")
-    })()
+    let gone = false
+    // every file at once, each shown as soon as its address is ready (the chosen video first)
+    for (const f of build.files) {
+      link.fileUrl(`${base}/out/${f}`).then((u) => {
+        if (!gone) setUrls((all) => ({ ...all, [f]: u ? `${u}${link.kind === "local" ? `?v=${build.version}` : ""}` : "" }))
+      }).catch(() => { if (!gone) setUrls((all) => ({ ...all, [f]: "" })) })
+    }
+    return () => { gone = true }
   }, [build, link, base])
 
   if (!build) {
@@ -81,6 +84,11 @@ export function PreviewCard({ id, status }: { id: string; status: Status }) {
       {tab && urls[tab] && (
         <video ref={video} key={urls[tab]} src={urls[tab]} controls playsInline
           className={`mx-auto rounded-xl bg-black ${kind === "short" ? "max-h-[70vh]" : "w-full"}`} />
+      )}
+      {tab && urls[tab] === undefined && (
+        <div className="flex aspect-video flex-col items-center justify-center gap-2 rounded-xl bg-ink text-sm text-white/80">
+          <span className="size-8 animate-spin rounded-full border-4 border-white/20 border-t-white" /><T>{"Loading the video…"}</T>
+        </div>
       )}
       {tab && urls[tab] === "" && (
         <p className="rounded-xl bg-amber-50 p-4 text-center text-sm text-amber-900"><T>{"This draft is kept on the laptop. Open the app on that laptop to watch it, or switch on small copies for phones in Settings."}</T></p>

@@ -53,14 +53,15 @@ export async function keptUrl(name: string, size: number | undefined, signed: ()
   try {
     const cache = await caches.open(CACHE)
     const key = `/kept/${encodeURIComponent(id)}`
-    let hit = await cache.match(key)
+    const hit = await cache.match(key)
     if (!hit) {
+      // the first time: play straight from Supabase at once, and keep a copy for next time in the background
+      // (waiting for the whole file before showing anything made the player look stuck on slower connections)
       const url = await signed()
-      if (!url) return ""
-      const r = await fetch(url)
-      if (!r.ok) return url
-      await cache.put(key, r.clone())
-      hit = r
+      if (url) {
+        void fetch(url).then((r) => (r.ok ? cache.put(key, r) : undefined)).catch(() => {})
+      }
+      return url
     }
     const blob = await hit.blob()
     const obj = URL.createObjectURL(blob)
