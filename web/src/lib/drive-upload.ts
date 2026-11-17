@@ -5,6 +5,8 @@
  * (docs/setup-drive-upload.md). Nothing goes through Supabase. */
 
 export const CLIENT_ID = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID ?? ""
+let clientId = CLIENT_ID // or the one a laptop shares (lib/google-client.ts)
+export const setClientId = (id: string) => { if (id) clientId = id }
 const SCOPE = "https://www.googleapis.com/auth/drive"
 const FOLDER = "Merry-Farms-Clips"
 const DIR = "application/vnd.google-apps.folder"
@@ -37,7 +39,7 @@ export async function signIn(): Promise<void> {
   await loadScript()
   await new Promise<void>((ok, fail) => {
     const client = window.google!.accounts.oauth2.initTokenClient({
-      client_id: CLIENT_ID, scope: SCOPE,
+      client_id: clientId, scope: SCOPE,
       callback: (r) => {
         if (!r.access_token) return fail(new Error(r.error ?? "not signed in"))
         token = r.access_token

@@ -36,25 +36,16 @@ Supabase → project "Merry Farms Studio" → **SQL editor**:
 3. Check: sign out, then sign in on the first tab with your username and password, on the laptop and the phone.
 4. Optional: **Add a family member** (Family ID, name, role, first password); they use the **Family ID** tab.
 
-## 5. Google Cloud: YouTube and Drive (20 minutes)
+## 5. Google Cloud: YouTube and Drive (about 15 minutes, once for all channels)
 
-One Google Cloud project (console.cloud.google.com):
+Follow "The short way" at the top of `docs/setup-youtube.md`: enable the two APIs, branding + scopes + publish, then
+**one Web application client** with the Vercel address as JavaScript origin and `…/connect` as redirect URI, and
+**Download JSON** on Amal-PC. The laptop takes it from Downloads by itself; nothing goes into Vercel.
 
-1. **APIs & Services → Library:** enable **YouTube Data API v3** and **Google Drive API**.
-2. **Google Auth Platform → Branding:** app name "Merry Frames Studio". **Audience:** add as Test users the Google
-   accounts that own the channels (and the Merry Farms account for Drive).
-3. **Clients → Create client → Desktop app** → download the JSON → save it on Amal-PC as
-   `%LOCALAPPDATA%\MerryFarmsWorker\youtube-client.json` (details: `docs/setup-youtube.md`).
-4. **Clients → Create client → Web application**, JavaScript origins: the Vercel address and `http://localhost:3000`.
-   Copy its Client ID into Vercel as `NEXT_PUBLIC_GOOGLE_CLIENT_ID`, then **Redeploy** (details:
-   `docs/setup-drive-upload.md`).
-5. Data access (scopes): `youtube.upload`, `youtube.force-ssl` and `drive`.
+## 6. Connect the channels (2 minutes each, from any phone or computer)
 
-## 6. Connect the channels (5 minutes, at Amal-PC)
-
-In the app: More → **Channels** → for Merry Farms, **Connect** on Amal-PC → sign in with that channel's Google
-account in the browser that opens on the laptop. Then the same for NivaJoyNithin. Then **Test**: the channel's name,
-subscribers and videos appear.
+In the app: More → **Channels** → **Connect** → sign in with the channel's Google account → **Allow**. The laptop
+(on) finishes it; then **Test** shows the channel's name, subscribers and videos.
 
 ## 7. YouTube Studio (5 minutes)
 

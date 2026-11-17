@@ -9,13 +9,14 @@ import { laptopOn, useLaptops } from "@/components/shell"
 import { useToast } from "@/components/toast"
 import { useApp, useJson, useLink } from "@/lib/app-context"
 import { useChannels } from "@/lib/channels"
-import { CLIENT_ID } from "@/lib/drive-upload"
 import { clearKept, keptBytes } from "@/lib/file-access"
+import { useGoogleClient } from "@/lib/google-client"
 import { T, useT } from "@/lib/i18n"
 import { newJob } from "@/lib/link"
 import { VOICES, type Settings } from "@/lib/types"
 
 export default function SettingsPage() {
+  const { id: CLIENT_ID } = useGoogleClient()
   const link = useLink()
   const toast = useToast()
   const { t } = useT()

@@ -879,4 +879,19 @@ export const TA: Record<string, string> = {
   "Style copied: choose pieces and paste it": "பாணி நகலெடுக்கப்பட்டது: பகுதிகளைத் தேர்ந்து ஒட்டுங்கள்",
   "Style “{name}” saved for every video": "“{name}” பாணி எல்லா வீடியோக்களுக்கும் சேமிக்கப்பட்டது",
   "Loading the video…": "வீடியோ ஏற்றுகிறது…",
+
+  // connecting YouTube from the app
+  "Connect YouTube": "YouTube-ஐ இணை",
+  "Google's sign-in was cancelled, so nothing changed.": "Google உள்நுழைவு ரத்து செய்யப்பட்டது, எதுவும் மாறவில்லை.",
+  "This sign-in did not start here, or took too long. Press Connect again.": "இந்த உள்நுழைவு இங்கே தொடங்கவில்லை, அல்லது அதிக நேரம் ஆனது. மீண்டும் இணை அழுத்துங்கள்.",
+  "{laptop} is finishing the connection…": "{laptop} இணைப்பை முடிக்கிறது…",
+  "The laptop could not finish it.": "லேப்டாப்பால் அதை முடிக்க முடியவில்லை.",
+  "{laptop} did not answer: is it on? Press Connect again when it is.": "{laptop} பதில் தரவில்லை: இயங்குகிறதா? இயங்கும்போது மீண்டும் இணை அழுத்துங்கள்.",
+  "Back to Channels": "சேனல்களுக்குத் திரும்பு",
+  "Connect opens Google's sign-in here: sign in with the Google account that owns the channel and allow it. The laptop keeps the access; it must be on.": "இணை அழுத்தினால் Google உள்நுழைவு இங்கேயே திறக்கும்: சேனலின் உரிமையாளர் Google கணக்கில் உள்நுழைந்து அனுமதியுங்கள். அணுகலை லேப்டாப் வைத்திருக்கும்; அது இயங்க வேண்டும்.",
+  "Connecting needs the Google Cloud client file on that laptop first: press Download JSON on the client in Google Cloud and the laptop takes it from Downloads by itself (docs/setup-youtube.md).": "இணைக்க முதலில் அந்த லேப்டாப்பில் Google Cloud client கோப்பு வேண்டும்: Google Cloud-இல் client-இன் Download JSON அழுத்துங்கள், லேப்டாப் Downloads-இலிருந்து தானே எடுத்துக்கொள்ளும் (docs/setup-youtube.md).",
+  "Google client file on the laptop (taken from Downloads by itself)": "லேப்டாப்பில் Google client கோப்பு (Downloads-இலிருந்து தானே எடுக்கப்படும்)",
+  "In Google Cloud press Download JSON on the Web application client; the laptop picks it up within a minute.": "Google Cloud-இல் Web application client-இன் Download JSON அழுத்துங்கள்; லேப்டாப் ஒரு நிமிடத்தில் எடுத்துக்கொள்ளும்.",
+  "A Web application client (for connecting from the app and Drive uploads)": "ஒரு Web application client (செயலியிலிருந்து இணைக்கவும் Drive பதிவேற்றத்துக்கும்)",
+  "The laptop has an older Desktop app client: make a Web application client and download its JSON.": "லேப்டாப்பில் பழைய Desktop app client உள்ளது: Web application client உருவாக்கி அதன் JSON-ஐப் பதிவிறக்குங்கள்.",
 }

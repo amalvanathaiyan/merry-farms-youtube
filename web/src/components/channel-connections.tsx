@@ -1,11 +1,14 @@
 "use client"
-/* One channel's YouTube connection on every laptop: test it, connect it (Google's sign-in opens in that laptop's
- * browser, so someone must be at the laptop) or disconnect it. Results come back in youtube-status.json. */
+/* One channel's YouTube connection on every laptop: test it, connect it, or disconnect it. Connecting happens right
+ * here, on this phone or computer: Google's sign-in opens, the channel's owner allows it, and the laptop finishes it
+ * (app/connect). With only an older "Desktop app" client on the laptop, the sign-in opens in the laptop's browser
+ * instead. Results come back in youtube-status.json. */
 import { Link2, Link2Off, PlugZap } from "lucide-react"
 import { useState } from "react"
 import { laptopOn, useLaptops } from "@/components/shell"
 import { useToast } from "@/components/toast"
 import { useJson, useLink } from "@/lib/app-context"
+import { startYouTubeConnect, useGoogleClient } from "@/lib/google-client"
 import type { Channel } from "@/lib/channels"
 import { T, useT } from "@/lib/i18n"
 import { newJob } from "@/lib/link"
@@ -25,8 +28,10 @@ export function ChannelConnections({ channel }: { channel: Channel }) {
   const laptops = useLaptops()
   const [status] = useJson<Status>("youtube-status.json")
   const [asked, setAsked] = useState("")
+  const google = useGoogleClient()
 
   const ask = async (laptop: string, action: "test" | "connect" | "disconnect") => {
+    if (action === "connect" && google.web) return startYouTubeConnect(google.id, channel.id, laptop) // here, on this device
     await newJob(link, "_app", "youtube", { channel: channel.id, action, laptop })
     setAsked(`${laptop}:${action}`)
     toast(t(action === "connect" ? "Google's sign-in opens on {laptop}: choose {name}'s account there" : "Asked {laptop}; the answer appears here in a moment",
@@ -66,7 +71,9 @@ export function ChannelConnections({ channel }: { channel: Channel }) {
           </div>
         )
       })}
-      <p className="text-xs text-muted"><T>{"Connecting needs the Google Cloud client file on that laptop first (docs/setup-youtube.md). Sign in with the Google account that owns the channel."}</T></p>
+      <p className="text-xs text-muted">{google.web
+        ? t("Connect opens Google's sign-in here: sign in with the Google account that owns the channel and allow it. The laptop keeps the access; it must be on.")
+        : t("Connecting needs the Google Cloud client file on that laptop first: press Download JSON on the client in Google Cloud and the laptop takes it from Downloads by itself (docs/setup-youtube.md).")}</p>
     </div>
   )
 }

@@ -7,7 +7,8 @@ import { AddVideos } from "@/components/add-videos"
 import { SectionHeader } from "@/components/section-header"
 import { useToast } from "@/components/toast"
 import { useLink } from "@/lib/app-context"
-import { CLIENT_ID, dayFromName, signIn, signedIn, uploadToDrive, ymd } from "@/lib/drive-upload"
+import { dayFromName, signIn, signedIn, uploadToDrive, ymd } from "@/lib/drive-upload"
+import { useGoogleClient } from "@/lib/google-client"
 import { T, useT } from "@/lib/i18n"
 import { newJob } from "@/lib/link"
 
@@ -17,6 +18,7 @@ const size = (b: number) => (b > 1e9 ? `${(b / 1e9).toFixed(1)} GB` : `${Math.ma
 const dayLabel = (d: string) => `${d.slice(6, 8)}-${d.slice(4, 6)}-${d.slice(0, 4)}`
 
 export default function AddClipsPage() {
+  const { id: CLIENT_ID } = useGoogleClient()
   const link = useLink()
   const toast = useToast()
   const { t } = useT()

@@ -34,7 +34,9 @@ export interface Laptop {
   claude?: boolean
   clips_folder?: string
   youtube?: string[] // channels this laptop can publish to
-  youtube_client?: boolean // the Google Cloud "Desktop app" client file is on this laptop (setup step 5)
+  youtube_client?: boolean // the Google Cloud client file is on this laptop (setup step 5)
+  google_client_id?: string // that client's public id (never its secret)
+  google_client_kind?: "web" | "desktop"
 }
 
 export interface Segment {

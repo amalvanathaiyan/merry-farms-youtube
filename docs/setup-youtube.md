@@ -3,6 +3,32 @@
 Once, about 20 minutes. Free (YouTube Data API v3, 10,000 units a day: about two videos a day on both channels).
 After this, a video marked ready with a time in the Upload list is sent by the laptop by itself.
 
+## The short way (17 Nov 2026): one client, nothing copied by hand, channels connected from the app
+
+**Once, in Google Cloud** (console.cloud.google.com, a private window signed in only as **merryfarms4u@gmail.com**,
+project **Merry Farms Studio**):
+
+1. **APIs & Services → Library**: enable **YouTube Data API v3** and **Google Drive API**.
+2. **Google Auth Platform → Branding**: app name **Merry Frames Studio**, support email merryfarms4u@gmail.com.
+   **Data access → Add or remove scopes**: `…/auth/youtube.upload`, `…/auth/youtube.force-ssl` and `…/auth/drive`.
+   **Audience → Publish app** ("In production"; in "Testing" Google signs the laptop out after 7 days).
+3. **Clients → + Create client → Web application**, name **Merry Frames Studio**:
+   * Authorised JavaScript origins: `https://merry-frames-studio.vercel.app` and `http://localhost:3000`
+   * Authorised redirect URIs: `https://merry-frames-studio.vercel.app/connect` and `http://localhost:3000/connect`
+   * **Create**, then **Download JSON**, on Amal-PC.
+
+That is all. The laptop takes the downloaded file from the Downloads folder by itself within a minute (never put it
+in git or chat; it may be deleted from Downloads afterwards), and shares only the client's public id with the app,
+so nothing is set in Vercel and nothing is redeployed. More → Setup checklist ticks both Google lines.
+
+**Each channel, by its owner, from any phone or computer:** in the app, More → **Channels** → the channel →
+**Connect**. Google's sign-in opens; sign in with the account that owns the channel, choose the channel, **Allow**.
+(Google says "hasn't verified this app": **Advanced → Go to Merry Frames Studio**; that is only about Google's
+review of our private app.) The app comes back to its Connect page and the laptop finishes the connection and tests
+it; the laptop must be on. The access is kept on the laptop only.
+
+The older way below (a "Desktop app" client copied by hand, connecting at the laptop) still works.
+
 ## 1. Turn on the YouTube API (Google Cloud, Merry Farms account)
 
 1. https://console.cloud.google.com, signed in as **merryfarms4u@gmail.com**, project **Merry Farms Studio**

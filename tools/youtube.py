@@ -4,7 +4,13 @@
     PY tools/youtube.py connect nivajoynithin     Google account, choose the channel, allow (docs/setup-youtube.md)
     PY tools/youtube.py status                    which channels are connected
 
-The Google Cloud OAuth client (type "Desktop app") is read from %LOCALAPPDATA%\\MerryFarmsWorker\\youtube-client.json.
+The Google Cloud OAuth client is read from %LOCALAPPDATA%\\MerryFarmsWorker\\youtube-client.json: a "Web application"
+client (one client for everything: connecting channels from the app, and Drive uploads from phones) or the older
+"Desktop app" one. It need not be copied there by hand: the laptop picks up the newest client_secret_*.json from the
+Downloads folder (what Google Cloud's "Download JSON" saves) by itself (install_client_download).
+
+Connecting from the app (any phone or computer): the owner signs in to Google on the app's /connect page; the one-time
+code reaches this laptop as a job and exchange() turns it into the lasting access, kept here only.
 Each channel's refresh token is kept on this laptop only, encrypted for this Windows user (DPAPI), in
 %LOCALAPPDATA%\\MerryFarmsWorker\\youtube\\<channel>.json. Used by the worker's `publish`, `unpublish` and `remove`
 jobs. Quota (free 10,000 units a day per Cloud project): an upload 1,600, a thumbnail 50, captions 400, a playlist
@@ -34,6 +40,7 @@ HOME = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "MerryFarmsWorker"
 CLIENT = HOME / "youtube-client.json"
 TOKENS = HOME / "youtube"
 SCOPES = ["https://www.googleapis.com/auth/youtube.upload", "https://www.googleapis.com/auth/youtube.force-ssl"]
+DOWNLOADS = [Path.home() / "Downloads", Path.home() / "OneDrive" / "Downloads"]
 import channels as _channels  # noqa: E402
 CHANNELS = {c["id"]: c["name"] for c in _channels.load()}  # id → name, from channels.json
 API = "https://www.googleapis.com/youtube/v3"
@@ -44,9 +51,44 @@ class YouTubeError(RuntimeError):
     pass
 
 
+def install_client_download() -> bool:
+    """Take the newest Google Cloud client file from Downloads (client_secret_<id>.apps.googleusercontent.com.json)
+    when this laptop has none yet, or when a newer one was downloaded. Returns whether one was installed."""
+    found = sorted((f for d in DOWNLOADS if d.exists() for f in d.glob("client_secret_*.json")), key=lambda f: f.stat().st_mtime)
+    if not found:
+        return False
+    newest = found[-1]
+    if CLIENT.exists() and CLIENT.stat().st_mtime >= newest.stat().st_mtime:
+        return False
+    try:
+        data = json.loads(newest.read_text(encoding="utf-8"))
+    except Exception:
+        return False
+    c = data.get("web") or data.get("installed")
+    if not c or not c.get("client_id") or not c.get("client_secret"):
+        return False
+    HOME.mkdir(parents=True, exist_ok=True)
+    CLIENT.write_text(json.dumps(data), encoding="utf-8")
+    return True
+
+
+def client_info() -> dict:
+    """What the app may know about the client: its public id and type (never the secret)."""
+    if not CLIENT.exists():
+        install_client_download()
+    if not CLIENT.exists():
+        return {}
+    data = json.loads(CLIENT.read_text(encoding="utf-8"))
+    kind = "web" if "web" in data else "desktop"
+    c = data.get("web") or data.get("installed") or {}
+    return {"client_id": c.get("client_id", ""), "kind": kind, "redirects": c.get("redirect_uris", [])}
+
+
 def _client() -> dict:
     if not CLIENT.exists():
-        raise YouTubeError(f"No Google Cloud client yet: put the Desktop-app client JSON at {CLIENT} (docs/setup-youtube.md)")
+        install_client_download()
+    if not CLIENT.exists():
+        raise YouTubeError("No Google Cloud client on this laptop yet: in Google Cloud press Download JSON on the client (docs/setup-youtube.md)")
     data = json.loads(CLIENT.read_text(encoding="utf-8"))
     return data.get("installed") or data.get("web") or data
 
@@ -95,8 +137,14 @@ def connect(channel: str) -> str:
     server.server_close()
     if got.get("state") != state or "code" not in got:
         raise YouTubeError(f"sign-in not finished: {got.get('error', 'no answer within 5 minutes')}")
+    return exchange(channel, got["code"], redirect)
+
+
+def exchange(channel: str, code: str, redirect: str) -> str:
+    """The one-time code from Google's sign-in → the lasting access for the channel, kept on this laptop (DPAPI)."""
+    c = _client()
     tok = _post_form("https://oauth2.googleapis.com/token", {
-        "code": got["code"], "client_id": c["client_id"], "client_secret": c.get("client_secret", ""),
+        "code": code, "client_id": c["client_id"], "client_secret": c.get("client_secret", ""),
         "redirect_uri": redirect, "grant_type": "authorization_code"})
     if "refresh_token" not in tok:
         raise YouTubeError("Google gave no refresh token; remove the app's access in the Google account and try again")

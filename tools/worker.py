@@ -1070,6 +1070,8 @@ def do_youtube(link: Link, job: dict, cfg: dict, progress) -> str:
     """youtube channel=<id> action=test|connect|disconnect, on one laptop (params.laptop).
     test: ask YouTube for the channel's name and numbers with this laptop's saved access.
     connect: open Google's sign-in in this laptop's browser (someone must be at the laptop) and keep the access.
+    exchange code=<one-time code> redirect=<the app's /connect address>: finish a connection made in the app on any
+    phone or computer (the owner signed in there); the code is wiped from the job straight away.
     disconnect: forget this laptop's access for the channel.
     The result goes to youtube-status.json (per channel, per laptop) for the Channels page."""
     import youtube
@@ -1088,6 +1090,14 @@ def do_youtube(link: Link, job: dict, cfg: dict, progress) -> str:
             if action == "connect":
                 progress("Google's sign-in is open in this laptop's browser: choose the channel's account")
                 youtube.connect(ch)
+            elif action == "exchange":
+                code, redirect = p.get("code", ""), p.get("redirect", "")
+                job["params"] = {k: v for k, v in p.items() if k != "code"}  # used once; not left in the link
+                link.update_job(job)
+                if not code or not redirect:
+                    raise RuntimeError("the sign-in did not come back complete; press Connect again")
+                progress("finishing the connection")
+                youtube.exchange(ch, code, redirect)
             yt = youtube.YouTube(ch)
             d = yt.get("channels", {"part": "snippet,statistics", "mine": "true"})
             item = (d.get("items") or [{}])[0]
@@ -1379,10 +1389,11 @@ class Worker:
             j = self.job
             try:
                 import youtube
-                has_client = youtube.CLIENT.exists()
+                client = youtube.client_info()
+                has_client = bool(client)
                 yt = sorted(youtube.connected())
             except Exception:
-                yt, has_client = [], False
+                yt, has_client, client = [], False, {}
             import tenants
             for t in self.tenants:
                 tl = tenants.PrefixLink(self.base, t)
@@ -1391,7 +1402,8 @@ class Worker:
                              computer=platform.node(), claude=shutil.which("claude") is not None,
                              clips_folder=str(clips.clips_dir() or ""), inbox=str(clips.INBOX),
                              shared_library=clips._library() != clips.LOCAL_LIBRARY, youtube=yt,
-                             youtube_client=has_client,
+                             youtube_client=has_client, google_client_id=client.get("client_id", ""),
+                             google_client_kind=client.get("kind", ""),
                              tenants=self.tenants if t == tenants.TENANT1 else [t],
                              files_port=getattr(self, "files_port", None), files_key=getattr(self, "files_key", None))
             if j:

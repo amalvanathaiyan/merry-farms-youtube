@@ -11,7 +11,7 @@ import { laptopOn, useLaptops } from "@/components/shell"
 import { useVideos } from "@/components/videos"
 import { useApp, useJson } from "@/lib/app-context"
 import { useChannels } from "@/lib/channels"
-import { CLIENT_ID } from "@/lib/drive-upload"
+import { useGoogleClient } from "@/lib/google-client"
 import { T, useT } from "@/lib/i18n"
 import { supabase } from "@/lib/link-supabase"
 
@@ -39,6 +39,7 @@ export default function SetupPage() {
   const { base, portalAdmin, user } = useApp()
   const { t } = useT()
   const laptops = useLaptops()
+  const google = useGoogleClient()
   const [channels] = useChannels()
   const [rows] = useVideos()
   const [yt] = useJson<Status>("youtube-status.json")
@@ -122,9 +123,10 @@ export default function SetupPage() {
       { key: "username", label: t("A username"), r: local(server.username) },
     ] },
     { title: t("5. Google Cloud: YouTube and Drive"), items: [
-      { key: "desktop", label: t("Desktop client file on a laptop (youtube-client.json)"),
-        r: clientLaptops.length ? { state: "ok", note: clientLaptops.join(", ") } : laptops.some(laptopOn) ? { state: "todo", note: t("No laptop has it yet: %LOCALAPPDATA%\\MerryFarmsWorker\\youtube-client.json") } : { state: "todo", note: t("No laptop is on: switch Amal-PC on to check.") } },
-      { key: "web", label: t("Web client ID in Vercel (NEXT_PUBLIC_GOOGLE_CLIENT_ID), redeployed"), r: CLIENT_ID ? { state: "ok" } : { state: "todo", note: t("Not in this version of the app: add it in Vercel, then Redeploy.") } },
+      { key: "desktop", label: t("Google client file on the laptop (taken from Downloads by itself)"),
+        r: clientLaptops.length ? { state: "ok", note: clientLaptops.join(", ") } : laptops.some(laptopOn) ? { state: "todo", note: t("In Google Cloud press Download JSON on the Web application client; the laptop picks it up within a minute.") } : { state: "todo", note: t("No laptop is on: switch Amal-PC on to check.") } },
+      { key: "web", label: t("A Web application client (for connecting from the app and Drive uploads)"),
+        r: google.web ? { state: "ok" } : clientLaptops.length ? { state: "problem", note: t("The laptop has an older Desktop app client: make a Web application client and download its JSON.") } : { state: "todo" } },
     ] },
     { title: t("6. Connect the channels"), items: channels.map((c) => ({
       key: `ch-${c.id}`, label: c.name, r: connected(c.id) ? { state: "ok" as const, note: t("connected and tested") } : { state: "todo" as const, note: t("More → Channels → Connect, at the laptop") },

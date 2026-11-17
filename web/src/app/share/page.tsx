@@ -8,7 +8,8 @@ import { useEffect, useState } from "react"
 import { SectionHeader } from "@/components/section-header"
 import { useToast } from "@/components/toast"
 import { useLink } from "@/lib/app-context"
-import { CLIENT_ID, dayFromName, signIn, signedIn, uploadToDrive, ymd } from "@/lib/drive-upload"
+import { dayFromName, signIn, signedIn, uploadToDrive, ymd } from "@/lib/drive-upload"
+import { useGoogleClient } from "@/lib/google-client"
 import { T, useT } from "@/lib/i18n"
 import { newJob } from "@/lib/link"
 
@@ -33,6 +34,7 @@ async function sharedFiles(): Promise<File[]> {
 }
 
 export default function SharePage() {
+  const { id: CLIENT_ID } = useGoogleClient()
   const link = useLink()
   const toast = useToast()
   const { t } = useT()
