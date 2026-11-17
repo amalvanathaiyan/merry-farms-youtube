@@ -264,6 +264,13 @@ class YouTube:
         self.call("POST", f"{UPLOAD}/watermarks/set?channelId={me['id']}&uploadType=multipart", body,
                   {"content-type": f"multipart/related; boundary={boundary}"})
 
+    def unset_watermark(self) -> None:
+        """Take the channel's YouTube watermark off (when the logo is put into the videos themselves instead)."""
+        me = (self.get("channels", {"part": "id", "mine": "true"}).get("items") or [None])[0]
+        if not me:
+            raise YouTubeError("this Google account has no YouTube channel")
+        self.call("POST", f"{UPLOAD.replace('/upload', '')}/watermarks/unset?channelId={me['id']}")
+
     def set_thumbnail(self, video_id: str, png: Path) -> None:
         self.call("POST", f"{UPLOAD}/thumbnails/set?videoId={video_id}", png.read_bytes(), {"content-type": "image/png"})
 

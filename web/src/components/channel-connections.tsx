@@ -3,8 +3,8 @@
  * here, on this phone or computer: Google's sign-in opens, the channel's owner allows it, and the laptop finishes it
  * (app/connect). With only an older "Desktop app" client on the laptop, the sign-in opens in the laptop's browser
  * instead. Results come back in youtube-status.json. */
-import { ImageUp, Link2, Link2Off, PlugZap } from "lucide-react"
-import { useState } from "react"
+import { Download, ExternalLink, ImageUp, Link2, Link2Off, PlugZap } from "lucide-react"
+import { useEffect, useState } from "react"
 import { laptopOn, useLaptops } from "@/components/shell"
 import { useToast } from "@/components/toast"
 import { useJson, useLink } from "@/lib/app-context"
@@ -30,12 +30,12 @@ export function ChannelConnections({ channel }: { channel: Channel }) {
   const [asked, setAsked] = useState("")
   const google = useGoogleClient()
 
-  const ask = async (laptop: string, action: "test" | "connect" | "disconnect" | "branding") => {
+  const ask = async (laptop: string, action: "test" | "connect" | "disconnect" | "branding" | "unwatermark") => {
     if (action === "connect" && google.web) return startYouTubeConnect(google.id, channel.id, laptop) // here, on this device
-    await newJob(link, "_app", "youtube", { channel: channel.id, action, laptop })
+    await newJob(link, "_app", "youtube", { channel: channel.id, action, laptop, ...(action === "branding" ? { which: "banner" } : {}) })
     setAsked(`${laptop}:${action}`)
     toast(t(action === "connect" ? "Google's sign-in opens on {laptop}: choose {name}'s account there"
-      : action === "branding" ? "{laptop} is sending {name}'s banner and watermark to YouTube" : "Asked {laptop}; the answer appears here in a moment",
+      : action === "branding" ? "{laptop} is sending {name}'s banner to YouTube" : action === "unwatermark" ? "{laptop} is taking YouTube's watermark off {name}" : "Asked {laptop}; the answer appears here in a moment",
       { laptop, name: channel.name }), "info")
   }
 
@@ -61,9 +61,14 @@ export function ChannelConnections({ channel }: { channel: Channel }) {
               )}
             </div>
             {has && on && (
-              <button type="button" onClick={() => ask(l.name, "branding")}
-                className="flex min-h-9 items-center gap-1.5 self-start rounded-lg border-2 border-line px-2.5 font-semibold">
-                <ImageUp className="size-4" aria-hidden /> <T>{"Update banner and watermark on YouTube"}</T></button>
+              <div className="flex flex-wrap gap-1.5">
+                <button type="button" onClick={() => ask(l.name, "branding")}
+                  className="flex min-h-9 items-center gap-1.5 rounded-lg border-2 border-line px-2.5 font-semibold">
+                  <ImageUp className="size-4" aria-hidden /> <T>{"Update banner on YouTube"}</T></button>
+                <button type="button" onClick={() => ask(l.name, "unwatermark")}
+                  className="flex min-h-9 items-center gap-1.5 rounded-lg border-2 border-line px-2.5 font-semibold">
+                  <T>{"Remove YouTube's watermark"}</T></button>
+              </div>
             )}
             {e ? (
               <p className={e.ok ? "text-green-800" : "text-red-700 wrap-anywhere"}>
@@ -77,10 +82,38 @@ export function ChannelConnections({ channel }: { channel: Channel }) {
           </div>
         )
       })}
-      <p className="text-xs text-muted"><T>{"The banner and watermark come from the channel's art (Art studio). The profile picture can only be changed in YouTube Studio → Customization → Branding: YouTube lets no app change it."}</T></p>
+      <LogoRow channel={channel} />
+      <p className="text-xs text-muted"><T>{"The banner comes from the channel's art (Art studio). The logo on videos is chosen in the editor (Channel logo on the video), so YouTube's own watermark is not needed."}</T></p>
       <p className="text-xs text-muted">{google.web
         ? t("Connect opens Google's sign-in here: sign in with the Google account that owns the channel and allow it. The laptop keeps the access; it must be on.")
         : t("Connecting needs the Google Cloud client file on that laptop first: press Download JSON on the client in Google Cloud and the laptop takes it from Downloads by itself (docs/setup-youtube.md).")}</p>
+    </div>
+  )
+}
+
+/** The channel's logo (profile picture): YouTube lets no app change it, so: download it here, then YouTube Studio. */
+function LogoRow({ channel }: { channel: Channel }) {
+  const link = useLink()
+  const { t } = useT()
+  const [url, setUrl] = useState("")
+  useEffect(() => {
+    if (!channel.folder) return
+    let gone = false
+    link.fileUrl(`art/${channel.folder}/profile-800.png`).then((u) => { if (!gone) setUrl(u) }).catch(() => {})
+    return () => { gone = true }
+  }, [channel.folder, link])
+  return (
+    <div className="flex flex-wrap items-center gap-2 rounded-xl border border-line p-2 text-sm">
+      {url && (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={url} alt="" className="size-12 rounded-full border border-line" />
+      )}
+      <span className="mr-auto min-w-40 font-semibold"><T>{"Logo (profile picture)"}</T>
+        <span className="block text-xs font-normal text-muted"><T>{"Only YouTube Studio can change it: Customization → Branding → Picture → Change → Publish."}</T></span></span>
+      {url && <a href={url} download={`${channel.folder}-logo.png`} className="flex min-h-9 items-center gap-1.5 rounded-lg border-2 border-line px-2.5 font-semibold">
+        <Download className="size-4" aria-hidden />{t("Download the logo")}</a>}
+      <a href="https://studio.youtube.com" target="_blank" rel="noreferrer" className="flex min-h-9 items-center gap-1.5 rounded-lg border-2 border-brand px-2.5 font-semibold text-brand">
+        <ExternalLink className="size-4" aria-hidden />{t("Open YouTube Studio")}</a>
     </div>
   )
 }

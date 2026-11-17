@@ -118,6 +118,8 @@ export interface Edit {
   /** Background music from the shared library (link music/<track>), quieter under the voice. */
   music?: { track?: string; volume?: number }
   mix?: Mix
+  /** The channel's logo burned into the video (each channel its own), in a corner. */
+  logo?: { on?: boolean; corner?: "tl" | "tr" | "bl" | "br" }
 }
 
 export interface Suggestion extends Edit {

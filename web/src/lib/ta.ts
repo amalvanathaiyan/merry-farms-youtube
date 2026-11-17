@@ -899,4 +899,21 @@ export const TA: Record<string, string> = {
   "Update banner and watermark on YouTube": "YouTube-இல் பேனரையும் வாட்டர்மார்க்கையும் புதுப்பி",
   "{laptop} is sending {name}'s banner and watermark to YouTube": "{laptop} {name} பேனரையும் வாட்டர்மார்க்கையும் YouTube-க்கு அனுப்புகிறது",
   "The banner and watermark come from the channel's art (Art studio). The profile picture can only be changed in YouTube Studio → Customization → Branding: YouTube lets no app change it.": "பேனரும் வாட்டர்மார்க்கும் சேனலின் கலைப் படைப்புகளிலிருந்து (கலை ஸ்டுடியோ) வருகின்றன. சுயவிவரப் படத்தை YouTube Studio → Customization → Branding-இல் மட்டுமே மாற்ற முடியும்: எந்தச் செயலியையும் YouTube அனுமதிப்பதில்லை.",
+
+  // logo, banner, watermark
+  "Channel logo on the video": "வீடியோவில் சேனல் லோகோ",
+  "Top left": "மேல் இடது",
+  "Top right": "மேல் வலது",
+  "Bottom left": "கீழ் இடது",
+  "Bottom right": "கீழ் வலது",
+  "Each channel's video gets its own logo, for the whole video. The © mark stays in the other top corner.": "ஒவ்வொரு சேனலின் வீடியோவிலும் அதன் சொந்த லோகோ, முழு வீடியோவுக்கும். © குறி மற்ற மேல் மூலையில் இருக்கும்.",
+  "Update banner on YouTube": "YouTube-இல் பேனரைப் புதுப்பி",
+  "Remove YouTube's watermark": "YouTube வாட்டர்மார்க்கை நீக்கு",
+  "{laptop} is sending {name}'s banner to YouTube": "{laptop} {name} பேனரை YouTube-க்கு அனுப்புகிறது",
+  "{laptop} is taking YouTube's watermark off {name}": "{laptop} {name}-இலிருந்து YouTube வாட்டர்மார்க்கை நீக்குகிறது",
+  "The banner comes from the channel's art (Art studio). The logo on videos is chosen in the editor (Channel logo on the video), so YouTube's own watermark is not needed.": "பேனர் சேனலின் கலைப் படைப்புகளிலிருந்து (கலை ஸ்டுடியோ) வருகிறது. வீடியோவில் லோகோவை எடிட்டரில் தேர்வு செய்யலாம் (வீடியோவில் சேனல் லோகோ), எனவே YouTube வாட்டர்மார்க் தேவையில்லை.",
+  "Logo (profile picture)": "லோகோ (சுயவிவரப் படம்)",
+  "Only YouTube Studio can change it: Customization → Branding → Picture → Change → Publish.": "YouTube Studio மட்டுமே மாற்ற முடியும்: Customization → Branding → Picture → Change → Publish.",
+  "Download the logo": "லோகோவைப் பதிவிறக்கு",
+  "Open YouTube Studio": "YouTube Studio-வைத் திற",
 }

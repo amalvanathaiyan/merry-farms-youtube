@@ -16,6 +16,8 @@ import { useJson, useLink } from "@/lib/app-context"
 import { newJob, type Job } from "@/lib/link"
 import { LookEditor } from "@/components/editor/look-editor"
 import { SoundEditor } from "@/components/editor/sound-editor"
+import { defaultCorner, LogoPanel } from "@/components/editor/logo-panel"
+import { useChannels } from "@/lib/channels"
 import { TextsEditor } from "@/components/editor/texts-editor"
 import { Timeline } from "@/components/editor/timeline"
 import { useVoices, WholePlayer } from "@/components/editor/whole-player"
@@ -82,6 +84,16 @@ export default function EditorPage() {
   const [mode, setMode] = useState<"whole" | "piece">("whole")
   const [time, setTime] = useState(0)
   const voices = useVoices(id, edit, segs)
+  // the first channel's logo, for the preview when the video carries the channel logo
+  const [channelList] = useChannels()
+  const logoFolder = (channelList.find((c) => c.id === (info?.channels?.[0] ?? channelList[0]?.id)) ?? channelList[0])?.folder
+  const [logoUrl, setLogoUrl] = useState("")
+  useEffect(() => {
+    if (!logoFolder) return
+    let gone = false
+    link.fileUrl(`art/${logoFolder}/watermark-150.png`).then((u) => { if (!gone) setLogoUrl(u) }).catch(() => {})
+    return () => { gone = true }
+  }, [logoFolder, link])
   const lay = useMemo(() => layout(segs, k, voices.seconds, edit ?? undefined), [segs, k, voices.seconds, edit])
   const [picked, setPicked] = useState<Set<number>>(new Set())
   const [selecting, setSelecting] = useState(false)
@@ -188,7 +200,7 @@ export default function EditorPage() {
     if (draft) {
       const latest = (await link.readJson<Edit>(`${base}/edit.json`)) ?? {}
       const mine = withHeard(draft, latest) // words the laptop wrote down while this was being edited are kept
-      await link.writeJson(`${base}/edit.json`, { ...latest, long: mine.long, short: mine.short, mix: mine.mix })
+      await link.writeJson(`${base}/edit.json`, { ...latest, long: mine.long, short: mine.short, mix: mine.mix, logo: mine.logo })
       await reload()
       setDraft(null)
     }
@@ -252,6 +264,7 @@ export default function EditorPage() {
       </div>
 
       {mode === "whole" && <WholePlayer id={id} edit={edit} kind={k} lay={lay} clipBySrc={clipBySrc} voices={voices}
+        logo={edit.logo?.on && logoUrl ? { url: logoUrl, corner: edit.logo.corner ?? defaultCorner(k) } : undefined}
         time={time} onTime={(tt, piece) => { setTime(tt); if (piece >= 0 && piece !== sel) setSel(piece) }} />}
       {mode === "whole" && segs.length > 0 && <EditBar picked={picked.size} selecting={selecting} canPaste={!!styleClip}
         styles={savedStyles?.styles ?? []} onSelecting={(on) => { setSelecting(on); if (!on) setPicked(new Set()) }} onClear={() => setPicked(new Set())}
@@ -346,6 +359,7 @@ export default function EditorPage() {
       )}
 
       <MixPanel edit={edit} onChange={(mix) => commit({ ...(structuredClone(edit) as Edit), mix })} />
+      <LogoPanel edit={edit} kind={k} onChange={(logo) => commit({ ...(structuredClone(edit) as Edit), logo })} />
 
       <div className="sticky bottom-[76px] z-10 flex gap-2 rounded-2xl border border-line bg-cream/95 p-2 backdrop-blur lg:bottom-2">
         <button type="button" disabled={!past.length} onClick={undo} aria-label={t("Undo")} title={t("Undo")}

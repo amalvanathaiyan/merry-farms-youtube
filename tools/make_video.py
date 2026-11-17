@@ -663,6 +663,31 @@ def build_long(body: Path, ch: dict, out: Path, crisp: bool = True, hook: Path |
     join(parts, out, work or out.parent)
 
 
+LOGO_CORNERS = {"tl", "tr", "bl", "br"}
+
+
+def with_logo(body: Path, ch: dict, key: str, kind: str, crisp: bool, work: Path, logo: dict | None) -> Path:
+    """The body with the channel's logo (<folder>/brand/watermark-150.png) in a corner, when the editor asks for it
+    (edit["logo"] = {"on": true, "corner": "tl"|"tr"|"bl"|"br"}). Each channel gets its own logo, so this is one
+    extra encode per channel. Default corner: top left on long videos (the © mark is top right), top right on Shorts
+    (the © mark is top left), below the phone's status bar."""
+    png = ch["dir"] / "brand" / "watermark-150.png"
+    if not (logo and logo.get("on")) or not png.exists():
+        return body
+    corner = logo.get("corner") if logo.get("corner") in LOGO_CORNERS else ("tl" if kind == "long" else "tr")
+    w, h = final_size(kind, crisp)
+    size = round(w * (0.065 if kind == "long" else 0.11))
+    mx = round(w * (0.025 if kind == "long" else 0.04))
+    my_top = round(h * (0.04 if kind == "long" else 0.075))
+    my_bottom = round(h * (0.06 if kind == "long" else 0.2))  # Shorts: above YouTube's buttons and the subtitles
+    x = f"{mx}" if corner[1] == "l" else f"W-w-{mx}"
+    y = f"{my_top}" if corner[0] == "t" else f"H-h-{my_bottom}"
+    out = work / f"{kind}-body-{key}.mp4"
+    fc = f"[1:v]scale={size}:-1,format=rgba,colorchannelmixer=aa=0.85[lg];[0:v][lg]overlay={x}:{y}:format=auto,format=yuv420p[v]"
+    ffmpeg("-i", rel(body), "-i", rel(png), "-filter_complex", fc, "-map", "[v]", "-map", "0:a", *ENC_FINAL, "-c:a", "copy", rel(out))
+    return out
+
+
 def build_short(body: Path, ch: dict, out: Path, crisp: bool = True, work: Path | None = None) -> None:
     """Body + the channel's 1 s badge (when it exists), joined by copying."""
     badge = ch["dir"] / "animations" / "short-badge.mp4"
@@ -823,10 +848,11 @@ def main() -> None:
         for key, ch in CHANNELS.items():
             # a draft is only the small version for the app; the full-quality file keeps its own name
             out = out_dir / (f"{key}-{kind}-preview.mp4" if DRAFT else f"{key}-{kind}.mp4")
+            mine = with_logo(body, ch, key, kind, crisp, work, edit.get("logo"))  # the channel's own logo, if chosen
             if kind == "long":
-                build_long(body, ch, out, crisp, hook, work)
+                build_long(mine, ch, out, crisp, hook, work)
             else:
-                build_short(body, ch, out, crisp, work)
+                build_short(mine, ch, out, crisp, work)
             written.append(out)
             if a.preview and not DRAFT:
                 p = out_dir / f"{key}-{kind}-preview.mp4"

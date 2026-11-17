@@ -1096,7 +1096,10 @@ def do_youtube(link: Link, job: dict, cfg: dict, progress) -> str:
                 import channels as chs
                 folder = ROOT / (chs.by_id().get(ch, {}).get("folder") or ch) / "brand"
                 done = []
+                which = p.get("which", "banner")  # "banner" (the logo goes into the videos instead), or "both"
                 banner, mark = folder / "banner-2560x1440.png", folder / "watermark-150.png"
+                if which == "banner":
+                    mark = folder / "-no-watermark-"
                 if not banner.exists() and not mark.exists():
                     raise RuntimeError(f"no banner or watermark in {folder.relative_to(ROOT)} yet (Art studio)")
                 yt = youtube.YouTube(ch)
@@ -1109,6 +1112,10 @@ def do_youtube(link: Link, job: dict, cfg: dict, progress) -> str:
                     yt.set_watermark(mark)
                     done.append("watermark")
                 entry["branding"] = {"set": done, "at": now()}
+            elif action == "unwatermark":
+                progress("taking YouTube's watermark off")
+                youtube.YouTube(ch).unset_watermark()
+                entry["branding"] = {"set": ["no watermark"], "at": now()}
             elif action == "exchange":
                 code, redirect = p.get("code", ""), p.get("redirect", "")
                 job["params"] = {k: v for k, v in p.items() if k != "code"}  # used once; not left in the link
@@ -1124,7 +1131,8 @@ def do_youtube(link: Link, job: dict, cfg: dict, progress) -> str:
             entry.update(ok=True, connected=True, title=item.get("snippet", {}).get("title"),
                          subscribers=stats.get("subscriberCount"), videos=stats.get("videoCount"),
                          views=stats.get("viewCount"),
-                         message=("banner and watermark updated on YouTube" if entry.get("branding", {}).get("set") == ["banner", "watermark"]
+                         message=("YouTube's watermark taken off" if entry.get("branding", {}).get("set") == ["no watermark"]
+                                  else "banner and watermark updated on YouTube" if entry.get("branding", {}).get("set") == ["banner", "watermark"]
                                   else f"{' and '.join(entry['branding']['set'])} updated on YouTube") if entry.get("branding") else "connected and working")
     except Exception as e:
         entry.update(ok=False, connected=(youtube.TOKENS / f"{ch}.json").exists(), message=str(e)[:300])

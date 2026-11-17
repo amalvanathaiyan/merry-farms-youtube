@@ -63,9 +63,9 @@ export function useVoices(id: string, edit: Edit | null | undefined, segs: Segme
 
 const clamp = (x: number, a: number, b: number) => Math.max(a, Math.min(b, x))
 
-export function WholePlayer({ id, edit, kind, lay, clipBySrc, voices, time, onTime }: {
+export function WholePlayer({ id, edit, kind, lay, clipBySrc, voices, time, onTime, logo }: {
   id: string; edit: Edit; kind: "long" | "short"; lay: Layout; clipBySrc: Record<string, ClipInfo>; voices: Voices
-  time: number; onTime: (t: number, piece: number) => void
+  time: number; onTime: (t: number, piece: number) => void; logo?: { url: string; corner: "tl" | "tr" | "bl" | "br" }
 }) {
   const link = useLink()
   const toast = useToast()
@@ -313,6 +313,14 @@ export function WholePlayer({ id, edit, kind, lay, clipBySrc, voices, time, onTi
           }
           return <video key={slot} ref={vids[slot]} playsInline preload="auto" className={`absolute inset-0 size-full ${fit(pi)}`} style={style} />
         })}
+        {logo && (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={logo.url} alt="" className="pointer-events-none absolute z-10 opacity-85" style={{
+            width: kind === "long" ? "6.5%" : "11%",
+            ...(logo.corner[1] === "l" ? { left: kind === "long" ? "2.5%" : "4%" } : { right: kind === "long" ? "2.5%" : "4%" }),
+            ...(logo.corner[0] === "t" ? { top: kind === "long" ? "4%" : "7.5%" } : { bottom: kind === "long" ? "6%" : "20%" }),
+          }} />
+        )}
         {texts.map((x) => <TextOverlay key={`${x.piece}-${x.n}`} cue={x} kind={kind} t={T0} />)}
         {subs.slice(-1).map((x) => (
           <span key={`${x.a}`} className="absolute inset-x-[4%] z-10 text-center font-bold [text-shadow:0_0_4px_#000,0_0_8px_#000]" lang="ta"
