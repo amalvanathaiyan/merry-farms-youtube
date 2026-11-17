@@ -219,6 +219,6 @@ export const TA: Record<string, string> = {
   "{n} video(s) sent; a laptop adds them to the clips": "{n} வீடியோ அனுப்பப்பட்டது; லேப்டாப் அவற்றைக் கிளிப்புகளில் சேர்க்கும்",
   "Too big to add here (over 50 MB): {names}. Use the Google Drive app for these.": "இங்கே சேர்க்க மிகப் பெரியவை (50 MB-க்கு மேல்): {names}. இவற்றுக்கு Google Drive செயலியைப் பயன்படுத்துங்கள்.",
   "Up to 50 MB each here; bigger videos go through the Google Drive app.": "இங்கே ஒவ்வொன்றும் 50 MB வரை; பெரிய வீடியோக்கள் Google Drive செயலி வழியாக.",
-  "On this laptop you can also drop videos in the folder Videos\Merry Frames Inbox.": "இந்த லேப்டாப்பில் Videos\Merry Frames Inbox ஃபோல்டரிலும் வீடியோக்களைப் போடலாம்.",
+  "On this laptop you can also drop videos in the folder Videos\\Merry Frames Inbox.": "இந்த லேப்டாப்பில் Videos\\Merry Frames Inbox ஃபோல்டரிலும் வீடியோக்களைப் போடலாம்.",
   "Google Drive (Merry-Farms-Clips) and added videos": "Google Drive (Merry-Farms-Clips), சேர்த்த வீடியோக்கள்",
 }
