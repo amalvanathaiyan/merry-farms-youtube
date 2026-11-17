@@ -94,3 +94,47 @@ def fixes(a: dict | None, start: float, end: float) -> dict:
     if light and sum(light) / len(light) < 70:
         out["brighten"] = True
     return out
+
+
+def short_from_long(segments: list[dict], analyses: dict[str, dict], target: float = 40.0, longest: float = 58.0) -> list[dict]:
+    """A Short from a long video's pieces, without AI: in each piece the liveliest 5–8 seconds (a piece with a voice
+    line is kept whole, up to 12 s, so the words fit), the best ones until about `target` seconds, in their order.
+    Sideways footage is cropped to fill the upright screen ("frame": "fill"; the editor can switch a piece to fit)."""
+    picks = []
+    for i, seg in enumerate(segments):
+        a = analyses.get(seg["src"])
+        t_in, t_out = float(seg.get("in", 0)), float(seg.get("out", 0))
+        span = t_out - t_in
+        if span <= 0.5:
+            continue
+        if seg.get("line") or seg.get("rec"):
+            length = min(span, 12.0)
+            start = t_in
+        else:
+            length = min(span, max(5.0, min(8.0, span)))
+            start = t_in
+        if a and not seg.get("line"):
+            sc = scores(a)
+            secs = [sc[int(x)] if int(x) < len(sc) else 0 for x in range(int(t_in), int(t_out))]
+            n = max(1, int(length))
+            if len(secs) > n:
+                best = max(range(len(secs) - n + 1), key=lambda k: sum(secs[k:k + n]))
+                start = t_in + best
+        value = 0.5
+        if a:
+            sc = scores(a)
+            window = [sc[int(x)] for x in range(int(start), int(start + length)) if int(x) < len(sc)]
+            value = sum(window) / len(window) if window else 0
+        if seg.get("line") or seg.get("rec"):
+            value += 0.5  # the story is in the words
+        piece = {**seg, "in": round(start, 2), "out": round(start + length, 2), "frame": "fill"}
+        piece.pop("transition", None)
+        picks.append((value, i, piece))
+    chosen, total = [], 0.0
+    for value, i, piece in sorted(picks, key=lambda x: -x[0]):
+        span = piece["out"] - piece["in"]
+        if total >= target or total + span > longest:
+            continue
+        chosen.append((i, piece))
+        total += span
+    return [piece for _, piece in sorted(chosen, key=lambda x: x[0])]

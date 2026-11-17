@@ -664,4 +664,12 @@ export const TA: Record<string, string> = {
   "Once a day a portal laptop saves every record (edits, settings, plans, channels, studios) and the recorded voices and music, on the laptop and in Google Drive (Merry-Frames-Backups); the last 14 are kept. Drafts and videos are not needed: they are made again from the clips.": "தினமும் ஒருமுறை போர்ட்டல் லேப்டாப் எல்லாப் பதிவுகளையும் (திருத்தங்கள், அமைப்புகள், திட்டங்கள், சேனல்கள், ஸ்டுடியோக்கள்) பதிவுசெய்த குரல்களையும் இசையையும் லேப்டாப்பிலும் Google Drive-இலும் (Merry-Frames-Backups) சேமிக்கும்; கடைசி 14 வைக்கப்படும். வரைவுகளும் வீடியோக்களும் தேவையில்லை: கிளிப்புகளிலிருந்து மீண்டும் உருவாகும்.",
   "A laptop makes a backup now": "லேப்டாப் இப்போது காப்புப் பிரதி எடுக்கும்",
   "Back up now": "இப்போதே காப்புப் பிரதி எடு",
+
+  // shorts maker
+  "The laptop picks the liveliest moments for a Short and builds a draft": "Short-க்கான உயிரோட்டமான தருணங்களை லேப்டாப் தேர்ந்து வரைவை உருவாக்கும்",
+  "Make a Short from this video": "இந்த வீடியோவிலிருந்து ஒரு Short உருவாக்கு",
+  "Save first, then make the Short.": "முதலில் சேமித்து, பிறகு Short உருவாக்குங்கள்.",
+  "Sideways clip": "படுக்கை வசக் கிளிப்",
+  "Fill the screen (crop the sides)": "திரையை நிரப்பு (பக்கங்களை வெட்டு)",
+  "Show all (blurred sides)": "முழுவதும் காட்டு (மங்கிய பக்கங்கள்)",
 }

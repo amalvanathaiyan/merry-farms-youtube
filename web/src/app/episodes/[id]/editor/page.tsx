@@ -126,6 +126,16 @@ export default function EditorPage() {
         </div>
       )}
 
+      {edit.long && !edit.short && (
+        <button type="button" disabled={busy || !!draft} onClick={async () => {
+          await newJob(link, id, "make_short")
+          toast(t("The laptop picks the liveliest moments for a Short and builds a draft"), "info")
+        }} className="flex min-h-11 items-center justify-center gap-2 rounded-2xl border-2 border-brand bg-white font-semibold text-brand disabled:opacity-40">
+          <Scissors className="size-5" aria-hidden /> <T>{"Make a Short from this video"}</T>
+        </button>
+      )}
+      {draft && edit.long && !edit.short && <p className="-mt-2 text-center text-xs text-muted"><T>{"Save first, then make the Short."}</T></p>}
+
       {seg ? <Player seg={seg} clip={clipBySrc[seg.src]} k={k}
         onIn={(t) => setSeg({ in: t })} onOut={(t) => setSeg({ out: t })}
         onSplit={(t) => {
@@ -176,6 +186,17 @@ export default function EditorPage() {
             <span className="text-muted">to</span><Num value={seg.out} onChange={(v) => setSeg({ out: v })} />
             <span className="text-muted">s of {Math.round(clipBySrc[seg.src]?.seconds ?? 0)}</span>
           </div>}
+          {k === "short" && clipBySrc[seg.src]?.orientation !== "portrait" && (
+            <div className="flex flex-wrap items-center gap-1.5 text-sm">
+              <span className="mr-1 font-semibold"><T>{"Sideways clip"}</T></span>
+              {(["fill", "fit"] as const).map((x) => (
+                <button key={x} type="button" aria-pressed={(seg.frame ?? "fit") === x} onClick={() => setSeg({ frame: x })}
+                  className={`min-h-9 rounded-lg border-2 px-2.5 font-semibold ${(seg.frame ?? "fit") === x ? "border-brand bg-brand text-white" : "border-line bg-white"}`}>
+                  <T>{x === "fill" ? "Fill the screen (crop the sides)" : "Show all (blurred sides)"}</T>
+                </button>
+              ))}
+            </div>
+          )}
           {sel > 0 && (
             <div className="flex flex-wrap items-center gap-1.5 text-sm">
               <span className="mr-1 font-semibold"><T>{"Starts with"}</T></span>

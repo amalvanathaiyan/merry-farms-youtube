@@ -52,6 +52,8 @@ export interface Segment {
   voice_src?: "app" | "recorded" | "none"
   /** How this piece starts after the one before (0.6 s): cut (default), fade, black (dip through black), slide. */
   transition?: "cut" | "fade" | "black" | "slide"
+  /** Footage filmed the other way round: "fill" crops the middle to fill the frame; default: fit on blurred sides. */
+  frame?: "fill" | "fit"
 }
 
 /** How loud each sound track is in the whole video: 1 = normal, 0 = off, up to 2. */

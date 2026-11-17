@@ -1128,6 +1128,34 @@ def do_backup(link: Link, job: dict, cfg: dict, progress) -> str:
     return make_backup(whole)
 
 
+def do_make_short(link: Link, job: dict, cfg: dict, progress) -> str:
+    """make_short [target=40] [replace=1]: a Short from the long video's pieces (tools/autotrim.short_from_long),
+    then a draft of it."""
+    ep = job["episode"]
+    edit = link.read_json(f"episodes/{ep}/edit.json") or {}
+    if not (edit.get("long") or {}).get("segments"):
+        raise RuntimeError("this video has no long video to make a Short from")
+    if edit.get("short") and job.get("params", {}).get("replace") != "1":
+        raise RuntimeError("this video already has a Short (ask again with replace=1 to make a new one)")
+    progress("looking for the liveliest moments")
+    do_analyse(link, {**job, "params": {}}, cfg, progress)
+    found = {}
+    for seg in edit["long"]["segments"]:
+        if seg["src"] not in found and not clips.is_photo(seg["src"]):
+            day, stem = analysis_name(seg["src"])
+            found[seg["src"]] = link.read_json(f"analysis/{day}/{stem}.json")
+    target = float(job.get("params", {}).get("target", 40))
+    pieces = autotrim.short_from_long(edit["long"]["segments"], {k: v for k, v in found.items() if v}, target)
+    if not pieces:
+        raise RuntimeError("no piece long enough for a Short")
+    latest = link.read_json(f"episodes/{ep}/edit.json") or edit
+    latest["short"] = {"segments": pieces}
+    link.write_json(f"episodes/{ep}/edit.json", latest)
+    link.new_job(ep, "build", only="short")
+    total = sum(p["out"] - p["in"] for p in pieces)
+    return f"a Short of {len(pieces)} pieces, about {round(total)} s; a draft is being built"
+
+
 def do_music(link: Link, job: dict, cfg: dict, progress) -> str:
     """music remove=<file>: take a track out of the shared library (videos already made keep their sound).
     music fetch=<url> name=<file> credit=<text>: download a free track found in the app (Openverse: CC0 or CC BY)
@@ -1163,7 +1191,7 @@ HANDLERS = {"scan": lambda link, job, cfg, progress: do_scan(link, job, cfg), "b
             "analyse": do_analyse, "suggest": do_suggest, "answer": do_answer, "storage": do_storage, "clear": do_clear,
             "archive": do_archive, "voice": do_voice,
             "publish": do_publish, "unpublish": do_unpublish, "remove": do_remove, "music": do_music, "review": do_review, "youtube": do_youtube, "art": do_art, "transcribe": do_transcribe, "move_files": do_move_files,
-            "backup": do_backup}
+            "backup": do_backup, "make_short": do_make_short}
 
 
 BASE_HOME = HOME

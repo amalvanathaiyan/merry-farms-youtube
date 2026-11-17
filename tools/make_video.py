@@ -179,10 +179,10 @@ def voice_line(text: str, voice: dict, work: Path) -> tuple[Path, float]:
     return mp3, duration(mp3)
 
 
-def fit_filter(src_wh: tuple[int, int], w: int, h: int, pre: str = "") -> str:
+def fit_filter(src_wh: tuple[int, int], w: int, h: int, pre: str = "", fill: bool = False) -> str:
     """Fill the frame; a clip filmed the other way round sits on a blurred, enlarged copy of itself. `pre` is a chain
     of clean-up filters (stabilise, brighten …) applied to the clip first. Lanczos keeps upscaled clips sharper."""
-    same_way = (src_wh[0] >= src_wh[1]) == (w >= h)
+    same_way = fill or (src_wh[0] >= src_wh[1]) == (w >= h)  # fill: crop the middle instead of blurred sides
     cover = f"scale={w}:{h}:force_original_aspect_ratio=increase:flags=lanczos,crop={w}:{h}"
     head = f"[0:v]{pre}," if pre else "[0:v]"
     if same_way:
@@ -265,7 +265,7 @@ def build_segment(i: int, seg: dict, kind: str, voice: dict, work: Path, crisp: 
         frames = max(1, int(round(span * 30)))
         post = (f",scale={w * 2}:{h * 2},zoompan=z='1+0.06*on/{frames}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)'"
                 f":d=1:s={w}x{h}:fps=30") + post
-    fc = (fit_filter(video_size(src), w, h, ",".join(pre)) +
+    fc = (fit_filter(video_size(src), w, h, ",".join(pre), seg.get("frame") == "fill") +
           f";[v0]fps=30{post},tpad=stop_mode=clone:stop_duration={hold:.3f}[v]")
 
     vol = float(seg.get("clip_volume", (0.5 if crisp else 0.25) if line else 1.0)) * MIX["original"]
