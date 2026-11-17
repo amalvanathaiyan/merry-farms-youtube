@@ -11,7 +11,8 @@
 Any laptop can run it: its settings live in %LOCALAPPDATA%\\MerryFarmsWorker\\config.json, its working copies in
 the same folder; everything shared is in the link. Job types so far:
 
-    scan    refresh clips.json: every clip by day with its checks (also runs by itself every 5 minutes)
+    scan    take new clips (this laptop's Inbox folder, uploads from the app) into the library, then refresh
+            clips.json: every clip by day with its checks (also runs by itself every 5 minutes)
     build   fetch the episode's edit.json and build both channels' videos with tools/make_video.py: by default a
             quick 720p draft, whose previews, subtitles, chapters and thumbnails go into the link (episodes/<id>/out/,
             build.json); with params final=1 the full quality on this laptop (final.json), when marked ready
@@ -55,7 +56,7 @@ from analyse import analyse
 from common import ROOT, ffmpeg
 from link import Link, now, open_link
 
-VERSION = "0.7"
+VERSION = "0.8"
 HOME = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "MerryFarmsWorker"
 CONFIG = HOME / "config.json"
 HEARTBEAT = 20
@@ -131,7 +132,25 @@ def load_config() -> dict:
 
 
 # ── Jobs ─────────────────────────────────────────────────────────────────────
+def take_uploads(link: Link) -> list[str]:
+    """Videos uploaded in the app (link incoming/<YYYYMMDD>/<file>) go into the library under that day."""
+    got = []
+    for name in link.list("incoming/"):
+        parts = name.split("/")
+        if len(parts) != 3 or Path(parts[2]).suffix.lower() not in clips.VIDEO:
+            continue
+        local = HOME / "incoming" / parts[1] / parts[2]
+        if link.get_file(name, local):
+            clips.file_into_library(local, parts[1])
+            link.delete(name)
+            got.append(parts[2])
+    return got
+
+
 def do_scan(link: Link, job: dict | None, cfg: dict) -> str:
+    new = [p.name for p in clips.take_inbox()] + take_uploads(link)
+    if new:
+        log("added to the library:", ", ".join(new))
     data = clips.scan(cache=link.read_json("clips.json", {}))
     base = clips.clips_dir()
     for day, items in data["days"].items():  # a small picture of each clip, so the app can show what it is
@@ -789,7 +808,8 @@ class Worker:
                 yt = []
             self.link.heartbeat(self.name, state="busy" if j else "idle", job=j and j["id"], version=VERSION,
                                 computer=platform.node(), claude=shutil.which("claude") is not None,
-                                clips_folder=str(clips.clips_dir() or ""), youtube=yt)
+                                clips_folder=str(clips.clips_dir() or ""), inbox=str(clips.INBOX),
+                                shared_library=clips.clips_dir() != clips.LOCAL_LIBRARY, youtube=yt)
             if j:
                 self.link.update_job(j)
 

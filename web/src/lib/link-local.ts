@@ -31,6 +31,11 @@ export const localLink: Link = {
     const r = await fetch(api(name), { method: "PUT", body: text })
     if (!r.ok) throw new Error(`could not save ${name}: ${r.status}`)
   },
+  async writeFile(name, file) {
+    const r = await fetch(api(name), { method: "PUT", body: file })
+    if (!r.ok) throw new Error(`could not save ${name}: ${r.status}`)
+  },
+  maxFile: null,
   async list(prefix) {
     const r = await fetch(`/api/local-list?prefix=${encodeURIComponent(prefix)}`, { cache: "no-store" })
     return r.ok ? r.json() : []

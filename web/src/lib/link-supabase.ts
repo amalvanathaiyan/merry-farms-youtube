@@ -38,6 +38,12 @@ export const supabaseLink: Link = {
     if (error) throw new Error(`could not save ${name}: ${error.message}`)
     await supabaseLink.writeJson(name, { file: true, size: blob.size })
   },
+  async writeFile(name, file) {
+    const { error } = await supabase().storage.from(BUCKET).upload(name, file, { upsert: true, contentType: file.type || undefined })
+    if (error) throw new Error(`could not save ${name}: ${error.message}`)
+    await supabaseLink.writeJson(name, { file: true, size: file.size })
+  },
+  maxFile: 50 * 1024 * 1024,
   async list(prefix) {
     // LIKE treats _ and % as wildcards; clip names have underscores
     const literal = prefix.replace(/[\\%_]/g, (c) => `\\${c}`)

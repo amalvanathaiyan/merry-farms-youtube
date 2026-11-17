@@ -113,7 +113,7 @@ function useBadges(): Partial<Record<SectionKey, number>> {
 }
 
 /** Shorter Tamil words for the bottom menu, so none is cut off on a narrow phone. */
-const MENU_TA: Partial<Record<SectionKey, string>> = { today: "இன்று", drive: "டிரைவ்", videos: "வீடியோ", upload: "பதிவேற்று", more: "மேலும்" }
+const MENU_TA: Partial<Record<SectionKey, string>> = { today: "இன்று", drive: "கிளிப்", videos: "வீடியோ", upload: "பதிவேற்று", more: "மேலும்" }
 
 function Nav() {
   const { t, lang } = useT()
@@ -183,7 +183,7 @@ function SignIn({ error }: { error: string | null }) {
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src="/icon-192.png" alt="" className="mx-auto size-16 rounded-2xl border border-line" />
         <h1 className="text-3xl font-extrabold text-ink">Merry Frames Studio</h1>
-        <p className="text-muted"><T>{"From Joy's clips to both YouTube channels."}</T></p>
+        <p className="text-muted"><T>{"From your clips to both YouTube channels."}</T></p>
         {error ? <p className="rounded-lg bg-red-50 p-3 text-sm text-red-800">{error}</p> : !sent ? (
           <form onSubmit={send} className="space-y-3 text-left">
             <label className="block">

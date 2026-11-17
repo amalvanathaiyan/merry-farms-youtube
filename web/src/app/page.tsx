@@ -75,7 +75,7 @@ export default function TodayPage() {
           note={t(on ? "Videos are made straight away" : "New videos wait until a laptop is on")} warn={!on && busy.length > 0} />
         <Tile href="/plan" icon={<CalendarDays className="size-6" aria-hidden />}
           title={todayPlan ? t("Day {d}: {n} shots", { d: todayPlan.day, n: todayPlan.shots.length }) : t("Shooting plan")}
-          note={todayPlan ? todayPlan.title_ta : t("What Joy films each day")} />
+          note={todayPlan ? todayPlan.title_ta : t("What to film each day")} />
       </div>
     </>
   )

@@ -4,7 +4,7 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: "Merry Frames Studio",
     short_name: "Merry Frames",
-    description: "From Joy's clips to both YouTube channels",
+    description: "From your clips to both YouTube channels",
     start_url: "/",
     display: "standalone",
     background_color: "#f7f6f3",

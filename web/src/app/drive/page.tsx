@@ -1,10 +1,11 @@
 "use client"
-/* Drive: every clip Joy uploaded, by day, with what happened to it (not used yet, in which video, ready, on YouTube),
+/* Clips: every clip in the library (Google Drive by default; also added from a laptop or uploaded in the app), by day, with what happened to it (not used yet, in which video, ready, on YouTube),
  * its quality, and a way to make a video from the clips not used yet. */
 import { CheckCircle2, CircleDashed, Clapperboard, FolderOpen, PlusCircle, RefreshCw, Upload } from "lucide-react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useEffect, useState } from "react"
+import { AddVideos } from "@/components/add-videos"
 import { SectionHeader } from "@/components/section-header"
 import { useToast } from "@/components/toast"
 import { dayLabel, timeAgo } from "@/components/ui"
@@ -37,7 +38,7 @@ export default function DrivePage() {
 
   return (
     <>
-      <SectionHeader section="drive" hint={clips?.scanned ? `Merry-Farms-Clips in Google Drive · checked ${timeAgo(clips.scanned)}` : undefined}
+      <SectionHeader section="drive" hint={clips?.scanned ? `${t("Google Drive (Merry-Farms-Clips) and added videos")} · ${timeAgo(clips.scanned)}` : undefined}
         tabs={[
           { key: "waiting", label: "Not used", icon: CircleDashed, count: count("waiting") },
           { key: "used", label: "In a video", icon: Clapperboard, count: count("used") },
@@ -57,6 +58,8 @@ export default function DrivePage() {
           <RefreshCw className={`size-5 ${checking ? "motion-safe:animate-spin" : ""}`} aria-hidden /> {t(checking ? "Checking…" : "Check Drive")}
         </button>
       </div>
+
+      <AddVideos />
 
       {days.map((day) => (
         <section key={day} className="flex flex-col gap-2">

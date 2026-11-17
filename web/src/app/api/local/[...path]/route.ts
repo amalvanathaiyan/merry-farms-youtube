@@ -51,7 +51,7 @@ export async function PUT(req: Request, { params }: { params: Promise<{ path: st
   if (!p) return new Response("not found", { status: 404 })
   await mkdir(path.dirname(p), { recursive: true })
   const tmp = p + ".tmp"
-  await writeFile(tmp, await req.text(), "utf-8")
+  await writeFile(tmp, Buffer.from(await req.arrayBuffer())) // text or a whole video, byte for byte
   await rename(tmp, p)
   return new Response("ok")
 }

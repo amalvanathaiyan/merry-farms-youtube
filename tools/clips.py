@@ -17,8 +17,13 @@ VIDEO = {".mp4", ".mov", ".m4v", ".3gp", ".mkv"}
 FOLDER = "Merry-Farms-Clips"
 
 
+LOCAL_LIBRARY = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "MerryFarmsWorker" / "clips"
+INBOX = Path.home() / "Videos" / "Merry Frames Inbox"
+
+
 def clips_dir() -> Path | None:
-    """MF_CLIPS_DIR if set, else Google Drive for desktop's folder on any drive letter."""
+    """The clip library: MF_CLIPS_DIR if set, else Google Drive for desktop's Merry-Farms-Clips (the default, shared
+    by every laptop), else this laptop's own library (a laptop without Drive)."""
     if os.environ.get("MF_CLIPS_DIR"):
         return Path(os.environ["MF_CLIPS_DIR"])
     for letter in string.ascii_uppercase:
@@ -28,7 +33,50 @@ def clips_dir() -> Path | None:
                 return p
         except OSError:
             continue
-    return None
+    LOCAL_LIBRARY.mkdir(parents=True, exist_ok=True)
+    return LOCAL_LIBRARY
+
+
+def day_of(path: Path) -> str:
+    """The day folder for a new clip: its recording date if the file has one, else its file date (YYYYMMDD)."""
+    try:
+        rec = probe(path).get("format", {}).get("tags", {}).get("creation_time")
+        if rec:
+            return rec[:10].replace("-", "")
+    except Exception:
+        pass
+    import time
+    return time.strftime("%Y%m%d", time.localtime(path.stat().st_mtime))
+
+
+def file_into_library(src: Path, day: str | None = None, move: bool = True) -> Path:
+    """Put a clip into the library under its day, never over another file of the same name."""
+    import shutil
+    base = clips_dir()
+    day = day or day_of(src)
+    target = base / day / src.name
+    target.parent.mkdir(parents=True, exist_ok=True)
+    n = 1
+    while target.exists():
+        target = target.with_name(f"{src.stem}-{n}{src.suffix}")
+        n += 1
+    (shutil.move if move else shutil.copy2)(str(src), str(target))
+    return target
+
+
+def take_inbox() -> list[Path]:
+    """Videos dropped in this laptop's Inbox folder (Videos\\Merry Frames Inbox) go into the library."""
+    INBOX.mkdir(parents=True, exist_ok=True)
+    moved = []
+    for f in sorted(INBOX.iterdir()):
+        if f.is_file() and f.suffix.lower() in VIDEO:
+            try:
+                with open(f, "rb"):
+                    pass  # still being copied in? then it cannot be opened yet on Windows
+                moved.append(file_into_library(f))
+            except OSError:
+                continue
+    return moved
 
 
 ARCHIVE = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "MerryFarmsWorker" / "archive"

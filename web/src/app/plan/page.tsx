@@ -5,7 +5,7 @@ import { SectionHeader } from "@/components/section-header"
 import { Card } from "@/components/ui"
 import { useJson, useLink } from "@/lib/app-context"
 
-/** plan.json: the shooting plan, day by day (written from the 30-day plan; Joy ticks shots as she films). */
+/** plan.json: the shooting plan, day by day (written from the 30-day plan; shots are ticked as they are filmed). */
 interface PlanShot { n: number; ta: string; en?: string; short?: boolean }
 interface PlanDay { day: number; date: string; title_ta: string; title_en?: string; shots: PlanShot[]; tips?: string[]; lines?: string[]; folder?: string }
 interface Plan { batch?: string; days: PlanDay[]; every_day?: string[] }

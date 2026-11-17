@@ -1,5 +1,5 @@
 "use client"
-/* Storage: space used in Google Drive (Joy's clips), in Supabase (previews and pictures for the app) and on the laptop
+/* Storage: space used in Google Drive (the clips), in Supabase (previews and pictures for the app) and on the laptop
  * (full-quality videos), what can be cleared because the video is on YouTube, and what to back up first. */
 import { Archive, Cloud, FolderOpen, HardDrive, RefreshCw, Trash2 } from "lucide-react"
 import { T } from "@/lib/i18n"
@@ -65,7 +65,7 @@ export default function StoragePage() {
 
       {r && (
         <>
-          <Place icon={<FolderOpen className="size-6" aria-hidden />} title="Google Drive" note="Joy's clips (Merry Farms account, free 15 GB)"
+          <Place icon={<FolderOpen className="size-6" aria-hidden />} title="Google Drive" note="The clips (Merry Farms account, free 15 GB)"
             used={r.drive.used} total={r.drive.total}>
             <Line label="Clips not used yet" value={clipBytes("waiting")} />
             <Line label="Clips in videos being made" value={clipBytes("in-video") + clipBytes("ready")} />
@@ -137,7 +137,7 @@ export default function StoragePage() {
 
       <div className="rounded-2xl bg-white p-4 text-sm leading-relaxed text-muted">
         <p className="font-semibold text-ink"><T>{"What is kept where"}</T></p>
-        <p><T>{"Joy's clips stay in Google Drive until their video is on YouTube, so any laptop can rebuild it. Previews in Supabase are\n          small copies for watching in the app. Full-quality videos are on the laptop that made them. Nothing is deleted without you\n          pressing a button here, except the automatic clean-up above, which only touches videos already on YouTube or archived."}</T></p>
+        <p><T>{"The clips stay in Google Drive until their video is on YouTube, so any laptop can rebuild it. Previews in Supabase are\n          small copies for watching in the app. Full-quality videos are on the laptop that made them. Nothing is deleted without you\n          pressing a button here, except the automatic clean-up above, which only touches videos already on YouTube or archived."}</T></p>
       </div>
     </>
   )

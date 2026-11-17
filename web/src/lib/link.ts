@@ -11,6 +11,10 @@ export interface Link {
   writeJson(name: string, data: unknown): Promise<void>
   readText(name: string): Promise<string | null>
   writeText(name: string, text: string): Promise<void>
+  /** A file (a video, a music track) into the link; the laptops take it from there. */
+  writeFile(name: string, file: Blob): Promise<void>
+  /** The largest file this link takes (Supabase's free plan: 50 MB), or null for no limit. */
+  maxFile: number | null
   list(prefix: string): Promise<string[]>
   /** A URL the browser can play or show (video, picture). */
   fileUrl(name: string): Promise<string>
