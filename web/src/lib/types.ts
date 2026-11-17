@@ -45,7 +45,14 @@ export interface Segment {
   fix?: { stabilize?: boolean; brighten?: boolean }
   text?: string // words on screen for the piece's first 4 s
   label?: string // chapter name
+  /** A voice recorded in the app for this piece: "rec/<file>.webm" under the episode. */
+  rec?: string
+  /** Which voice the piece uses (default: the recording if any, else the app voice if there is a line). */
+  voice_src?: "app" | "recorded" | "none"
 }
+
+/** How loud each sound track is in the whole video: 1 = normal, 0 = off, up to 2. */
+export interface Mix { original?: number; voice?: number; recorded?: number; music?: number }
 
 export interface Edit {
   title?: { ta?: string; en?: string }
@@ -62,6 +69,7 @@ export interface Edit {
   tags?: string[]
   /** Background music from the shared library (link music/<track>), quieter under the voice. */
   music?: { track?: string; volume?: number }
+  mix?: Mix
 }
 
 export interface Suggestion extends Edit {

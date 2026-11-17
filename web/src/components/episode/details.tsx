@@ -29,6 +29,7 @@ export function DetailsCard({ id }: { id: string }) {
   const [draft, setDraft] = useState<Fields | null>(null)
   const [allChannels] = useChannels()
   const [tracks] = useMusic()
+  const [credits] = useJson<Record<string, { credit?: string }>>("music-credits.json")
   const [busy, setBusy] = useState(false)
   const d: Fields = draft ?? Object.fromEntries(KEYS.map((k) => [k, saved?.[k]])) as Fields
   const set = (patch: Partial<Fields>) => setDraft({ ...d, ...patch })
@@ -39,7 +40,11 @@ export function DetailsCard({ id }: { id: string }) {
     if (!saved || !info) return
     const edit = { ...saved, ...d }
     set({
-      description: Object.fromEntries(mine.map((c) => [c.id, describe(c, allChannels, edit, info, chapters ?? [], isShortOnly)])),
+      description: Object.fromEntries(mine.map((c) => {
+        const text = describe(c, allChannels, edit, info, chapters ?? [], isShortOnly)
+        const credit = edit.music?.track ? credits?.[edit.music.track]?.credit : ""
+        return [c.id, credit ? text.replace(/\n\n(© .*)$/, `\n\n🎵 Music: ${credit}\n\n$1`) : text]
+      })),
       tags: [...new Set(mine.flatMap((c) => tagsFor(c, edit, info)))].slice(0, 30),
     })
     toast("Filled in: check and save", "info")

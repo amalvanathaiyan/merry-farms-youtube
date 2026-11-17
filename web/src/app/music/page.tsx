@@ -4,6 +4,7 @@
  * Music\Merry Frames Music folder; removing a track leaves videos already made as they are. */
 import { Play, Square, Trash2, Upload } from "lucide-react"
 import { useRef, useState } from "react"
+import { FreeMusic } from "@/components/free-music"
 import { SectionHeader } from "@/components/section-header"
 import { useToast } from "@/components/toast"
 import { useLink } from "@/lib/app-context"
@@ -104,6 +105,8 @@ export default function MusicPage() {
           ))}
         </ul>
       )}
+
+      <FreeMusic have={tracks} />
 
       <section className="flex flex-col gap-2 rounded-2xl bg-white p-4 text-sm">
         <h2 className="font-bold"><T>Where to get free music</T></h2>

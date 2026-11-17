@@ -4,7 +4,8 @@
  * (hear it before building), speed, the clip's sound, and text on screen. Saves into edit.json; "Save and build a
  * draft" asks the laptop for a quick version to watch. */
 import {
-  ArrowLeft, ArrowRight, ChevronLeft, Copy, Pause, Play, Plus, Rewind, Scissors, FastForward, Trash2, Volume2,
+  ArrowLeft, ArrowRight, ChevronLeft, Copy, Mic, Pause, Play, Plus, Rewind, Scissors, FastForward, Square, StepBack,
+  StepForward, Trash2, Volume2,
 } from "lucide-react"
 import Link from "next/link"
 import { T, useT } from "@/lib/i18n"
@@ -13,7 +14,7 @@ import { useEffect, useMemo, useRef, useState } from "react"
 import { useToast } from "@/components/toast"
 import { useJson, useLink } from "@/lib/app-context"
 import { newJob, type Job } from "@/lib/link"
-import type { ClipInfo, ClipsFile, Edit, EpisodeInfo, Segment } from "@/lib/types"
+import type { ClipInfo, ClipsFile, Edit, EpisodeInfo, Mix, Segment } from "@/lib/types"
 
 type Kind = "long" | "short"
 const WORDS_PER_SECOND = 1.5
@@ -54,7 +55,7 @@ export default function EditorPage() {
     setBusy(true)
     if (draft) {
       const latest = (await link.readJson<Edit>(`${base}/edit.json`)) ?? {}
-      await link.writeJson(`${base}/edit.json`, { ...latest, long: draft.long, short: draft.short })
+      await link.writeJson(`${base}/edit.json`, { ...latest, long: draft.long, short: draft.short, mix: draft.mix })
       await reload()
       setDraft(null)
     }
@@ -112,7 +113,7 @@ export default function EditorPage() {
               className={`relative h-16 shrink-0 overflow-hidden rounded-xl border-2 text-left ${i === sel ? "border-brand" : "border-line"}`}>
               <Thumb clip={clipBySrc[s.src]} />
               <span className="absolute inset-x-0 bottom-0 flex justify-between bg-black/55 px-1.5 text-xs font-semibold text-white">
-                <span>{i + 1}{s.line ? " 🗣" : ""}{s.text ? " T" : ""}</span><span>{len.toFixed(1)}s</span>
+                <span>{i + 1}{s.rec ? " 🎙" : s.line ? " 🗣" : ""}{s.text ? " T" : ""}</span><span>{len.toFixed(1)}s</span>
               </span>
             </button>
           )
@@ -123,6 +124,8 @@ export default function EditorPage() {
           setSel(segs.length)
         }} />
       </div>
+
+      {segs.length > 0 && <Tracks segs={segs} edit={edit} sel={sel} onSel={setSel} />}
 
       {seg && (
         <section className="flex flex-col gap-3 rounded-2xl border-2 border-line bg-white p-3">
@@ -138,7 +141,7 @@ export default function EditorPage() {
             <span className="text-muted">to</span><Num value={seg.out} onChange={(v) => setSeg({ out: v })} />
             <span className="text-muted">s of {Math.round(clipBySrc[seg.src]?.seconds ?? 0)}</span>
           </div>
-          <LineEditor id={id} seg={seg} voice={edit.voice} onChange={(line) => setSeg({ line })} />
+          <LineEditor id={id} seg={seg} voice={edit.voice} onPatch={setSeg} />
           <label className="block">
             <span className="text-sm font-semibold"><T>{"Text on screen"}</T> <span className="font-normal text-muted">(first 4 seconds of the piece)</span></span>
             <input value={seg.text ?? ""} onChange={(e) => setSeg({ text: e.target.value })} lang="ta" placeholder="e.g. நாள் 10"
@@ -153,6 +156,8 @@ export default function EditorPage() {
         </section>
       )}
 
+      <MixPanel edit={edit} onChange={(mix) => setDraft({ ...(structuredClone(edit) as Edit), mix })} />
+
       <div className="sticky bottom-[76px] z-10 flex gap-2 rounded-2xl border border-line bg-cream/95 p-2 backdrop-blur lg:bottom-2">
         <button type="button" disabled={!draft || busy} onClick={() => save(false)} className="flex-1 rounded-xl border-2 border-line bg-white py-2.5 font-semibold disabled:opacity-40"><T>{"Save"}</T></button>
         <button type="button" disabled={busy} onClick={() => save(true)} className="flex-[2] rounded-xl bg-brand py-2.5 font-semibold text-white disabled:opacity-40"><T>{"Save and build a draft"}</T></button>
@@ -161,10 +166,20 @@ export default function EditorPage() {
   )
 }
 
+const FPS = 30 // the small copies and the finished videos run at 30 frames a second
+const frame = 1 / FPS
+/** 75.4 s → "1:15:12" (minutes : seconds : frame) */
+const timecode = (t: number) => {
+  const f = Math.round(t * FPS)
+  const s = Math.floor(f / FPS)
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}:${String(f % FPS).padStart(2, "0")}`
+}
+
 function Player({ seg, clip, k, onIn, onOut, onSplit }: {
   seg: Segment; clip?: ClipInfo; k: Kind; onIn: (t: number) => void; onOut: (t: number) => void; onSplit: (t: number) => void
 }) {
   const link = useLink()
+  const { t: tr } = useT()
   const v = useRef<HTMLVideoElement>(null)
   // the small copy's address, remembered with the clip it belongs to
   const [found, setFound] = useState<{ proxy: string; url: string } | null>(null)
@@ -183,20 +198,57 @@ function Player({ seg, clip, k, onIn, onOut, onSplit }: {
   useEffect(() => {
     if (v.current) v.current.currentTime = seg.in
   }, [seg.src, seg.in, url])
-  const playPiece = () => {
+  const playPiece = (muted = false) => {
     const el = v.current
     if (!el) return
-    if (playing) { el.pause(); return }
-    if (el.currentTime < seg.in || el.currentTime >= seg.out - 0.1) el.currentTime = seg.in
+    if (playing && !muted) { el.pause(); return }
+    el.muted = muted
+    if (muted || el.currentTime < seg.in || el.currentTime >= seg.out - 0.1) el.currentTime = seg.in
     el.playbackRate = seg.speed || 1
     el.play()
   }
-  const nudge = (d: number) => { if (v.current) v.current.currentTime = Math.max(0, v.current.currentTime + d) }
+  const seek = (to: number) => {
+    const el = v.current
+    if (!el) return
+    el.pause()
+    el.currentTime = Math.max(0, Math.min(clip?.seconds ?? el.duration ?? to, to))
+    setT(el.currentTime)
+  }
+  const nudge = (d: number) => seek((v.current?.currentTime ?? t) + d)
+  // recording a voice plays the piece without sound, from its start
+  const latest = useRef({ playPiece, seek, nudge, onIn, onOut, onSplit, t })
+  useEffect(() => { latest.current = { playPiece, seek, nudge, onIn, onOut, onSplit, t } })
+  useEffect(() => {
+    const play = (e: Event) => latest.current.playPiece(!!(e as CustomEvent).detail?.muted)
+    const stop = () => { if (v.current) { v.current.pause(); v.current.muted = false } }
+    // keys, like other video editors: space play, , and . one frame, ← → one second, I start, O end, S split
+    const key = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement
+      if (el.closest("input, textarea, select, [contenteditable]") || e.ctrlKey || e.metaKey || e.altKey) return
+      const L = latest.current
+      const acts: Record<string, () => void> = {
+        " ": () => L.playPiece(), ",": () => L.nudge(-frame), ".": () => L.nudge(frame),
+        ArrowLeft: () => L.nudge(-1), ArrowRight: () => L.nudge(1),
+        i: () => L.onIn(round(L.t)), o: () => L.onOut(round(L.t)), s: () => L.onSplit(L.t),
+      }
+      const act = acts[e.key] ?? acts[e.key.toLowerCase()]
+      if (act) { e.preventDefault(); act() }
+    }
+    window.addEventListener("mf-play-piece", play)
+    window.addEventListener("mf-stop-piece", stop)
+    window.addEventListener("keydown", key)
+    return () => {
+      window.removeEventListener("mf-play-piece", play)
+      window.removeEventListener("mf-stop-piece", stop)
+      window.removeEventListener("keydown", key)
+    }
+  }, [])
   const portrait = clip?.orientation === "portrait"
+  const len = clip?.seconds ?? 0
   return (
     <section className="flex flex-col gap-2 rounded-2xl bg-ink p-2">
       {url ? (
-        <video ref={v} src={url} playsInline muted={false} preload="auto" poster={poster?.thumb === clip?.thumb ? poster?.url : undefined}
+        <video ref={v} src={url} playsInline preload="auto" poster={poster?.thumb === clip?.thumb ? poster?.url : undefined}
           onTimeUpdate={(e) => {
             const el = e.currentTarget
             setT(el.currentTime)
@@ -209,34 +261,42 @@ function Player({ seg, clip, k, onIn, onOut, onSplit }: {
           <T>{"The small copy of this clip is not ready yet. The laptop makes it with the next clip check."}</T>
         </div>
       )}
-      {/* where the piece sits in the clip, and the play head */}
-      <div className="relative h-2 rounded-full bg-white/20">
-        {clip?.seconds ? (
-          <>
-            <span className="absolute h-2 rounded-full bg-white/60" style={{ left: `${(seg.in / clip.seconds) * 100}%`, width: `${((seg.out - seg.in) / clip.seconds) * 100}%` }} />
-            <span className="absolute -top-1 h-4 w-1 rounded bg-amber-400" style={{ left: `${(t / clip.seconds) * 100}%` }} />
-          </>
-        ) : null}
-      </div>
-      <div className="grid grid-cols-6 gap-1.5 text-xs font-semibold text-white">
+      {/* the whole clip: the chosen piece (light), the play head (amber); drag to any frame */}
+      {len > 0 && (
+        <div className="relative h-7">
+          <span className="absolute inset-x-0 top-2.5 h-2 rounded-full bg-white/20" />
+          <span className="absolute top-2.5 h-2 rounded-full bg-white/60" style={{ left: `${(seg.in / len) * 100}%`, width: `${((seg.out - seg.in) / len) * 100}%` }} />
+          <input type="range" min={0} max={len} step={frame} value={Math.min(t, len)} onChange={(e) => seek(Number(e.target.value))}
+            aria-label={tr("Position in the clip")} className="absolute inset-0 w-full cursor-pointer opacity-0" />
+          <span className="pointer-events-none absolute top-0.5 h-6 w-1 rounded bg-amber-400" style={{ left: `calc(${(t / len) * 100}% - 2px)` }} />
+        </div>
+      )}
+      <div className="grid grid-cols-4 gap-1.5 text-xs font-semibold text-white sm:grid-cols-8">
         <Ctl label="−1 s" onClick={() => nudge(-1)}><Rewind className="size-5" /></Ctl>
-        <Ctl label={playing ? "Pause" : "Play piece"} onClick={playPiece} strong>{playing ? <Pause className="size-5" /> : <Play className="size-5" />}</Ctl>
+        <Ctl label="−1 frame" onClick={() => nudge(-frame)}><StepBack className="size-5" /></Ctl>
+        <Ctl label={playing ? "Pause" : "Play piece"} onClick={() => playPiece()} strong>{playing ? <Pause className="size-5" /> : <Play className="size-5" />}</Ctl>
+        <Ctl label="+1 frame" onClick={() => nudge(frame)}><StepForward className="size-5" /></Ctl>
         <Ctl label="+1 s" onClick={() => nudge(1)}><FastForward className="size-5" /></Ctl>
         <Ctl label="Start here" onClick={() => onIn(round(t))}><span className="text-base leading-none">[</span></Ctl>
         <Ctl label="End here" onClick={() => onOut(round(t))}><span className="text-base leading-none">]</span></Ctl>
         <Ctl label="Split here" onClick={() => onSplit(t)}><Scissors className="size-5" /></Ctl>
       </div>
-      <p className="text-center text-xs text-white/70 tabular-nums">at {t.toFixed(1)} s · piece {seg.in.toFixed(1)}–{seg.out.toFixed(1)} s</p>
+      <p className="text-center text-xs text-white/80 tabular-nums">
+        {timecode(t)} · {tr("piece")} {timecode(seg.in)}–{timecode(seg.out)}
+        <span className="hidden lg:inline"> · {tr("keys: space play, , . one frame, ← → one second, I start, O end, S split")}</span>
+      </p>
     </section>
   )
 }
 
-function LineEditor({ id, seg, voice, onChange }: { id: string; seg: Segment; voice?: Edit["voice"]; onChange: (line: string) => void }) {
+function LineEditor({ id, seg, voice, onPatch }: { id: string; seg: Segment; voice?: Edit["voice"]; onPatch: (p: Partial<Segment>) => void }) {
   const link = useLink()
   const toast = useToast()
+  const { t } = useT()
   const [state, setState] = useState<"" | "asking" | "playing">("")
   const secs = (seg.out - seg.in) / (seg.speed || 1)
   const need = words(seg.line) / WORDS_PER_SECOND
+  const using = seg.voice_src ?? (seg.rec ? "recorded" : seg.line?.trim() ? "app" : "none")
   const hear = async () => {
     const text = (seg.line ?? "").trim()
     if (!text) return
@@ -258,20 +318,123 @@ function LineEditor({ id, seg, voice, onChange }: { id: string; seg: Segment; vo
     toast("The laptop did not answer: is it on?", "problem")
   }
   return (
-    <label className="block">
-      <span className="text-sm font-semibold"><T>{"Voice-over line"}</T></span>
-      <textarea value={seg.line ?? ""} onChange={(e) => onChange(e.target.value)} rows={3} lang="ta"
-        placeholder="Tamil voice-over for this piece (empty: the clip's own sound)" className="mt-1 w-full rounded-xl border border-line px-3 py-2" />
+    <div className="flex flex-col gap-2 rounded-xl bg-cream p-2">
+      <div className="flex flex-wrap items-center gap-1.5 text-sm">
+        <span className="mr-1 font-semibold"><T>{"Voice for this piece"}</T></span>
+        {(["app", "recorded", "none"] as const).map((v) => (
+          <button key={v} type="button" aria-pressed={using === v} disabled={v === "recorded" && !seg.rec}
+            onClick={() => onPatch({ voice_src: v })}
+            className={`min-h-9 rounded-lg border-2 px-2.5 font-semibold disabled:opacity-40 ${using === v ? "border-brand bg-brand text-white" : "border-line bg-white"}`}>
+            {t(v === "app" ? "App voice" : v === "recorded" ? "My recording" : "No voice")}
+          </button>
+        ))}
+      </div>
+      <label className="block">
+        <span className="text-sm font-semibold"><T>{"Voice-over line"}</T> <span className="font-normal text-muted"><T>{"(also the subtitles)"}</T></span></span>
+        <textarea value={seg.line ?? ""} onChange={(e) => onPatch({ line: e.target.value })} rows={3} lang="ta"
+          placeholder={t("Tamil voice-over for this piece (empty: the clip's own sound)")} className="mt-1 w-full rounded-xl border border-line bg-white px-3 py-2" />
+      </label>
       <span className="flex flex-wrap items-center justify-between gap-2 text-xs">
         <span className={need > secs + 0.5 ? "text-amber-700" : "text-muted"}>
-          {seg.line ? `${words(seg.line)} words ≈ ${need.toFixed(1)} s of voice${need > secs + 0.5 ? " (longer than the piece)" : ""}` : ""}
+          {seg.line ? `${words(seg.line)} ${t("words")} ≈ ${need.toFixed(1)} s${need > secs + 0.5 ? ` (${t("longer than the piece")})` : ""}` : ""}
         </span>
         <button type="button" disabled={!seg.line?.trim() || state !== ""} onClick={hear}
-          className="flex items-center gap-1 rounded-lg border-2 border-line px-2.5 py-1 text-sm font-semibold disabled:opacity-50">
+          className="flex items-center gap-1 rounded-lg border-2 border-line bg-white px-2.5 py-1 text-sm font-semibold disabled:opacity-50">
           <Volume2 className="size-4 text-brand" aria-hidden /> <T>{state === "asking" ? "Voicing…" : state === "playing" ? "Playing" : "Hear it"}</T>
         </button>
       </span>
-    </label>
+      <Recorder id={id} seg={seg} secs={secs} onSaved={(rec) => onPatch({ rec, voice_src: "recorded" })}
+        onRemove={() => onPatch({ rec: undefined, voice_src: undefined })} />
+    </div>
+  )
+}
+
+/** Record a voice-over on this phone or laptop while the piece plays (muted) in the player, so the words land on the
+ * right pictures. The take is sent to the link (episodes/<id>/rec/…) and used instead of the app voice. */
+function Recorder({ id, seg, secs, onSaved, onRemove }: {
+  id: string; seg: Segment; secs: number; onSaved: (rec: string) => void; onRemove: () => void
+}) {
+  const link = useLink()
+  const toast = useToast()
+  const { t } = useT()
+  const rec = useRef<MediaRecorder | null>(null)
+  const [state, setState] = useState<"" | "count" | "rec" | "saving">("")
+  const [left, setLeft] = useState(0)
+  const [took, setTook] = useState(0)
+  const started = useRef(0)
+
+  const start = async () => {
+    let stream: MediaStream
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } })
+    } catch {
+      toast(t("The microphone is not allowed: allow it for this site in the browser."), "problem")
+      return
+    }
+    const type = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4"].find((x) => MediaRecorder.isTypeSupported?.(x)) ?? ""
+    const r = new MediaRecorder(stream, type ? { mimeType: type } : undefined)
+    const parts: Blob[] = []
+    r.ondataavailable = (e) => { if (e.data.size) parts.push(e.data) }
+    r.onstop = async () => {
+      stream.getTracks().forEach((x) => x.stop())
+      window.dispatchEvent(new CustomEvent("mf-stop-piece"))
+      setState("saving")
+      const blob = new Blob(parts, { type: r.mimeType || type || "audio/webm" })
+      const ext = blob.type.includes("mp4") ? "m4a" : "webm"
+      const name = `rec/${new Date().toISOString().replace(/[-:T.Z]/g, "").slice(0, 14)}.${ext}`
+      try {
+        await link.writeFile(`episodes/${id}/${name}`, blob)
+        setTook((Date.now() - started.current) / 1000)
+        onSaved(name)
+        toast(t("Recording kept: save, then build a draft to hear it in the video"))
+      } catch (e) {
+        toast((e as Error).message, "problem")
+      }
+      setState("")
+    }
+    rec.current = r
+    setState("count") // 3, 2, 1, then the piece plays and the recording starts together
+    for (let n = 3; n > 0; n--) {
+      setLeft(n)
+      await new Promise((ok) => setTimeout(ok, 700))
+    }
+    window.dispatchEvent(new CustomEvent("mf-play-piece", { detail: { muted: true } }))
+    r.start()
+    started.current = Date.now()
+    setState("rec")
+  }
+  const stop = () => { if (rec.current?.state === "recording") rec.current.stop() }
+  const listen = async () => {
+    if (!seg.rec) return
+    const a = new Audio(await link.fileUrl(`episodes/${id}/${seg.rec}`))
+    a.play().catch(() => toast(t("This recording could not be played here."), "problem"))
+  }
+
+  return (
+    <div className="flex flex-wrap items-center gap-2 border-t border-line pt-2 text-sm">
+      {state === "rec" ? (
+        <button type="button" onClick={stop} className="flex min-h-10 items-center gap-1.5 rounded-lg bg-red-700 px-3 font-semibold text-white">
+          <Square className="size-4" aria-hidden /> <T>{"Stop recording"}</T>
+        </button>
+      ) : (
+        <button type="button" onClick={start} disabled={state !== ""}
+          className="flex min-h-10 items-center gap-1.5 rounded-lg border-2 border-red-300 bg-white px-3 font-semibold text-red-700 disabled:opacity-50">
+          <Mic className="size-4" aria-hidden />
+          {state === "count" ? `${left}…` : state === "saving" ? t("Sending…") : seg.rec ? t("Record again") : t("Record my voice")}
+        </button>
+      )}
+      {state === "rec" && <span className="animate-pulse font-semibold text-red-700">● <T>{"Recording; the piece plays without sound"}</T></span>}
+      {seg.rec && state === "" && (
+        <>
+          <button type="button" onClick={listen} className="flex min-h-10 items-center gap-1 rounded-lg border-2 border-line bg-white px-3 font-semibold">
+            <Play className="size-4" aria-hidden /> <T>{"Listen"}</T></button>
+          <button type="button" onClick={onRemove} aria-label={t("Remove the recording")}
+            className="flex min-h-10 items-center rounded-lg border-2 border-line bg-white px-2.5 text-red-700">
+            <Trash2 className="size-4" aria-hidden /></button>
+          {took > secs + 0.5 && <span className="text-xs text-amber-700"><T>{"Longer than the piece: the last picture is held."}</T></span>}
+        </>
+      )}
+    </div>
   )
 }
 
@@ -328,7 +491,7 @@ function IconBtn({ label, onClick, disabled, children }: { label: string; onClic
 }
 
 function Num({ value, onChange }: { value: number; onChange: (v: number) => void }) {
-  return <input type="number" step="0.1" min={0} value={value} onChange={(e) => onChange(Number(e.target.value))} className="w-20 rounded-lg border border-line px-2 py-1" />
+  return <input type="number" step="any" min={0} value={Number(value.toFixed(3))} onChange={(e) => onChange(Number(e.target.value))} className="w-20 rounded-lg border border-line px-2 py-1" />
 }
 
 function Select({ label, value, onChange, options }: { label: string; value: string; onChange: (v: string) => void; options: string[][] }) {
@@ -345,5 +508,88 @@ function Select({ label, value, onChange, options }: { label: string; value: str
 }
 
 const words = (s?: string) => (s ?? "").trim().split(/\s+/).filter(Boolean).length
-const round = (n: number) => Math.round(n * 10) / 10
+const round = (n: number) => Math.round(n * 30) / 30 // to the nearest frame
 const swap = <X,>(a: X[], i: number, j: number) => { const b = [...a]; [b[i], b[j]] = [b[j], b[i]]; return b }
+
+/** Every sound track under the pictures, piece by piece, like a video editor's timeline: what plays where.
+ * Original sound (shade = how loud), voice (app voice, my recording, or none), music (dips under a voice). */
+function Tracks({ segs, edit, sel, onSel }: { segs: Segment[]; edit: Edit; sel: number; onSel: (i: number) => void }) {
+  const { t } = useT()
+  const mix = edit.mix ?? {}
+  const music = !!edit.music?.track
+  const widths = segs.map((s) => Math.max(40, Math.min(200, ((s.out - s.in) / (s.speed || 1)) * 10)))
+  const rows: { name: string; cell: (s: Segment) => { bg: string; label: string; opacity?: number } }[] = [
+    { name: t("Pictures"), cell: (s) => ({ bg: "bg-slate-500", label: `${((s.out - s.in) / (s.speed || 1)).toFixed(1)}s${s.speed && s.speed !== 1 ? ` ${s.speed}×` : ""}` }) },
+    { name: t("Original sound"), cell: (s) => {
+      const v = (s.clip_volume ?? (s.line || s.rec ? 0.5 : 1)) * (mix.original ?? 1)
+      return { bg: "bg-emerald-600", label: v ? `${Math.round(v * 100)}%` : t("off"), opacity: v ? 0.35 + Math.min(1, v) * 0.65 : 0.12 }
+    } },
+    { name: t("Voice"), cell: (s) => {
+      const use = s.voice_src ?? (s.rec ? "recorded" : s.line?.trim() ? "app" : "none")
+      if (use === "recorded") return { bg: "bg-red-600", label: `🎙 ${Math.round((mix.recorded ?? 1) * 100)}%` }
+      if (use === "app") return { bg: "bg-sky-600", label: `🗣 ${Math.round((mix.voice ?? 1) * 100)}%` }
+      return { bg: "bg-transparent", label: "" }
+    } },
+    { name: t("Music"), cell: (s) => {
+      if (!music) return { bg: "bg-transparent", label: "" }
+      const under = (s.voice_src ?? (s.rec ? "recorded" : s.line?.trim() ? "app" : "none")) !== "none"
+      return { bg: "bg-violet-600", label: under ? t("lower") : "♪", opacity: under ? 0.45 : 1 }
+    } },
+  ]
+  return (
+    <section className="rounded-2xl border-2 border-line bg-white p-2" aria-label={t("Sound tracks")}>
+      <div className="flex gap-2 overflow-x-auto">
+        <div className="flex shrink-0 flex-col gap-1 text-xs font-semibold">
+          {rows.map((r) => <span key={r.name} className="flex h-7 items-center">{r.name}</span>)}
+        </div>
+        <div className="flex flex-col gap-1">
+          {rows.map((r) => (
+            <div key={r.name} className="flex h-7 gap-0.5">
+              {segs.map((s, i) => {
+                const c = r.cell(s)
+                return (
+                  <button key={i} type="button" onClick={() => onSel(i)} style={{ width: widths[i], opacity: c.opacity }}
+                    className={`shrink-0 truncate rounded px-1 text-left text-[11px] font-semibold text-white ${c.bg} ${i === sel ? "ring-2 ring-amber-400" : ""} ${c.bg === "bg-transparent" ? "border border-dashed border-line" : ""}`}>
+                    {c.label}
+                  </button>
+                )
+              })}
+            </div>
+          ))}
+        </div>
+      </div>
+    </section>
+  )
+}
+
+/** How loud each track is in the whole video (0–200%). */
+function MixPanel({ edit, onChange }: { edit: Edit; onChange: (m: Mix) => void }) {
+  const { t } = useT()
+  const mix = edit.mix ?? {}
+  const rows: { key: keyof Mix; name: string; color: string }[] = [
+    { key: "original", name: t("Original sound"), color: "accent-emerald-600" },
+    { key: "voice", name: t("App voice"), color: "accent-sky-600" },
+    { key: "recorded", name: t("My recording"), color: "accent-red-600" },
+    { key: "music", name: t("Music"), color: "accent-violet-600" },
+  ]
+  return (
+    <section className="flex flex-col gap-2 rounded-2xl border-2 border-line bg-white p-3">
+      <div className="flex items-center justify-between">
+        <b><T>{"Sound mix (whole video)"}</T></b>
+        <button type="button" onClick={() => onChange({})} className="text-sm font-semibold text-brand"><T>{"Reset"}</T></button>
+      </div>
+      {rows.map((r) => (
+        <label key={r.key} className="grid grid-cols-[7.5rem_1fr_3rem] items-center gap-2 text-sm">
+          <span className="font-semibold">{r.name}</span>
+          <input type="range" min={0} max={2} step={0.05} value={mix[r.key] ?? 1} className={r.color}
+            onChange={(e) => onChange({ ...mix, [r.key]: Number(e.target.value) })} />
+          <span className="text-right tabular-nums">{Math.round((mix[r.key] ?? 1) * 100)}%</span>
+        </label>
+      ))}
+      <p className="text-xs text-muted">
+        <T>{"100% is the app's own balance. Music always dips while a voice speaks; each piece's own sound level is set in the piece."}</T>
+        {!edit.music?.track && <> <T>{"No music chosen yet: Details → Background music."}</T></>}
+      </p>
+    </section>
+  )
+}

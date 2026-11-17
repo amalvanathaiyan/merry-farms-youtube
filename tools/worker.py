@@ -419,7 +419,7 @@ def do_build(link: Link, job: dict, cfg: dict, progress) -> str:
         progress("trimming the clips automatically (no AI)")
         new = plain_edit(link, job, progress)
         if edit and fresh:  # keep what people wrote; only the pieces are new
-            for k in ("title", "voice", "description", "tags", "crisp", "thumbnail", "music", "day", "hook", "strap"):
+            for k in ("title", "voice", "description", "tags", "crisp", "thumbnail", "music", "day", "hook", "strap", "mix"):
                 if k in edit:
                     new[k] = edit[k]
         edit = new
@@ -433,6 +433,14 @@ def do_build(link: Link, job: dict, cfg: dict, progress) -> str:
                     day, stem = analysis_name(seg["src"])
                     found[seg["src"]] = link.read_json(f"analysis/{day}/{stem}.json")
                 seg["fix"] = autotrim.fixes(found[seg["src"]], float(seg.get("in", 0)), float(seg.get("out", 0)))
+    for kind in ("long", "short"):  # voices recorded in the app, fetched once per laptop
+        for seg in (edit.get(kind) or {}).get("segments", []):
+            if seg.get("rec"):
+                path = HOME / "episodes" / ep / "rec" / Path(seg["rec"]).name
+                if path.exists() or link.get_file(f"episodes/{ep}/{seg['rec']}", path):
+                    seg["rec_path"] = str(path)
+                else:
+                    progress(f"the recorded voice {seg['rec']} was not found; using the written line")
     music = edit.get("music") or {}
     if music.get("track"):  # the chosen music, fetched from the shared library once per laptop
         path = MUSIC / music["track"]
@@ -834,10 +842,30 @@ def do_clear(link: Link, job: dict, cfg: dict, progress) -> str:
 
 
 def do_music(link: Link, job: dict, cfg: dict, progress) -> str:
-    """music remove=<file>: take a track out of the shared library (videos already made keep their sound)."""
-    name = Path(job.get("params", {}).get("remove", "")).name
+    """music remove=<file>: take a track out of the shared library (videos already made keep their sound).
+    music fetch=<url> name=<file> credit=<text>: download a free track found in the app (Openverse: CC0 or CC BY)
+    into the library; its credit line (needed for CC BY) is kept in music-credits.json for the descriptions."""
+    params = job.get("params", {})
+    if params.get("fetch"):
+        import urllib.request
+        name = Path(params.get("name") or "track.mp3").name
+        local = MUSIC / name
+        MUSIC.mkdir(parents=True, exist_ok=True)
+        progress(f"downloading {name}")
+        req = urllib.request.Request(params["fetch"], headers={"user-agent": "MerryFramesStudio/1.0"})
+        with urllib.request.urlopen(req, timeout=120) as r:
+            data = r.read(50 * 1024 * 1024 + 1)
+        if len(data) > 50 * 1024 * 1024:
+            raise RuntimeError("the track is over 50 MB")
+        local.write_bytes(data)
+        link.put_file(local, f"music/{name}")
+        credits = link.read_json("music-credits.json", {}) or {}
+        credits[name] = {"credit": params.get("credit", ""), "license": params.get("license", ""), "page": params.get("page", "")}
+        link.write_json("music-credits.json", credits)
+        return f"added the music {name}"
+    name = Path(params.get("remove", "")).name
     if not name:
-        raise RuntimeError("which track? (remove=<file>)")
+        raise RuntimeError("which track? (remove=<file>, or fetch=<url>)")
     link.delete(f"music/{name}")
     (MUSIC / name).unlink(missing_ok=True)
     (MUSIC_INBOX / name).unlink(missing_ok=True)  # or it would be shared again at the next scan

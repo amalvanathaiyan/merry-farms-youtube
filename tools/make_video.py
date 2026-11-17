@@ -74,6 +74,20 @@ def load_channels(only: list[str] | None = None) -> dict[str, dict]:
 
 
 CHANNELS: dict[str, dict] = {}  # filled in main()
+# how loud each sound track is in the whole video (edit.json "mix"; 1 = as the app sets it, 0 = off, up to 2)
+MIX = {"original": 1.0, "voice": 1.0, "recorded": 1.0, "music": 1.0}
+
+
+def voice_source(seg: dict) -> str:
+    """Which voice a piece uses: "recorded" (a voice recorded in the app), "app" (the Tamil voice made from the
+    line) or "none". Default: the recording if there is one, else the app voice if there is a line."""
+    want = seg.get("voice_src")
+    has_rec = bool(seg.get("rec_path")) and Path(seg["rec_path"]).exists()
+    if want == "none":
+        return "none"
+    if want == "recorded" or (want is None and has_rec):
+        return "recorded" if has_rec else ("app" if (seg.get("line") or "").strip() else "none")
+    return "app" if (seg.get("line") or "").strip() else "none"
 SIZES = {"long": (1920, 1080), "short": (1080, 1920)}
 VOICE_DELAY = 0.25  # seconds of clip before the voice starts
 VOICE_TAIL = 0.4    # seconds of clip after the voice ends
@@ -211,12 +225,23 @@ def build_segment(i: int, seg: dict, kind: str, voice: dict, work: Path, crisp: 
     span = t_out - t_in
     speed = max(0.25, min(4.0, float(seg.get("speed", 1) or 1)))
     shown = span / speed  # how long the piece lasts on screen
-    line = (seg.get("line") or "").strip()
+    use = voice_source(seg)
+    line = (seg.get("line") or "").strip() if use != "none" else ""
     fix = seg.get("fix", {}) if crisp else {}
     vlen = None
     length = shown
     inputs = ["-ss", f"{t_in:.3f}", "-t", f"{span:.3f}", "-i", str(src)]
-    if line:
+    voice_gain = MIX["voice"]
+    clean_voice = ""
+    if use == "recorded":
+        rec = Path(seg["rec_path"])
+        vlen = duration(rec)
+        length = max(shown, VOICE_DELAY + vlen + VOICE_TAIL)
+        inputs += ["-i", str(rec)]
+        voice_gain = MIX["recorded"]
+        clean_voice = ",highpass=f=80,afftdn=nf=-25,dynaudnorm=f=200:g=11"  # a phone recording, evened out
+        line = line or " "  # mixed like a voice line; its subtitles come from the written line, if any
+    elif line:
         mp3, vlen = voice_line(line, voice, work)
         length = max(shown, VOICE_DELAY + vlen + VOICE_TAIL)
         inputs += ["-i", str(mp3)]
@@ -233,7 +258,7 @@ def build_segment(i: int, seg: dict, kind: str, voice: dict, work: Path, crisp: 
     fc = (fit_filter(video_size(src), w, h, ",".join(pre)) +
           f";[v0]fps=30{post},tpad=stop_mode=clone:stop_duration={hold:.3f}[v]")
 
-    vol = float(seg.get("clip_volume", (0.5 if crisp else 0.25) if line else 1.0))
+    vol = float(seg.get("clip_volume", (0.5 if crisp else 0.25) if line else 1.0)) * MIX["original"]
     if has_audio(src):
         clean = ",afftdn=nf=-25" if crisp else ""
         tempo = f",{atempo(speed)}" if speed != 1 else ""
@@ -242,7 +267,7 @@ def build_segment(i: int, seg: dict, kind: str, voice: dict, work: Path, crisp: 
         fc += ";anullsrc=r=48000:cl=stereo[ca]"
     if line:
         ms = int(VOICE_DELAY * 1000)
-        fc += f";[1:a]aresample=48000,aformat=channel_layouts=stereo,adelay={ms}|{ms},apad[va]"
+        fc += f";[1:a]aresample=48000,aformat=channel_layouts=stereo{clean_voice},volume={voice_gain},adelay={ms}|{ms},apad[va]"
         if crisp:  # the clip's sound dips while the voice speaks and comes back between lines
             fc += (";[va]asplit[vk][vm];[ca][vk]sidechaincompress=threshold=0.02:ratio=10:attack=15:release=350[duck]"
                    ";[duck][vm]amix=inputs=2:normalize=0:duration=longest[a]")
@@ -349,6 +374,7 @@ def build_body(kind: str, part: dict, voice: dict, out_dir: Path, work: Path, ma
     w, h = SIZES[kind]
     limit = 42 if kind == "long" else 26
     files, cues, t, starts, captions = [], [], 0.0, [], []
+    spoken: list[tuple[float, float, str]] = []  # every stretch of voice (written or recorded), for the music dip
     for i, seg in enumerate(part["segments"]):
         f, length, vlen = build_segment(i, seg, kind, voice, work, crisp)
         files.append(f)
@@ -356,6 +382,8 @@ def build_body(kind: str, part: dict, voice: dict, out_dir: Path, work: Path, ma
         if (seg.get("text") or "").strip():
             captions.append((t + 0.2, t + min(length, 4.0), seg["text"].strip()))
         if vlen:
+            spoken.append((t + VOICE_DELAY, t + VOICE_DELAY + vlen, ""))
+        if vlen and (seg.get("line") or "").strip():
             pieces = chunks(seg["line"], limit)
             total = sum(len(p) for p in pieces)
             start = t + VOICE_DELAY
@@ -388,8 +416,8 @@ def build_body(kind: str, part: dict, voice: dict, out_dir: Path, work: Path, ma
     if track and track.exists():
         # background music under the whole body: looped if short, faded in and out, quieter under the voice
         d = duration(joined)
-        base = float(music.get("volume", 0.14))
-        vol = music_volume(cues, base, round(base * 0.35, 3))
+        base = float(music.get("volume", 0.14)) * MIX["music"]
+        vol = music_volume(spoken, base, round(base * 0.35, 3))
         fc = (f"[0:v]{vf}[v];[1:a]aresample=48000,aformat=channel_layouts=stereo,atrim=0:{d:.3f},asetpts=PTS-STARTPTS,"
               f"volume='{vol}':eval=frame,afade=t=in:d=1.5,afade=t=out:st={max(0, d - 2.5):.3f}:d=2.5[m];"
               f"[0:a]aresample=48000,aformat=channel_layouts=stereo[c];[c][m]amix=inputs=2:normalize=0:duration=first,{level}[a]")
@@ -526,6 +554,7 @@ def main() -> None:
         draft_mode()
     edit = json.loads(a.edit.read_text(encoding="utf-8"))
     CHANNELS.update(load_channels(edit.get("channels")))
+    MIX.update({k: max(0.0, min(2.0, float(v))) for k, v in (edit.get("mix") or {}).items() if k in MIX})
     if not CHANNELS:
         raise SystemExit("no channels to build for (channels.json, or the video's channels)")
     out_dir = a.edit.resolve().parent / "out"
