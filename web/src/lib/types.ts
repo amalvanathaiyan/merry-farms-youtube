@@ -48,6 +48,12 @@ export interface Segment {
   text?: string // (older) words on screen for the piece's first 4 s; now texts
   /** Texts on screen, each timed from the piece's start, placed and styled (tools/make_video.py add_captions). */
   texts?: TextItem[]
+  /** Colour, each −1…1: bright, contrast, sat (−1 = black and white), warm (negative = cooler). */
+  look?: Look
+  /** Framing: a still crop (from only, or from = to), or a slow zoom and pan from one framing to the other. */
+  zoom?: { from?: Framing; to?: Framing }
+  /** Seconds the last picture is held at the end of the piece. */
+  freeze?: number
   label?: string // chapter name
   /** A voice recorded in the app for this piece: "rec/<file>.webm" under the episode. */
   rec?: string
@@ -66,6 +72,10 @@ export interface Segment {
   line_en?: string
   line_en_from?: string
 }
+
+export interface Look { bright?: number; contrast?: number; sat?: number; warm?: number; preset?: string }
+/** s: zoom 1…3; x, y: the middle of what is shown, 0…1 of the frame. */
+export interface Framing { s: number; x: number; y: number }
 
 export interface TextItem {
   text: string

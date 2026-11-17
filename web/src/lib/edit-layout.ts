@@ -3,7 +3,7 @@
  *   a piece lasts (out − in) ÷ speed, or longer when its voice needs it (the last frame is held);
  *   the voice starts 0.25 s in and leaves 0.4 s after;
  *   with any transition in the video, neighbouring pieces overlap (0.6 s for a transition, one frame for a cut). */
-import type { Edit, Segment, TextItem } from "./types"
+import type { Edit, Framing, Look, Segment, TextItem } from "./types"
 
 export const VOICE_DELAY = 0.25
 export const VOICE_TAIL = 0.4
@@ -80,7 +80,8 @@ export function layout(segs: Segment[], kind: "long" | "short", voiceSeconds: Re
     const voice = voiceUse(seg)
     const known = voiceSeconds[i]
     const vlen = voice === "none" ? 0 : known ?? (voice === "app" ? words(seg.line) / WORDS_PER_SECOND : shown)
-    const len = vlen ? Math.max(shown, VOICE_DELAY + vlen + VOICE_TAIL) : shown
+    const freeze = Math.max(0, Math.min(10, seg.freeze ?? 0))
+    const len = Math.max(shown + freeze, vlen ? VOICE_DELAY + vlen + VOICE_TAIL : 0)
     let overlap = 0
     if (blended && i > 0) {
       const want = (seg.transition ?? "cut") !== "cut" ? TRANSITION : FRAME
@@ -124,4 +125,42 @@ export function textItems(seg: Segment): Required<TextItem>[] {
     text: x.text.trim(), style: x.style ?? "label", pos: x.pos ?? "top", color: x.color ?? "white", size: x.size ?? "m",
     at: Math.max(0, x.at ?? 0.2), dur: Math.max(0, x.dur ?? 4),
   }))
+}
+
+const clamp = (x: number, a: number, b: number) => Math.max(a, Math.min(b, x))
+
+/** The look as a CSS filter, close to the builder's (tools/make_video.py look_filter). */
+export function lookCss(look?: Look): string {
+  if (!look) return ""
+  const b = clamp(look.bright ?? 0, -1, 1), c = clamp(look.contrast ?? 0, -1, 1), s = clamp(look.sat ?? 0, -1, 1), w = clamp(look.warm ?? 0, -1, 1)
+  const parts: string[] = []
+  if (b) parts.push(`brightness(${1 + b * 0.3})`)
+  if (c) parts.push(`contrast(${1 + c * 0.4})`)
+  if (s) parts.push(`saturate(${Math.max(0, 1 + s)})`)
+  if (w > 0) parts.push(`sepia(${w * 0.3})`, `saturate(${1 + w * 0.15})`)
+  if (w < 0) parts.push(`hue-rotate(${w * 12}deg)`, `saturate(${1 + w * 0.15})`)
+  return parts.join(" ")
+}
+
+export const FULL: Framing = { s: 1, x: 0.5, y: 0.5 }
+export const framing = (f?: Partial<Framing>): Framing => ({ s: clamp(f?.s ?? 1, 1, 3), x: clamp(f?.x ?? 0.5, 0, 1), y: clamp(f?.y ?? 0.5, 0, 1) })
+
+/** The framing k of the way (0…1) through the piece. */
+export function framingAt(zoom: Segment["zoom"], k: number): Framing | null {
+  if (!zoom?.from && !zoom?.to) return null
+  const a = framing(zoom.from), b = framing(zoom.to ?? zoom.from)
+  return { s: a.s + (b.s - a.s) * k, x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k }
+}
+
+/** Where the shown window's top-left corner is (0…1), kept inside the picture as the builder does. */
+export function windowOf(f: Framing): { left: number; top: number; size: number } {
+  const size = 1 / f.s
+  return { left: clamp(f.x - size / 2, 0, 1 - size), top: clamp(f.y - size / 2, 0, 1 - size), size }
+}
+
+/** A CSS transform (with transform-origin 0 0) that shows just the framing's window. */
+export function framingCss(f: Framing | null): string {
+  if (!f || f.s <= 1.001) return ""
+  const w = windowOf(f)
+  return `scale(${f.s}) translate(${-w.left * 100}%, ${-w.top * 100}%)`
 }

@@ -252,6 +252,8 @@ def build_segment(i: int, seg: dict, kind: str, voice: dict, work: Path, crisp: 
         mp3, vlen = voice_line(line, voice, work)
         length = max(shown, VOICE_DELAY + vlen + VOICE_TAIL)
         inputs += ["-i", str(mp3)]
+    freeze = max(0.0, min(10.0, float(seg.get("freeze", 0) or 0)))  # the last picture held a little longer
+    length = max(length, shown + freeze)
     hold = max(0.0, length - shown)
 
     pre = []
@@ -259,11 +261,17 @@ def build_segment(i: int, seg: dict, kind: str, voice: dict, work: Path, crisp: 
         pre.append(stabilise(src, t_in, span, work, i, kind))
     if fix.get("brighten"):
         pre += ["hqdn3d=2:2:6:6", "eq=brightness=0.06:contrast=1.08:saturation=1.12:gamma=1.12"]
+    look = look_filter(seg.get("look"))
+    if look:
+        pre.append(look)
     if speed != 1:
         pre.append(f"setpts=PTS/{speed:.4f}")
     post = ",cas=0.35" if crisp else ""
-    if photo:  # a gentle slow zoom towards the middle, so a photo feels alive
-        frames = max(1, int(round(span * 30)))
+    frames = max(1, int(round(shown * 30)))
+    framing = zoom_filter(seg.get("zoom"), w, h, frames)
+    if framing:  # the person's own framing: a crop, or a slow zoom / pan across the piece
+        post = framing + post
+    elif photo:  # a gentle slow zoom towards the middle, so a photo feels alive
         post = (f",scale={w * 2}:{h * 2},zoompan=z='1+0.06*on/{frames}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)'"
                 f":d=1:s={w}x{h}:fps=30") + post
     fc = (fit_filter(video_size(src), w, h, ",".join(pre), seg.get("frame") == "fill") +
@@ -289,6 +297,47 @@ def build_segment(i: int, seg: dict, kind: str, voice: dict, work: Path, crisp: 
     out = work / f"{kind}-seg{i:02}.mp4"
     ffmpeg(*inputs, "-filter_complex", fc, "-map", "[v]", "-map", "[a]", "-t", f"{length:.3f}", *ENC_V, *ENC_A, rel(out))
     return out, duration(out), vlen
+
+
+def look_filter(look: dict | None) -> str:
+    """The piece's colour (seg["look"], each −1…1): bright, contrast, sat (−1 = black and white), warm (− cooler)."""
+    if not look:
+        return ""
+    b, c, s, w = (max(-1.0, min(1.0, float(look.get(k, 0) or 0))) for k in ("bright", "contrast", "sat", "warm"))
+    parts = []
+    if b or c or s:
+        parts.append(f"eq=brightness={b * 0.15:.3f}:contrast={1 + c * 0.4:.3f}:saturation={max(0.0, 1 + s):.3f}")
+    if w:
+        parts.append(f"colorbalance=rm={w * 0.10:.3f}:bm={-w * 0.10:.3f}:rh={w * 0.06:.3f}:bh={-w * 0.06:.3f}")
+    return ",".join(parts)
+
+
+def framing(z: dict | None) -> dict:
+    """A framing {s: 1…3 zoom, x, y: the middle of what is shown, 0…1 of the frame}."""
+    z = z or {}
+    return {"s": max(1.0, min(3.0, float(z.get("s", 1) or 1))), "x": max(0.0, min(1.0, float(z.get("x", 0.5)))),
+            "y": max(0.0, min(1.0, float(z.get("y", 0.5))))}
+
+
+def zoom_filter(zoom: dict | None, w: int, h: int, frames: int) -> str:
+    """seg["zoom"] = {"from": framing, "to": framing}: a still crop when they are the same, else a slow zoom and pan
+    from one to the other across the piece. The window never leaves the picture (the app's preview does the same)."""
+    if not zoom:
+        return ""
+    a = framing(zoom.get("from"))
+    b = framing(zoom.get("to") or zoom.get("from"))
+    if a == b:
+        if a["s"] <= 1.001:
+            return ""
+        cw, ch = int(w / a["s"]) // 2 * 2, int(h / a["s"]) // 2 * 2
+        left = max(0, min(w - cw, int(a["x"] * w - cw / 2)))
+        top = max(0, min(h - ch, int(a["y"] * h - ch / 2)))
+        return f",crop={cw}:{ch}:{left}:{top},scale={w}:{h}:flags=lanczos"
+    k = f"min(1,on/{max(1, frames - 1)})"
+    z = f"({a['s']:.4f}+({b['s'] - a['s']:.4f})*{k})"
+    x = f"max(0,min(iw-iw/zoom,({a['x']:.4f}+({b['x'] - a['x']:.4f})*{k})*iw-iw/zoom/2))"
+    y = f"max(0,min(ih-ih/zoom,({a['y']:.4f}+({b['y'] - a['y']:.4f})*{k})*ih-ih/zoom/2))"
+    return f",scale={w * 2}:{h * 2},zoompan=z='{z}':x='{x}':y='{y}':d=1:s={w}x{h}:fps=30"
 
 
 def chunks(text: str, limit: int) -> list[str]:

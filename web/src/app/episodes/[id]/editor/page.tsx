@@ -14,6 +14,7 @@ import { useEffect, useMemo, useRef, useState } from "react"
 import { useToast } from "@/components/toast"
 import { useJson, useLink } from "@/lib/app-context"
 import { newJob, type Job } from "@/lib/link"
+import { LookEditor } from "@/components/editor/look-editor"
 import { TextsEditor } from "@/components/editor/texts-editor"
 import { Timeline } from "@/components/editor/timeline"
 import { useVoices, WholePlayer } from "@/components/editor/whole-player"
@@ -229,6 +230,9 @@ export default function EditorPage() {
           <TextsEditor seg={seg} pieceLen={lay.pieces[sel]?.len ?? seg.out - seg.in}
             now={lay.pieces[sel] && time >= lay.pieces[sel].start && time < lay.pieces[sel].start + lay.pieces[sel].len ? time - lay.pieces[sel].start : null}
             onPatch={setSeg} onShow={(at) => { if (lay.pieces[sel]) setTime(lay.pieces[sel].start + at) }} />
+          <LookEditor seg={seg} kind={k} clip={clipBySrc[seg.src]} onPatch={setSeg}
+            onAll={(look) => change((s) => s.map((x) => ({ ...x, look })))}
+            onShow={(f) => { const p = lay.pieces[sel]; if (p) setTime(p.start + f * p.shown) }} />
           {clipBySrc[seg.src]?.kind !== "photo" && <div className="grid grid-cols-2 gap-2 text-sm">
             <Select label="Speed" value={String(seg.speed ?? 1)} onChange={(v) => setSeg({ speed: Number(v) })}
               options={[0.5, 1, 1.5, 2, 3, 4].map((v) => [String(v), v === 1 ? "normal" : `${v}×`])} />

@@ -10,7 +10,7 @@ import { Pause, Play, SkipBack, Wand2 } from "lucide-react"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useToast } from "@/components/toast"
 import { useLink } from "@/lib/app-context"
-import { VOICE_DELAY, pieceAt, voiceUse, type Cue, type Layout } from "@/lib/edit-layout"
+import { VOICE_DELAY, framingAt, framingCss, lookCss, pieceAt, voiceUse, type Cue, type Layout } from "@/lib/edit-layout"
 import { T, useT } from "@/lib/i18n"
 import { newJob, type Job } from "@/lib/link"
 import type { ClipInfo, Edit, Segment } from "@/lib/types"
@@ -286,13 +286,17 @@ export function WholePlayer({ id, edit, kind, lay, clipBySrc, voices, time, onTi
         {[0, 1].map((slot) => {
           const pi = slots[slot]
           const p = pi >= 0 ? lay.pieces[pi] : null
-          const style = layerStyle(pi)
+          const base = layerStyle(pi)
+          // the piece's colour and framing (a crop, or a slow zoom and pan across the moving part of the piece)
+          const k = p ? clamp((T0 - p.start) / Math.max(0.1, p.shown), 0, 1) : 0
+          const frame = p ? framingAt(p.seg.zoom, k) : null
+          const own = frame ? framingCss(frame) : p?.photo ? `translate(${-3 * k}%, ${-3 * k}%) scale(${1 + 0.06 * k})` : ""
+          const style: React.CSSProperties = { ...base, transformOrigin: "0 0", transform: `${base.transform ?? ""} ${own}`.trim() || undefined,
+            filter: p ? lookCss(p.seg.look) || undefined : undefined }
           if (p?.photo) {
-            const k = clamp((T0 - p.start) / Math.max(0.1, p.len), 0, 1)
             return (
               // eslint-disable-next-line @next/next/no-img-element
-              <img key={slot} src={srcOf(pi) || undefined} alt="" className={`absolute inset-0 size-full ${fit(pi)}`}
-                style={{ ...style, transform: `${style.transform ?? ""} scale(${1 + 0.06 * k})` }} />
+              <img key={slot} src={srcOf(pi) || undefined} alt="" className={`absolute inset-0 size-full ${fit(pi)}`} style={style} />
             )
           }
           return <video key={slot} ref={vids[slot]} playsInline preload="auto" className={`absolute inset-0 size-full ${fit(pi)}`} style={style} />
