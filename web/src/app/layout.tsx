@@ -12,7 +12,7 @@ const baloo = Baloo_Thambi_2({ variable: "--font-baloo", subsets: ["latin", "tam
 
 export const metadata: Metadata = {
   title: "Merry Frames Studio",
-  description: "From Joy's clips to the Merry Farms and NivaJoyNithin YouTube channels",
+  description: "From your clips to your YouTube channels",
   appleWebApp: { capable: true, title: "Merry Frames", statusBarStyle: "default" },
 }
 
