@@ -167,6 +167,32 @@ const TOPICS: Topic[] = [
     ],
   },
   {
+    title: { en: "Signing in", ta: "உள்நுழைவு" },
+    points: [
+      { en: "**Email or username** + password: for owners. Set your password and a username in More → **Password and sign-in**.",
+        ta: "**மின்னஞ்சல் அல்லது பயனர்பெயர்** + கடவுச்சொல்: உரிமையாளர்களுக்கு. கடவுச்சொல்லையும் பயனர்பெயரையும் மேலும் → **கடவுச்சொல், உள்நுழைவு** பகுதியில் அமையுங்கள்." },
+      { en: "**Family ID** + password: for family members, no email needed. The owner adds them on the same page (Family ID, name, role, first password) and gives a new password if they forget it.",
+        ta: "**குடும்ப அடையாளம்** + கடவுச்சொல்: குடும்ப உறுப்பினர்களுக்கு, மின்னஞ்சல் தேவையில்லை. உரிமையாளர் அதே பக்கத்தில் சேர்ப்பார் (அடையாளம், பெயர், பங்கு, முதல் கடவுச்சொல்); மறந்தால் புதியது தருவார்." },
+      { en: "Roles: **owner** (everything, including people), **editor** (clips, videos, uploads), **viewer** (watch only).",
+        ta: "பங்குகள்: **உரிமையாளர்** (நபர்கள் உட்பட எல்லாம்), **திருத்துபவர்** (கிளிப்புகள், வீடியோக்கள், பதிவேற்றம்), **பார்வையாளர்** (பார்க்க மட்டும்)." },
+      { en: "**Forgot password?** emails a link to set a new one. The **Email code** tab still works for anyone without a password.",
+        ta: "**கடவுச்சொல் மறந்ததா?** புதியது அமைக்க இணைப்பை மின்னஞ்சல் செய்யும். கடவுச்சொல் இல்லாதவர்களுக்கு **மின்னஞ்சல் குறியீடு** இன்னும் வேலை செய்யும்." },
+    ],
+  },
+  {
+    title: { en: "Big files on the laptop (saving Supabase space)", ta: "லேப்டாப்பில் பெரிய கோப்புகள் (Supabase இடத்தை மிச்சப்படுத்த)" },
+    points: [
+      { en: "Settings → **Where big files are kept**: **Online** (every device can watch everything) or **On this studio's laptop** (the editor's clip copies and the drafts stay on the laptop).",
+        ta: "அமைப்புகள் → **பெரிய கோப்புகள் எங்கே வைக்கப்படும்**: **ஆன்லைன்** (எல்லாச் சாதனங்களும் எல்லாவற்றையும் பார்க்கலாம்) அல்லது **இந்த ஸ்டுடியோவின் லேப்டாப்பில்** (எடிட்டரின் கிளிப் நகல்களும் வரைவுகளும் லேப்டாப்பிலேயே)." },
+      { en: "On the laptop, the app plays them straight from the laptop. Phones get small copies (switch off to save even more; then watch drafts on the laptop).",
+        ta: "லேப்டாப்பில் செயலி அவற்றை நேரடியாக இயக்கும். போன்களுக்குச் சிறிய நகல்கள் கிடைக்கும் (இன்னும் மிச்சப்படுத்த அணைக்கலாம்; அப்போது வரைவுகளை லேப்டாப்பில் பாருங்கள்)." },
+      { en: "Every device keeps what it has played once, so it is not downloaded again; Settings shows the space and can free it.",
+        ta: "ஒவ்வொரு சாதனமும் ஒருமுறை இயக்கியதை வைத்துக்கொள்ளும்; மீண்டும் பதிவிறக்கத் தேவையில்லை. அமைப்புகளில் அந்த இடத்தைப் பார்க்கலாம், விடுவிக்கலாம்." },
+      { en: "A family or creator can use their own laptop: on it run **tools\\setup-laptop.ps1 -Tenant <studio>** (with the owner's email, or **-FamilyId**).",
+        ta: "ஒரு குடும்பமோ படைப்பாளரோ தங்கள் சொந்த லேப்டாப்பைப் பயன்படுத்தலாம்: அதில் **tools\\setup-laptop.ps1 -Tenant <ஸ்டுடியோ>** இயக்குங்கள் (உரிமையாளரின் மின்னஞ்சல், அல்லது **-FamilyId**)." },
+    ],
+  },
+  {
     title: { en: "Claude (AI help)", ta: "Claude (AI உதவி)" },
     points: [
       { en: "Claude is optional. A normal video needs none: the laptop picks the best part of each clip by itself.",
