@@ -37,6 +37,7 @@ the same folder; everything shared is in the link. Job types so far:
 The episode's clips: episodes/<id>/episode.json {"clips": ["drive:...", ...], "context": "day 10, ..."}, or else the
 clips its edit.json uses.
 """
+import quiet  # noqa: F401  (first: no console windows for ffmpeg, python, node)
 import argparse
 import json
 import os

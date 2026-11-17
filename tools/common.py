@@ -2,6 +2,8 @@
 portable programs in resources/ (not in git)."""
 import os
 import subprocess
+
+import quiet  # noqa: F401  (no console windows for the programs the tools start)
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
