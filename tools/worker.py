@@ -492,7 +492,61 @@ def do_build(link: Link, job: dict, cfg: dict, progress) -> str:
              "files": [p.name for p in shared], "draft": True}
     link.write_json(f"episodes/{ep}/build.json", build)
     link.delete(f"episodes/{ep}/final.json")  # an older full-quality version no longer matches this edit
-    return f"draft {build['version']} ready ({len(shared)} files)"
+    try:
+        n = write_review(link, ep, edit, sorted(out.glob("*-preview.mp4")), progress)
+    except Exception as e:  # the review never stops a build
+        log("review failed:", e)
+        n = 0
+    return f"draft {build['version']} ready ({len(shared)} files)" + (f"; {n} thing(s) to check" if n else "")
+
+
+def write_review(link: Link, ep: str, edit: dict, videos: list[Path], progress, flags_extra: list[dict] | None = None,
+                 claude: bool = False) -> int:
+    """review.json: what a person should look at before uploading (tools/review.py). Flags someone already marked as
+    checked stay checked while their text is the same."""
+    import review
+    progress("checking the content (sensitive words, flashing)")
+    flags = review.review(videos[0] if videos else None, edit) + (flags_extra or [])
+    old = link.read_json(f"episodes/{ep}/review.json", {}) or {}
+    cleared = {f"{f.get('check')}|{f.get('where')}|{f.get('what')}": f.get("checked") for f in old.get("flags", []) if f.get("checked")}
+    for f in flags:
+        f["checked"] = cleared.get(f"{f['check']}|{f['where']}|{f['what']}")
+    if not claude and old.get("claude"):  # keep Claude's last findings until it looks again
+        flags += [f for f in old.get("flags", []) if f.get("check") == "claude"]
+    link.write_json(f"episodes/{ep}/review.json", {"reviewed": now(), "flags": flags,
+                                                   "claude": claude or bool(old.get("claude"))})
+    return sum(1 for f in flags if f["level"] == "look" and not f.get("checked"))
+
+
+def do_review(link: Link, job: dict, cfg: dict, progress) -> str:
+    """review [claude=1]: check the latest draft again; with claude=1 Claude also looks (automatic mode only)."""
+    ep = job["episode"]
+    edit = link.read_json(f"episodes/{ep}/edit.json") or {}
+    videos = sorted((HOME / "episodes" / ep / "out").glob("*-preview.mp4"))
+    if not videos:
+        for name in link.list(f"episodes/{ep}/out/"):
+            if name.endswith("-preview.mp4"):
+                local = HOME / "episodes" / ep / "out" / Path(name).name
+                if link.get_file(name, local):
+                    videos = [local]
+                    break
+    extra, use_claude = [], job.get("params", {}).get("claude") == "1"
+    if use_claude:
+        import review
+        import suggest
+        if not shutil.which("claude"):
+            raise RuntimeError("Claude Code is not on this laptop")
+        if not videos:
+            raise RuntimeError("no draft to look at yet")
+        progress("Claude is looking at the video")
+        model = ((link.read_json("settings.json", {}) or {}).get("claude") or {}).get("model", "sonnet")
+        try:
+            extra, usage = review.claude_flags(videos[0], edit, HOME / "claude" / ep / f"review-{job['id']}", model=model)
+        except suggest.Resting as e:
+            raise Outcome("resting", str(e)) from None
+        suggest.record_usage(link, ep, {**usage, "what": "content review", "at": now()})
+    n = write_review(link, ep, edit, videos, progress, extra, use_claude)
+    return f"{n} thing(s) to check" if n else "nothing to check"
 
 
 class Outcome(Exception):
@@ -875,7 +929,7 @@ def do_music(link: Link, job: dict, cfg: dict, progress) -> str:
 HANDLERS = {"scan": lambda link, job, cfg, progress: do_scan(link, job, cfg), "build": do_build,
             "analyse": do_analyse, "suggest": do_suggest, "answer": do_answer, "storage": do_storage, "clear": do_clear,
             "archive": do_archive, "voice": do_voice,
-            "publish": do_publish, "unpublish": do_unpublish, "remove": do_remove, "music": do_music}
+            "publish": do_publish, "unpublish": do_unpublish, "remove": do_remove, "music": do_music, "review": do_review}
 
 
 class Worker:

@@ -7,6 +7,7 @@ import { ClaudeCard } from "@/components/episode/claude"
 import { DetailsCard } from "@/components/episode/details"
 import { EditorCard } from "@/components/episode/editor"
 import { PreviewCard } from "@/components/episode/preview"
+import { openFlags, ReviewCard, type Review } from "@/components/episode/review"
 import { FileText, PencilLine, Play } from "lucide-react"
 import { SectionHeader } from "@/components/section-header"
 import { useToast } from "@/components/toast"
@@ -54,6 +55,14 @@ function Video() {
   if (!info) return <p className="text-muted">Loading…</p>
   const status = videoStatus(info, jobs, build, final)
   const setStatus = async (s: EpisodeInfo["status"]) => {
+    if (s === "ready") {
+      const open = openFlags(await link.readJson<Review>(`${base}/review.json`))
+      if (open.length) {
+        setTab("watch")
+        toast(t("Look at the {n} thing(s) under Before uploading first", { n: open.length }), "problem")
+        return
+      }
+    }
     setBusy(true)
     await link.writeJson(`${base}/episode.json`, { ...info, status: s, ...(s === "ready" ? { ready_at: now() } : {}) })
     if (s === "ready" && !final) await newJob(link, id, "build", { final: "1" }) // full quality, made once
@@ -97,7 +106,7 @@ function Video() {
         </ol>
       </SectionHeader>
 
-      {tab === "watch" && <PreviewCard id={id} status={status} />}
+      {tab === "watch" && <><PreviewCard id={id} status={status} /><ReviewCard id={id} /></>}
       {tab === "edit" && (
         <>
           <EditorCard id={id} info={info} analyses={analyses} jobs={jobs} onRebuild={rebuild} />

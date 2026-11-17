@@ -92,7 +92,7 @@ def build_request(analyses: list[dict], pictures_dir: Path, req_dir: Path, conte
     return prompt
 
 
-def run_automatic(req_dir: Path, prompt: str, model: str) -> tuple[str, dict]:
+def run_automatic(req_dir: Path, prompt: str, model: str, system: str | None = None) -> tuple[str, dict]:
     """Returns (answer text, usage). Raises Resting when a usage limit was reached."""
     exe = shutil.which("claude")
     if not exe:
@@ -100,7 +100,7 @@ def run_automatic(req_dir: Path, prompt: str, model: str) -> tuple[str, dict]:
     full = "First look at sheet.jpg with the Read tool.\n\n" + prompt
     t0 = time.time()
     out = subprocess.run([exe, "-p", "--output-format", "json", "--tools", "Read", "--allowedTools", "Read",
-                          "--system-prompt", SYSTEM, "--strict-mcp-config", "--no-session-persistence",
+                          "--system-prompt", system or SYSTEM, "--strict-mcp-config", "--no-session-persistence",
                           "--model", model], input=full, cwd=req_dir, capture_output=True, text=True,
                          encoding="utf-8", errors="replace", timeout=600)
     try:

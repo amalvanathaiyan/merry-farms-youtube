@@ -350,4 +350,13 @@ export const TA: Record<string, string> = {
   "Indian": "இந்திய",
   "Upbeat": "உற்சாகம்",
   "Ambient": "மென்னிசை",
+
+  // content review
+  "Before uploading: {n} thing(s) to look at": "பதிவேற்றும் முன்: பார்க்க வேண்டியவை {n}",
+  "Before uploading: nothing to look at": "பதிவேற்றும் முன்: பார்க்க எதுவும் இல்லை",
+  "I looked; it is fine": "பார்த்தேன்; சரியாக உள்ளது",
+  "Claude is asked to look at the video": "வீடியோவைப் பார்க்க Claude-இடம் கேட்கப்பட்டது",
+  "Ask Claude to check too": "Claude-இடமும் சரிபார்க்கக் கேள்",
+  "Checked after every draft, without AI: sensitive words, flashing, background sound and children. The laptop never changes the video by itself.": "ஒவ்வொரு வரைவுக்குப் பிறகும் AI இல்லாமல் சரிபார்க்கப்படும்: உணர்வுப்பூர்வமான சொற்கள், மின்னல் ஒளி, பின்னணி ஒலி, குழந்தைகள். லேப்டாப் தானாக வீடியோவை மாற்றாது.",
+  "Look at the {n} thing(s) under Before uploading first": "முதலில் ‘பதிவேற்றும் முன்’ பகுதியிலுள்ள {n} விஷயங்களைப் பாருங்கள்",
 }
