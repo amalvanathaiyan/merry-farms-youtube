@@ -12,7 +12,10 @@ if sys.platform == "win32" and not getattr(subprocess, "_mf_quiet", False):
 
     BELOW_NORMAL = 0x00004000  # BELOW_NORMAL_PRIORITY_CLASS
     try:
-        ctypes.windll.kernel32.SetPriorityClass(ctypes.windll.kernel32.GetCurrentProcess(), BELOW_NORMAL)
+        k32 = ctypes.windll.kernel32
+        k32.GetCurrentProcess.restype = ctypes.c_void_p
+        k32.SetPriorityClass.argtypes = [ctypes.c_void_p, ctypes.c_uint32]
+        k32.SetPriorityClass(k32.GetCurrentProcess(), BELOW_NORMAL)
     except Exception:
         pass
     _start = subprocess.Popen.__init__
