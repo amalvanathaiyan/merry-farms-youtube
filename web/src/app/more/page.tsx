@@ -12,13 +12,14 @@ import { MORE_TILES, SECTIONS } from "@/lib/sections"
 
 export default function MorePage() {
   const { t } = useT()
+  const { portalAdmin } = useApp()
   const link = useLink()
   const { user } = useApp()
   return (
     <>
       <SectionHeader section="more" />
       <ul className="grid grid-cols-2 gap-3">
-        {MORE_TILES.map((key) => {
+        {(portalAdmin ? (["tenants", ...MORE_TILES] as const) : MORE_TILES).map((key) => {
           const s = SECTIONS[key]
           const Icon = s.icon
           return (

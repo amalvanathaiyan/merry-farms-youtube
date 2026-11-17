@@ -93,6 +93,30 @@ tenants apart, and new tenants come in through an application that the platform 
 - the audit log
 - announcements to tenants
 
+## Built (17 Nov 2026), waiting only for the SQL
+
+- **Laptop (worker 1.0):** serves tenant #1 and every tenant in review, trial or active whose videos are made on the
+  portal's laptops. Each tenant has its own space (`t/<tenant>/`), clips folder
+  (`Merry-Farms-Clips/_tenants/<tenant>/<day>/`), working folder, channel list, storage count and laptop status.
+  Limits from the tenant's `studio.json`:
+  - Claude only if the plan includes it (otherwise the manual way)
+  - no publishing while under review, paused or ended
+- **App:**
+  - the chosen studio in a header switcher, for people with several
+  - every page works inside the chosen studio
+  - `/apply`: the public application, no sign-in
+  - More → **Tenants** (portal admins):
+    - applications with the review checklist and statuses; approve makes the tenant, its channel and its owners
+    - tenants' status, plan, laptops, people and roles, and **Open** (support, logged)
+    - adding a tenant by hand
+    - plans and limits
+    - the audit log
+  - New video stops at the plan's videos a month.
+- **Database:** `web/supabase/2026-11-17-tenants.sql`, run once by the owner. Until then everything works as before for
+  tenant #1; adding people to other tenants waits for it.
+- Tested on a local test link: a second tenant's scan and build stay in its own space; apply → approve → open the
+  new studio in the app; pages fit at 360 px in English and Tamil.
+
 ## 7. Order of work
 
 1. **Sign-in the Farm For You way** with roles (already on the to-do list): it is the base for everything else.

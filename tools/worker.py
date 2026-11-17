@@ -283,7 +283,24 @@ def yt_description(edit: dict, info: dict, ch: str) -> str:
     return d if foot in d else f"{d}\n\n{foot}"
 
 
+def studio(link: Link) -> dict | None:
+    """Another tenant's status and plan (studio.json, written by the portal); None for tenant #1 (no limits)."""
+    return (link.read_json("studio.json", {}) or {}) if getattr(link, "pre", "") else None
+
+
+def may_publish(link: Link) -> str:
+    """Why this tenant may not publish yet, or "" when it may."""
+    s = studio(link)
+    if s is None or s.get("status") in ("trial", "active"):
+        return ""
+    return {"review": "this studio is still being reviewed by the portal; publishing starts once it is approved",
+            "paused": "this studio is paused", "ended": "this studio has ended"}.get(s.get("status", ""), "this studio is not active")
+
+
 def do_publish(link: Link, job: dict, cfg: dict, progress) -> str:
+    why = may_publish(link)
+    if why:
+        raise RuntimeError(why)
     """Send a ready video to YouTube on every channel with a time in the Upload list: full-quality file, title,
     description (with the copyright line), tags, scheduled publish time (or now, if the time has passed), the chosen
     thumbnail, Tamil captions, the channel's playlist. Already-sent parts are skipped, so it can be run again."""
@@ -402,6 +419,8 @@ def do_remove(link: Link, job: dict, cfg: dict, progress) -> str:
 
 
 def auto_publish(link: Link, cfg: dict) -> None:
+    if may_publish(link):
+        return
     """Every few minutes: a ready video with a time and its full quality is sent by itself (settings youtube.auto)."""
     if ((link.read_json("settings.json", {}) or {}).get("youtube") or {}).get("auto") is False:
         return
@@ -691,6 +710,10 @@ def do_suggest(link: Link, job: dict, cfg: dict, progress) -> str:
     ep = job["episode"]
     settings = (link.read_json("settings.json", {}) or {}).get("claude", {})
     mode = job.get("params", {}).get("mode") or ("automatic" if settings.get("automatic") else "manual")
+    st = studio(link)
+    if st is not None and mode == "automatic" and not (st.get("plan") or {}).get("claude"):
+        mode = "manual"  # this studio's plan does not include the portal's Claude: the free manual way
+        progress("this studio's plan does not include Claude on the laptop: preparing the manual way")
     analyses, pics, context = load_analyses(link, job, progress)
     request = job.get("params", {}).get("request") or job["id"]
     req_dir = HOME / "claude" / ep / request

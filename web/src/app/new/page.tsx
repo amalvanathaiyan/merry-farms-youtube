@@ -10,6 +10,7 @@ import { dayLabel } from "@/components/ui"
 import { useJson, useLink } from "@/lib/app-context"
 import { T, useT } from "@/lib/i18n"
 import { useChannels } from "@/lib/channels"
+import type { Studio } from "@/lib/tenant"
 import { createEpisode } from "@/lib/episodes"
 import { newJob } from "@/lib/link"
 import type { ClipInfo, ClipsFile } from "@/lib/types"
@@ -19,6 +20,18 @@ export default function NewVideoPage() {
 }
 
 function NewVideo() {
+  const [studio] = useJson<Studio>("studio.json")
+  const [made, setMade] = useState(0)
+  const linkForCount = useLink()
+  useEffect(() => { // videos made this month, for a studio with a monthly limit
+    if (!studio?.plan?.videos_month) return
+    const month = new Date().toISOString().slice(0, 7)
+    linkForCount.list("episodes/").then(async (names) => {
+      const infos = await Promise.all(names.filter((n) => n.endsWith("/episode.json")).map((n) => linkForCount.readJson<{ created?: string }>(n)))
+      setMade(infos.filter((i) => i?.created?.startsWith(month)).length)
+    })
+  }, [studio, linkForCount])
+  const overLimit = studio?.plan?.videos_month && made >= studio.plan.videos_month ? studio.plan.videos_month : 0
   const { t } = useT()
   const q = useSearchParams()
   const toast = useToast()
@@ -72,7 +85,8 @@ function NewVideo() {
           )}
           <BottomBar>
             <span className="font-semibold">{picked.length ? t("{n} chosen", { n: picked.length }) : t("Choose clips")}</span>
-            <Button disabled={!picked.length} onClick={() => setStep(2)}><T>Next</T></Button>
+            {overLimit ? <span className="text-sm font-semibold text-amber-800">{t("This month's {n} videos are made (your plan)", { n: overLimit })}</span> : null}
+            <Button disabled={!picked.length || !!overLimit} onClick={() => setStep(2)}><T>Next</T></Button>
           </BottomBar>
         </>
       ) : (

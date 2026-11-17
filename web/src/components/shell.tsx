@@ -19,6 +19,8 @@ import { Button } from "./ui"
 
 export function Shell({ children }: { children: React.ReactNode }) {
   const { ready, link, error } = useApp()
+  const path = usePathname()
+  if (path?.startsWith("/apply")) return <ToastProvider>{children}</ToastProvider> // open to everyone, no sign-in
   if (!ready) return <Center><T>Loading…</T></Center>
   if (!link) return <SignIn error={error} />
   return (
@@ -60,7 +62,7 @@ export function useLaptops(): Laptop[] {
 export const laptopOn = (l: Laptop) => l.state !== "off" && ageSeconds(l.last_seen) < 90
 
 /** தமிழ் / English, each written in its own script; the choice follows the person to every device. */
-function LanguageSwitch() {
+export function LanguageSwitch() {
   const { lang, setLang } = useT()
   const { link, user } = useApp()
   const next = lang === "ta" ? "en" : "ta"
@@ -75,7 +77,7 @@ function LanguageSwitch() {
 
 function Header() {
   const { t } = useT()
-  const { user } = useApp()
+  const { user, tenants, tenant, setTenant } = useApp()
   const laptops = useLaptops()
   const on = laptops.filter(laptopOn)
   return (
@@ -84,11 +86,17 @@ function Header() {
         <Link href="/" className="flex min-w-0 items-center gap-3">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/icon-192.png" alt="" className="size-11 shrink-0 rounded-xl border border-line object-cover" />
-          <span className="min-w-0">
+          <span className={`min-w-0 ${tenants.length > 1 ? "max-[440px]:hidden" : ""}`}>
             <span className="block text-lg leading-snug font-bold text-ink">Merry Frames<span className="max-[380px]:hidden"> Studio</span></span>
-            <span className="block truncate text-sm leading-snug text-muted">{user}</span>
+            {tenants.length < 2 && <span className="block truncate text-sm leading-snug text-muted">{user}</span>}
           </span>
         </Link>
+        {tenants.length > 1 && (
+          <select value={tenant} onChange={(e) => { setTenant(e.target.value); window.location.assign("/") }} aria-label={t("Studio")}
+            title={user ?? ""} className="min-h-11 min-w-0 max-w-36 truncate rounded-full border border-line bg-white px-2 text-sm font-semibold">
+            {tenants.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+          </select>
+        )}
         <div className="flex shrink-0 items-center gap-2">
         <Link href="/laptops" className="flex min-h-11 shrink-0 items-center gap-2 rounded-full border border-line bg-white px-3 text-sm font-semibold text-ink hover:bg-brand-soft"
           title={t(on.length ? "A laptop is on: videos are made straight away" : "No laptop is on: new videos wait until one is")}>

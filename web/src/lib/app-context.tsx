@@ -1,46 +1,108 @@
 "use client"
-/* Which link the app uses, who is signed in, and a hook to read a shared file that refreshes itself. */
+/* Which link the app uses, who is signed in, which tenant (studio) is open, and a hook to read a shared file that
+ * refreshes itself. */
 import type { Session } from "@supabase/supabase-js"
 import { createContext, useCallback, useContext, useEffect, useState } from "react"
 import type { Link } from "./link"
 import { localLink } from "./link-local"
 import { supabase, supabaseLink } from "./link-supabase"
+import { prefixLink, TENANT1, type TenantsFile } from "./tenant"
+
+interface TenantChoice { id: string; name: string; role: "owner" | "editor" | "viewer" }
 
 interface AppState {
   link: Link | null
+  /** The whole link (portal pages: tenants.json, applications/); the same as `link` for tenant #1. */
+  base: Link | null
   user: string | null // email, or "this laptop" in local mode
   ready: boolean
   error: string | null
+  tenant: string
+  tenants: TenantChoice[]
+  role: TenantChoice["role"]
+  portalAdmin: boolean
+  setTenant: (id: string) => void
 }
 
-const Ctx = createContext<AppState>({ link: null, user: null, ready: false, error: null })
+const NONE: AppState = {
+  link: null, base: null, user: null, ready: false, error: null, tenant: TENANT1, tenants: [], role: "owner",
+  portalAdmin: false, setTenant: () => {},
+}
+const Ctx = createContext<AppState>(NONE)
+const TENANT_KEY = "mf-tenant"
+
+/** Which tenants this person may open (docs/channel-onboarding-plan.md). Before the tenant SQL is run, everyone
+ * signed in is tenant #1's and a portal admin, exactly as before. */
+async function tenantsFor(base: Link, local: boolean): Promise<{ list: TenantChoice[]; admin: boolean }> {
+  const file = await base.readJson<TenantsFile>("tenants.json").catch(() => null)
+  const named = (id: string) => (id === TENANT1 ? "Merry Frames" : file?.tenants.find((t) => t.id === id)?.name ?? id)
+  let member = true
+  let admin = true
+  let mine: { tenant: string; role: TenantChoice["role"] }[] = []
+  if (!local) {
+    const sb = supabase()
+    const m = await sb.rpc("is_member")
+    member = !m.error && !!m.data
+    const a = await sb.rpc("is_portal_admin")
+    admin = a.error ? member : !!a.data
+    const tm = await sb.from("tenant_members").select("tenant, role")
+    if (!tm.error) mine = (tm.data ?? []) as typeof mine
+  }
+  const list: TenantChoice[] = []
+  if (member || admin) list.push({ id: TENANT1, name: named(TENANT1), role: "owner" })
+  for (const r of mine) if (!list.some((x) => x.id === r.tenant)) list.push({ id: r.tenant, name: named(r.tenant), role: r.role })
+  if (admin) for (const t of file?.tenants ?? []) if (!list.some((x) => x.id === t.id)) list.push({ id: t.id, name: t.name, role: "owner" })
+  return { list, admin }
+}
 
 export function AppProvider({ children }: { children: React.ReactNode }) {
-  const [state, setState] = useState<AppState>({ link: null, user: null, ready: false, error: null })
+  const [state, setState] = useState<AppState>(NONE)
+
+  const setTenant = useCallback((id: string) => {
+    try { localStorage.setItem(TENANT_KEY, id) } catch {}
+    setState((s) => {
+      const choice = s.tenants.find((t) => t.id === id)
+      if (!choice || !s.base) return s
+      return { ...s, tenant: id, role: choice.role, link: prefixLink(s.base, id) }
+    })
+  }, [])
 
   useEffect(() => {
     let stop = () => {}
+    const open = async (base: Link, user: string, local: boolean) => {
+      const { list, admin } = await tenantsFor(base, local)
+      let saved = ""
+      try { saved = localStorage.getItem(TENANT_KEY) ?? "" } catch {}
+      const choice = list.find((t) => t.id === saved) ?? list[0]
+      setState({
+        link: choice ? prefixLink(base, choice.id) : null, base, user, ready: true,
+        error: choice ? null : "This account is not part of any studio yet.",
+        tenant: choice?.id ?? TENANT1, tenants: list, role: choice?.role ?? "viewer", portalAdmin: admin, setTenant,
+      })
+    }
     ;(async () => {
       let mode = "supabase"
       try {
         mode = (await (await fetch("/api/mode")).json()).link
       } catch {}
       if (mode === "local") {
-        setState({ link: localLink, user: "this laptop", ready: true, error: null })
+        await open(localLink, "this laptop", true)
         return
       }
       try {
         const sb = supabase()
-        const apply = (s: Session | null) =>
-          setState({ link: s ? supabaseLink : null, user: s?.user.email ?? null, ready: true, error: null })
+        const apply = (s: Session | null) => {
+          if (s) open(supabaseLink, s.user.email ?? "", false)
+          else setState({ ...NONE, ready: true, setTenant })
+        }
         apply((await sb.auth.getSession()).data.session)
-        stop = sb.auth.onAuthStateChange((_e, s) => apply(s)).data.subscription.unsubscribe
+        stop = sb.auth.onAuthStateChange((e, s) => { if (e !== "TOKEN_REFRESHED") apply(s) }).data.subscription.unsubscribe
       } catch (e) {
-        setState({ link: null, user: null, ready: true, error: (e as Error).message })
+        setState({ ...NONE, ready: true, error: (e as Error).message, setTenant })
       }
     })()
     return () => stop()
-  }, [])
+  }, [setTenant])
 
   return <Ctx.Provider value={state}>{children}</Ctx.Provider>
 }
