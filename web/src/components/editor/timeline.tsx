@@ -200,8 +200,9 @@ export function Timeline({ lay, edit, sel, time, clipBySrc, onSel, onSeek, onMov
             ))}
             {/* text on screen and subtitles */}
             {lay.texts.map((x, k) => (
-              <span key={`t${k}`} className="absolute truncate rounded bg-amber-500 px-1 text-[10px] font-semibold text-white"
-                style={{ left: 12 + x.a * pps, width: Math.max(4, (x.b - x.a) * pps), top: 22 + ROW * 2 + 12, height: 12 }}>T {x.text}</span>
+              <button key={`t${k}`} type="button" onClick={() => { if (x.piece !== undefined) onSel(x.piece); onSeek(x.a + 0.4) }}
+                className={`absolute truncate rounded px-1 text-left text-[10px] leading-3 font-semibold text-white ${x.item?.style === "title" ? "bg-orange-600" : x.item?.style === "lower" ? "bg-stone-600" : "bg-amber-500"}`}
+                style={{ left: 12 + x.a * pps, width: Math.max(4, (x.b - x.a) * pps), top: 22 + ROW * 2 + 12, height: 12 }}>T {x.text}</button>
             ))}
             {lay.cues.map((x, k) => (
               <span key={`c${k}`} className={`absolute rounded ${x.kind === "said" ? "bg-emerald-500" : "bg-slate-400"}`}

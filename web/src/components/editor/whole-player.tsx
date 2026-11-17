@@ -10,7 +10,7 @@ import { Pause, Play, SkipBack, Wand2 } from "lucide-react"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useToast } from "@/components/toast"
 import { useLink } from "@/lib/app-context"
-import { VOICE_DELAY, pieceAt, voiceUse, type Layout } from "@/lib/edit-layout"
+import { VOICE_DELAY, pieceAt, voiceUse, type Cue, type Layout } from "@/lib/edit-layout"
 import { T, useT } from "@/lib/i18n"
 import { newJob, type Job } from "@/lib/link"
 import type { ClipInfo, Edit, Segment } from "@/lib/types"
@@ -297,13 +297,12 @@ export function WholePlayer({ id, edit, kind, lay, clipBySrc, voices, time, onTi
           }
           return <video key={slot} ref={vids[slot]} playsInline preload="auto" className={`absolute inset-0 size-full ${fit(pi)}`} style={style} />
         })}
-        {texts.map((x) => (
-          <span key={`${x.a}`} className="absolute inset-x-4 top-[6%] z-10 text-center">
-            <span className="inline rounded-lg bg-[#18402a]/60 px-3 py-1 text-[clamp(14px,4.5cqw,28px)] font-extrabold [box-decoration-break:clone]" lang="ta">{x.text}</span>
-          </span>
-        ))}
+        {texts.map((x) => <TextOverlay key={`${x.piece}-${x.n}`} cue={x} kind={kind} t={T0} />)}
         {subs.slice(-1).map((x) => (
-          <span key={`${x.a}`} className="absolute inset-x-3 bottom-[8%] z-10 text-center text-[clamp(13px,4cqw,24px)] font-bold [text-shadow:0_0_4px_#000,0_0_8px_#000]" lang="ta">{x.text}</span>
+          <span key={`${x.a}`} className="absolute inset-x-[4%] z-10 text-center font-bold [text-shadow:0_0_4px_#000,0_0_8px_#000]" lang="ta"
+            style={{ bottom: kind === "long" ? "5.2%" : "21.9%", fontSize: kind === "long" ? "3cqw" : "5.9cqw" }}>
+            <span className="rounded bg-[#18402a]/40 px-[0.4em] [box-decoration-break:clone]">{x.text}</span>
+          </span>
         ))}
         {!lay.pieces.length && <span className="absolute inset-0 grid place-items-center text-sm text-white/70"><T>{"No pieces yet. Add one below."}</T></span>}
       </div>
@@ -326,5 +325,37 @@ export function WholePlayer({ id, edit, kind, lay, clipBySrc, voices, time, onTi
       )}
       <p className="text-center text-xs text-white/70"><T>{"A quick preview from the small copies. The draft is the exact result (steadying, colour, sound levels)."}</T></p>
     </section>
+  )
+}
+
+/** One text on screen, as the builder draws it (sizes and places from tools/make_video.py add_captions, as shares of
+ * the frame), with its fade or pop. */
+function TextOverlay({ cue, kind, t }: { cue: Cue; kind: "long" | "short"; t: number }) {
+  const it = cue.item
+  if (!it) return null
+  const long = kind === "long"
+  const W = long ? 1920 : 1080, H = long ? 1080 : 1920
+  const scale = { s: 0.8, m: 1, l: 1.3 }[it.size]
+  const px = it.style === "lower" ? (long ? 46 : 52) : { label: 54, title: 92, plain: 52 }[it.style] + (long ? 0 : 10)
+  const fontSize = `${((px * scale) / W) * 100}cqw`
+  const fadeIn = it.style === "title" ? 0.25 : it.style === "plain" ? 0.15 : 0.2
+  const fadeOut = it.style === "title" || it.style === "lower" ? 0.3 : fadeIn
+  const opacity = Math.max(0, Math.min(1, (t - cue.a) / fadeIn, (cue.b - t) / fadeOut))
+  const pop = it.style === "title" ? 0.85 + 0.15 * Math.min(1, (t - cue.a) / 0.26) : 1
+  const color = it.color === "yellow" ? "#FFD700" : "#FFFFFF"
+  const box: React.CSSProperties = { opacity, fontSize, color, zIndex: 11 }
+  let place: React.CSSProperties
+  if (it.style === "lower") place = { left: `${((long ? 70 : 50) / W) * 100}%`, bottom: `${((long ? 120 : 560) / H) * 100}%` }
+  else if (it.pos === "middle") place = { left: "3%", right: "3%", top: "50%", transform: `translateY(-50%) scale(${pop})`, textAlign: "center" }
+  else if (it.pos === "bottom") place = { left: "3%", right: "3%", bottom: `${((long ? 170 : 560) / H) * 100}%`, transform: `scale(${pop})`, textAlign: "center" }
+  else place = { left: "3%", right: "3%", top: `${((long ? 70 : 260) / H) * 100}%`, transform: `scale(${pop})`, textAlign: "center" }
+  const inner = it.style === "label" ? "rounded-[0.15em] bg-[#18402a]/60 px-[0.3em] py-[0.05em]"
+    : it.style === "lower" ? "rounded-[0.15em] bg-[#383020]/70 px-[0.35em] py-[0.08em]"
+      : it.style === "title" ? "[text-shadow:0_0_0.06em_#000,0_0_0.06em_#000,0.04em_0.04em_0.08em_#000]"
+        : "[text-shadow:0_0_0.04em_#000,0_0_0.06em_#000]"
+  return (
+    <span className="pointer-events-none absolute leading-tight font-extrabold" style={{ ...box, ...place }} lang="ta">
+      <span className={`${inner} [box-decoration-break:clone]`}>{it.text}</span>
+    </span>
   )
 }

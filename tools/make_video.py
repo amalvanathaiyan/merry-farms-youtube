@@ -89,6 +89,7 @@ def voice_source(seg: dict) -> str:
         return "recorded" if has_rec else ("app" if (seg.get("line") or "").strip() else "none")
     return "app" if (seg.get("line") or "").strip() else "none"
 SIZES = {"long": (1920, 1080), "short": (1080, 1920)}
+FULL_SIZES = dict(SIZES)  # the text layout's units (SIZES shrinks for drafts)
 VOICE_DELAY = 0.25  # seconds of clip before the voice starts
 VOICE_TAIL = 0.4    # seconds of clip after the voice ends
 TRANSITION_SECONDS = 0.6  # a crossfade, dip or slide between two pieces
@@ -333,17 +334,60 @@ def add_mark(ass: Path, text: str, kind: str, seconds: float, w: int, h: int) ->
     ass.write_text(s, encoding="utf-8")
 
 
-def add_captions(ass: Path, items: list[tuple[float, float, str]], kind: str) -> None:
-    """Text on screen for a piece (a label or a short title), top middle, for up to 4 s from the piece's start."""
-    size = 54 if kind == "long" else 64
-    style = (f"Style: Caption,Baloo Thambi 2,{size},&H00FFFFFF,&H00FFFFFF,&H00000000,&H90102A18,1,0,0,0,100,100,0,0,3,16,0,"
-             f"8,60,60,{70 if kind == 'long' else 260},1\n")
+TEXT_STYLES = ("label", "title", "lower", "plain")
+TEXT_PLACES = ("top", "middle", "bottom")
+
+
+def text_items(seg: dict) -> list[dict]:
+    """The texts on screen of a piece (seg["texts"]: text, style, pos, color, size, at, dur), or the older single
+    seg["text"] (a label at the top for the first 4 s). dur 0 = to the end of the piece."""
+    items = list(seg.get("texts") or [])
+    if not items and (seg.get("text") or "").strip():
+        items = [{"text": seg["text"], "style": "label", "pos": "top"}]
+    out = []
+    for x in items:
+        text = (x.get("text") or "").strip()
+        if not text:
+            continue
+        out.append({"text": text, "style": x.get("style") if x.get("style") in TEXT_STYLES else "label",
+                    "pos": x.get("pos") if x.get("pos") in TEXT_PLACES else "top",
+                    "color": "yellow" if x.get("color") == "yellow" else "white",
+                    "size": x.get("size") if x.get("size") in ("s", "m", "l") else "m",
+                    "at": max(0.0, float(x.get("at", 0.2) or 0)), "dur": max(0.0, float(x.get("dur", 4) if x.get("dur") is not None else 4))})
+    return out
+
+
+def add_captions(ass: Path, items: list[tuple[float, float, dict]], kind: str) -> None:
+    """Texts on screen, each in its style and place:
+    label  a bold line on a dark green box (the default);   title  big, outlined, pops in;
+    lower  a name strap, bottom left on a box;               plain  like a subtitle, outlined.
+    Top and bottom keep clear of YouTube's own buttons and of the subtitles."""
+    long = kind == "long"
     s = ass.read_text(encoding="utf-8")
-    if "Style: Caption" not in s:
-        s = s.replace("\n[Events]", style + "\n[Events]", 1)
-    for a, b, text in items:
-        s += f"Dialogue: 3,{ts(a)},{ts(b)},Caption,,0,0,0,," + "{\\fad(200,200)}" + text + "\n"
-    ass.write_text(s, encoding="utf-8")
+    events = []
+    for a, b, it in items:
+        scale = {"s": 0.8, "m": 1.0, "l": 1.3}[it["size"]]
+        colour = "&H0000D7FF" if it["color"] == "yellow" else "&H00FFFFFF"
+        st, pos = it["style"], it["pos"]
+        if st == "lower":
+            size, align, ml, mr, mv = (46 if long else 52), 1, (70 if long else 50), 0, (120 if long else 560)
+            border, outline, back = 3, 18, "&HB0203038"
+        else:
+            size = {"label": 54, "title": 92, "plain": 52}[st] + (0 if long else 10)
+            align = {"top": 8, "middle": 5, "bottom": 2}[pos]
+            ml = mr = 60
+            mv = {"top": 70 if long else 260, "middle": 0, "bottom": 170 if long else 560}[pos]
+            border, outline, back = (3, 16, "&H90102A18") if st == "label" else (1, 5 if st == "title" else 3, "&H80000000")
+        name = f"T_{st}_{pos}_{it['color']}_{it['size']}"
+        if f"Style: {name}," not in s:
+            style = (f"Style: {name},Baloo Thambi 2,{round(size * scale)},{colour},{colour},&H00000000,{back},1,0,0,0,"
+                     f"100,100,0,0,{border},{outline},{2 if st == 'title' else 0},{align},{ml},{mr},{mv},1\n")
+            s = s.replace("\n[Events]", style + "\n[Events]", 1)
+        fx = {"title": r"{\fad(250,300)\fscx85\fscy85\t(0,260,\fscx100\fscy100)}", "label": r"{\fad(200,200)}",
+              "lower": r"{\fad(250,300)}", "plain": r"{\fad(150,150)}"}[st]
+        text = it["text"].replace("{", "(").replace("}", ")").replace("\n", r"\N")
+        events.append(f"Dialogue: 3,{ts(a)},{ts(b)},{name},,0,0,0,,{fx}{text}\n")
+    ass.write_text(s + "".join(events), encoding="utf-8")
 
 
 def ts(t: float) -> str:
@@ -405,8 +449,10 @@ def build_body(kind: str, part: dict, voice: dict, out_dir: Path, work: Path, ma
         overlaps.append(d)
         lengths.append(length)
         starts.append(t)
-        if (seg.get("text") or "").strip():
-            captions.append((t + 0.2, t + min(length, 4.0), seg["text"].strip()))
+        for item in text_items(seg):
+            a = t + min(item["at"], max(0.0, length - 0.5))
+            b = t + length if not item["dur"] else min(t + length, a + item["dur"])
+            captions.append((a, b, item))
         if vlen:
             spoken.append((t + VOICE_DELAY, t + VOICE_DELAY + vlen, ""))
         if vlen and (seg.get("line") or "").strip():
@@ -441,7 +487,8 @@ def build_body(kind: str, part: dict, voice: dict, out_dir: Path, work: Path, ma
     body = work / f"{kind}-body.mp4"
     vf = "null"
     if (cues and burn) or mark or strap or captions:
-        ass = srt_to_ass(srt, work / f"{kind}.ass", w, h)
+        # in the full-size frame's units always: libass scales them to the frame, so a 720p draft looks like the final
+        ass = srt_to_ass(srt, work / f"{kind}.ass", *FULL_SIZES[kind])
         if captions:
             add_captions(ass, captions, kind)
         if mark:

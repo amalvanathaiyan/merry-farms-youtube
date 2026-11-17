@@ -14,6 +14,7 @@ import { useEffect, useMemo, useRef, useState } from "react"
 import { useToast } from "@/components/toast"
 import { useJson, useLink } from "@/lib/app-context"
 import { newJob, type Job } from "@/lib/link"
+import { TextsEditor } from "@/components/editor/texts-editor"
 import { Timeline } from "@/components/editor/timeline"
 import { useVoices, WholePlayer } from "@/components/editor/whole-player"
 import { layout } from "@/lib/edit-layout"
@@ -225,11 +226,9 @@ export default function EditorPage() {
           )}
           <LineEditor id={id} seg={seg} voice={edit.voice} onPatch={setSeg} />
           {clipBySrc[seg.src]?.kind !== "photo" && <SaidEditor id={id} seg={seg} unsaved={!!draft} onPatch={setSeg} onHeard={heard} />}
-          <label className="block">
-            <span className="text-sm font-semibold"><T>{"Text on screen"}</T> <span className="font-normal text-muted">(first 4 seconds of the piece)</span></span>
-            <input value={seg.text ?? ""} onChange={(e) => setSeg({ text: e.target.value })} lang="ta" placeholder="e.g. நாள் 10"
-              className="mt-1 w-full rounded-xl border border-line px-3 py-2" />
-          </label>
+          <TextsEditor seg={seg} pieceLen={lay.pieces[sel]?.len ?? seg.out - seg.in}
+            now={lay.pieces[sel] && time >= lay.pieces[sel].start && time < lay.pieces[sel].start + lay.pieces[sel].len ? time - lay.pieces[sel].start : null}
+            onPatch={setSeg} onShow={(at) => { if (lay.pieces[sel]) setTime(lay.pieces[sel].start + at) }} />
           {clipBySrc[seg.src]?.kind !== "photo" && <div className="grid grid-cols-2 gap-2 text-sm">
             <Select label="Speed" value={String(seg.speed ?? 1)} onChange={(v) => setSeg({ speed: Number(v) })}
               options={[0.5, 1, 1.5, 2, 3, 4].map((v) => [String(v), v === 1 ? "normal" : `${v}×`])} />

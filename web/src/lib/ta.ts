@@ -805,4 +805,21 @@ export const TA: Record<string, string> = {
   "The laptop is voicing the lines…": "லேப்டாப் வரிகளுக்குக் குரல் தருகிறது…",
   "{n} line(s) not voiced yet: voice them on the laptop": "{n} வரி(கள்)க்கு இன்னும் குரல் இல்லை: லேப்டாப்பில் குரல் கொடு",
   "A quick preview from the small copies. The draft is the exact result (steadying, colour, sound levels).": "சிறிய நகல்களிலிருந்து விரைவு முன்னோட்டம். சரியான முடிவு வரைவில்தான் (நிலைப்படுத்தல், நிறம், ஒலி அளவுகள்).",
+
+  // editor: texts on screen
+  "Texts on screen": "திரையில் எழுத்துகள்",
+  "Label": "லேபிள்",
+  "Title": "தலைப்பு",
+  "Name strap": "பெயர்ப் பட்டை",
+  "Plain": "சாதாரணம்",
+  "Top": "மேலே",
+  "Middle": "நடுவில்",
+  "Bottom": "கீழே",
+  "White": "வெள்ளை",
+  "Yellow": "மஞ்சள்",
+  "Shows from": "தொடங்குவது",
+  "Now": "இப்போது",
+  "for": "நேரம்",
+  "the whole piece": "முழுப் பகுதியும்",
+  "Add a text": "எழுத்தைச் சேர்",
 }

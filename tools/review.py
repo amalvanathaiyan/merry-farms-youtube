@@ -44,7 +44,7 @@ def text_flags(edit: dict, extra_words: list[str] | None = None) -> list[dict]:
     texts.append(("tags", ", ".join(edit.get("tags") or [])))
     for kind in ("long", "short"):
         for i, s in enumerate((edit.get(kind) or {}).get("segments", [])):
-            texts += [(f"{kind} piece {i + 1} voice line", s.get("line") or ""), (f"{kind} piece {i + 1} text", s.get("text") or "")]
+            texts += [(f"{kind} piece {i + 1} voice line", s.get("line") or ""), (f"{kind} piece {i + 1} text", " ".join([s.get("text") or ""] + [x.get("text") or "" for x in s.get("texts") or []]))]
     out = []
     words = dict(WORDS)
     if extra_words:  # the family's own list (Settings → Content review)

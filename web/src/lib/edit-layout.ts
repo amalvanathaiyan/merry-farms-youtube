@@ -3,7 +3,7 @@
  *   a piece lasts (out − in) ÷ speed, or longer when its voice needs it (the last frame is held);
  *   the voice starts 0.25 s in and leaves 0.4 s after;
  *   with any transition in the video, neighbouring pieces overlap (0.6 s for a transition, one frame for a cut). */
-import type { Edit, Segment } from "./types"
+import type { Edit, Segment, TextItem } from "./types"
 
 export const VOICE_DELAY = 0.25
 export const VOICE_TAIL = 0.4
@@ -25,7 +25,7 @@ export interface Placed {
   vlen: number // voice length (known or estimated)
   voiceKnown: boolean
 }
-export interface Cue { a: number; b: number; text: string; kind: "line" | "said" }
+export interface Cue { a: number; b: number; text: string; kind: "line" | "said" | "text"; item?: Required<TextItem>; piece?: number; n?: number }
 export interface Layout { pieces: Placed[]; total: number; cues: Cue[]; texts: Cue[] }
 
 export const isPhoto = (src: string) => PHOTO.test(src)
@@ -88,7 +88,10 @@ export function layout(segs: Segment[], kind: "long" | "short", voiceSeconds: Re
       t -= overlap
     }
     pieces.push({ i, seg, photo, start: t, len, shown, overlap, voice, vlen, voiceKnown: known !== undefined })
-    if ((seg.text ?? "").trim()) texts.push({ a: t + 0.2, b: t + Math.min(len, 4), text: seg.text!.trim(), kind: "line" })
+    textItems(seg).forEach((x, n) => {
+      const a = t + Math.min(x.at, Math.max(0, len - 0.5))
+      texts.push({ a, b: x.dur ? Math.min(t + len, a + x.dur) : t + len, text: x.text, kind: "text", item: x, piece: i, n })
+    })
     const vs = t + VOICE_DELAY
     if (vlen && (seg.line ?? "").trim()) spread(cues, seg.line!, vs, vs + vlen, limit, "line")
     const said = seg.said
@@ -112,4 +115,13 @@ export function layout(segs: Segment[], kind: "long" | "short", voiceSeconds: Re
 export function pieceAt(l: Layout, t: number): number {
   for (let j = l.pieces.length - 1; j >= 0; j--) if (t >= l.pieces[j].start) return t < l.pieces[j].start + l.pieces[j].len ? j : -1
   return -1
+}
+
+/** A piece's texts on screen, filled in (as make_video.text_items); the older single `text` counts as one label. */
+export function textItems(seg: Segment): Required<TextItem>[] {
+  const items = seg.texts?.length ? seg.texts : (seg.text ?? "").trim() ? [{ text: seg.text!, style: "label" as const, pos: "top" as const }] : []
+  return items.filter((x) => (x.text ?? "").trim()).map((x) => ({
+    text: x.text.trim(), style: x.style ?? "label", pos: x.pos ?? "top", color: x.color ?? "white", size: x.size ?? "m",
+    at: Math.max(0, x.at ?? 0.2), dur: Math.max(0, x.dur ?? 4),
+  }))
 }

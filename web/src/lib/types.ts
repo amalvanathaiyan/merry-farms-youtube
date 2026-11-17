@@ -45,7 +45,9 @@ export interface Segment {
   clip_volume?: number
   speed?: number
   fix?: { stabilize?: boolean; brighten?: boolean }
-  text?: string // words on screen for the piece's first 4 s
+  text?: string // (older) words on screen for the piece's first 4 s; now texts
+  /** Texts on screen, each timed from the piece's start, placed and styled (tools/make_video.py add_captions). */
+  texts?: TextItem[]
   label?: string // chapter name
   /** A voice recorded in the app for this piece: "rec/<file>.webm" under the episode. */
   rec?: string
@@ -63,6 +65,17 @@ export interface Segment {
   /** English of the voice-over line (for YouTube's English captions); line_en_from: the line it belongs to. */
   line_en?: string
   line_en_from?: string
+}
+
+export interface TextItem {
+  text: string
+  /** label: bold on a box · title: big, pops in · lower: a name strap, bottom left · plain: like a subtitle */
+  style?: "label" | "title" | "lower" | "plain"
+  pos?: "top" | "middle" | "bottom"
+  color?: "white" | "yellow"
+  size?: "s" | "m" | "l"
+  at?: number // seconds after the piece starts (default 0.2)
+  dur?: number // seconds on screen (default 4; 0 = to the end of the piece)
 }
 
 export interface Said { s: number; e: number; ta: string; en?: string }

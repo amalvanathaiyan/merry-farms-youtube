@@ -140,8 +140,11 @@ from the edit (pieces back to back from the small copies, transitions, voices, r
 voice, text on screen, subtitles), with no build. Under it a **timeline** to scale: play head, zoom, tracks for
 pictures (held last frames striped), voice, text/subtitles and music; drag a piece to reorder, drag the chosen
 piece's edges to trim. "Voice all lines" asks the laptop to voice every line once (worker `voice_all`,
-`episodes/<id>/voice/index.json`). The per-piece frame-by-frame player stays as the second tab. Next steps: titles and
-text (several, timed, placed, styled); look (colour, zoom/crop/pan, freeze frame); sound (fades, voice offset, music
+`episodes/<id>/voice/index.json`). The per-piece frame-by-frame player stays as the second tab. Step 2 done: **texts on screen**, as many per
+piece as wanted, each a label, title (pops in), name strap or plain text, at the top, middle or bottom, white or
+yellow, small/medium/large, from N seconds for N seconds ("Now" takes the play head); shown in the preview exactly as
+the builder draws them, and tappable on the timeline. Fixed on the way: drafts (720p) placed subtitles and texts
+higher than the final video; they now share the full-size layout. Next steps: look (colour, zoom/crop/pan, freeze frame); sound (fades, voice offset, music
 on part of the video).
 
 Built, not yet tried against YouTube: publishing (`tools/youtube.py`, worker publish/unpublish/remove, automatic
