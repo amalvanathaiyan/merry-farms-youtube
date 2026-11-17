@@ -1102,6 +1102,32 @@ def do_move_files(link: Link, job: dict, cfg: dict, progress) -> str:
     return f"moved {moved} file(s) to {cfg['name']}; about {freed // 1_000_000} MB freed in Supabase"
 
 
+def make_backup(base: Link) -> str:
+    """Today's backup (tools/backup.py): on this laptop and in Google Drive (Merry-Frames-Backups next to the clips);
+    the newest 14 kept in each; backups.json tells the app when and how big."""
+    import backup
+    folders = [BASE_HOME / "backups"]
+    lib = clips._library()
+    if lib is not None and lib != clips.LOCAL_LIBRARY:
+        folders.append(lib.parent / "Merry-Frames-Backups")
+    info = backup.make(base, folders, BASE_HOME)
+    for f in folders:
+        backup.prune(f, 14)
+    base.write_json("backups.json", {"last": now(), "laptop": CONFIG_NAME[0], **info})
+    return f"backup {info['file']}: {info['rows']} records, {info['files']} files, {info['size'] // 1000} KB, {len(info['copies'])} copies"
+
+
+def do_backup(link: Link, job: dict, cfg: dict, progress) -> str:
+    """backup: one now (portal laptops only: the backup holds every studio)."""
+    if CONFIG_TENANT[0]:
+        raise RuntimeError("backups are made by the portal's laptops")
+    progress("backing up everything in the link")
+    whole = link
+    while "base" in vars(whole):  # the whole link, under any studio's view of it
+        whole = vars(whole)["base"]
+    return make_backup(whole)
+
+
 def do_music(link: Link, job: dict, cfg: dict, progress) -> str:
     """music remove=<file>: take a track out of the shared library (videos already made keep their sound).
     music fetch=<url> name=<file> credit=<text>: download a free track found in the app (Openverse: CC0 or CC BY)
@@ -1136,7 +1162,8 @@ def do_music(link: Link, job: dict, cfg: dict, progress) -> str:
 HANDLERS = {"scan": lambda link, job, cfg, progress: do_scan(link, job, cfg), "build": do_build,
             "analyse": do_analyse, "suggest": do_suggest, "answer": do_answer, "storage": do_storage, "clear": do_clear,
             "archive": do_archive, "voice": do_voice,
-            "publish": do_publish, "unpublish": do_unpublish, "remove": do_remove, "music": do_music, "review": do_review, "youtube": do_youtube, "art": do_art, "transcribe": do_transcribe, "move_files": do_move_files}
+            "publish": do_publish, "unpublish": do_unpublish, "remove": do_remove, "music": do_music, "review": do_review, "youtube": do_youtube, "art": do_art, "transcribe": do_transcribe, "move_files": do_move_files,
+            "backup": do_backup}
 
 
 BASE_HOME = HOME
@@ -1268,6 +1295,15 @@ class Worker:
                 self.job = None
         return True
 
+    def daily_backup(self) -> None:
+        """One backup a day (whichever portal laptop is on first that day)."""
+        try:
+            last = (self.base.read_json("backups.json", {}) or {}).get("last", "")
+            if last[:10] != now()[:10]:
+                log(make_backup(self.base))
+        except Exception as e:
+            log("backup failed:", e)
+
     def scan(self) -> None:
         try:
             log("clip scan:", do_scan(self.link, None, self.cfg))
@@ -1319,6 +1355,8 @@ class Worker:
                             log("automatic publishing check failed:", e)
                     self.link = enter_tenant(self.base, self.tenants[0])
                     last_scan = time.time()
+                    if not CONFIG_TENANT[0]:
+                        self.daily_backup()
                 worked = self.run_one()
                 if not forever and not worked:
                     break

@@ -654,4 +654,14 @@ export const TA: Record<string, string> = {
   "A laptop moves the big files already in Supabase; this can take a while": "Supabase-இல் ஏற்கனவே உள்ள பெரிய கோப்புகளை லேப்டாப் நகர்த்தும்; சிறிது நேரம் ஆகலாம்",
   "Move existing big files to the laptop now": "இருக்கும் பெரிய கோப்புகளை இப்போதே லேப்டாப்புக்கு நகர்த்து",
   "Save the settings first.": "முதலில் அமைப்புகளைச் சேமியுங்கள்.",
+
+  // backups
+  "Backups": "காப்புப் பிரதிகள்",
+  "Last backup": "கடைசிக் காப்புப் பிரதி",
+  "records": "பதிவுகள்",
+  "files": "கோப்புகள்",
+  "No backup yet.": "இன்னும் காப்புப் பிரதி இல்லை.",
+  "Once a day a portal laptop saves every record (edits, settings, plans, channels, studios) and the recorded voices and music, on the laptop and in Google Drive (Merry-Frames-Backups); the last 14 are kept. Drafts and videos are not needed: they are made again from the clips.": "தினமும் ஒருமுறை போர்ட்டல் லேப்டாப் எல்லாப் பதிவுகளையும் (திருத்தங்கள், அமைப்புகள், திட்டங்கள், சேனல்கள், ஸ்டுடியோக்கள்) பதிவுசெய்த குரல்களையும் இசையையும் லேப்டாப்பிலும் Google Drive-இலும் (Merry-Frames-Backups) சேமிக்கும்; கடைசி 14 வைக்கப்படும். வரைவுகளும் வீடியோக்களும் தேவையில்லை: கிளிப்புகளிலிருந்து மீண்டும் உருவாகும்.",
+  "A laptop makes a backup now": "லேப்டாப் இப்போது காப்புப் பிரதி எடுக்கும்",
+  "Back up now": "இப்போதே காப்புப் பிரதி எடு",
 }

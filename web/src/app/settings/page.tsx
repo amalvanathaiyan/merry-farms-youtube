@@ -7,7 +7,7 @@ import { useEffect, useState } from "react"
 import { SectionHeader } from "@/components/section-header"
 import { laptopOn, useLaptops } from "@/components/shell"
 import { useToast } from "@/components/toast"
-import { useJson, useLink } from "@/lib/app-context"
+import { useApp, useJson, useLink } from "@/lib/app-context"
 import { useChannels } from "@/lib/channels"
 import { CLIENT_ID } from "@/lib/drive-upload"
 import { clearKept, keptBytes } from "@/lib/file-access"
@@ -25,6 +25,7 @@ export default function SettingsPage() {
   const set = (patch: Partial<Settings>) => setDraft({ ...s, ...patch })
   const laptops = useLaptops()
   const [channels] = useChannels()
+  const { portalAdmin } = useApp()
   const year = new Date().getFullYear()
 
   const save = async () => {
@@ -107,6 +108,8 @@ export default function SettingsPage() {
         <KeptOnDevice />
       </Group>
 
+      {portalAdmin && <BackupsCard />}
+
       <Group title={t("Space")}>
         <Check label={t("Free space automatically")} checked={s.storage?.auto !== false} onChange={(v) => set({ storage: { ...s.storage, auto: v } })} />
         <div className="grid grid-cols-2 gap-2 text-sm">
@@ -184,5 +187,25 @@ function KeptOnDevice() {
         <span className="block text-xs text-muted"><T>{"Videos and pictures played once are kept here, so they are not downloaded again."}</T></span></span>
       <button type="button" onClick={async () => { await clearKept(); setBytes(0) }} className="rounded-lg border-2 border-line bg-white px-3 py-1.5 font-semibold"><T>{"Free this space"}</T></button>
     </div>
+  )
+}
+
+/** The daily backup (tools/backup.py): when, how big, where; and one now. Portal admins only (it holds every studio). */
+function BackupsCard() {
+  const { t } = useT()
+  const link = useLink()
+  const toast = useToast()
+  const [b] = useJson<{ last?: string; laptop?: string; file?: string; size?: number; rows?: number; files?: number; copies?: string[] }>("backups.json")
+  return (
+    <section className="flex flex-col gap-2 rounded-2xl border-2 border-line bg-white p-4 text-sm">
+      <h2 className="text-lg font-bold"><T>{"Backups"}</T></h2>
+      {b?.last ? (
+        <p>{t("Last backup")}: <b>{new Date(b.last).toLocaleString()}</b> {t("on")} {b.laptop} · {b.rows} {t("records")}, {b.files} {t("files")}, {Math.max(1, Math.round((b.size ?? 0) / 1000))} KB
+          <span className="block text-xs text-muted wrap-anywhere">{(b.copies ?? []).join(" · ")}</span></p>
+      ) : <p className="text-muted"><T>{"No backup yet."}</T></p>}
+      <p className="text-xs text-muted"><T>{"Once a day a portal laptop saves every record (edits, settings, plans, channels, studios) and the recorded voices and music, on the laptop and in Google Drive (Merry-Frames-Backups); the last 14 are kept. Drafts and videos are not needed: they are made again from the clips."}</T></p>
+      <button type="button" onClick={async () => { await newJob(link, "_app", "backup"); toast(t("A laptop makes a backup now"), "info") }}
+        className="min-h-10 rounded-xl border-2 border-line px-3 font-semibold"><T>{"Back up now"}</T></button>
+    </section>
   )
 }
