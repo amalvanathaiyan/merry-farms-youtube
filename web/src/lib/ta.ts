@@ -894,4 +894,9 @@ export const TA: Record<string, string> = {
   "In Google Cloud press Download JSON on the Web application client; the laptop picks it up within a minute.": "Google Cloud-இல் Web application client-இன் Download JSON அழுத்துங்கள்; லேப்டாப் ஒரு நிமிடத்தில் எடுத்துக்கொள்ளும்.",
   "A Web application client (for connecting from the app and Drive uploads)": "ஒரு Web application client (செயலியிலிருந்து இணைக்கவும் Drive பதிவேற்றத்துக்கும்)",
   "The laptop has an older Desktop app client: make a Web application client and download its JSON.": "லேப்டாப்பில் பழைய Desktop app client உள்ளது: Web application client உருவாக்கி அதன் JSON-ஐப் பதிவிறக்குங்கள்.",
+
+  // channel branding
+  "Update banner and watermark on YouTube": "YouTube-இல் பேனரையும் வாட்டர்மார்க்கையும் புதுப்பி",
+  "{laptop} is sending {name}'s banner and watermark to YouTube": "{laptop} {name} பேனரையும் வாட்டர்மார்க்கையும் YouTube-க்கு அனுப்புகிறது",
+  "The banner and watermark come from the channel's art (Art studio). The profile picture can only be changed in YouTube Studio → Customization → Branding: YouTube lets no app change it.": "பேனரும் வாட்டர்மார்க்கும் சேனலின் கலைப் படைப்புகளிலிருந்து (கலை ஸ்டுடியோ) வருகின்றன. சுயவிவரப் படத்தை YouTube Studio → Customization → Branding-இல் மட்டுமே மாற்ற முடியும்: எந்தச் செயலியையும் YouTube அனுமதிப்பதில்லை.",
 }

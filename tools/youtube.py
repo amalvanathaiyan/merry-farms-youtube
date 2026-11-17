@@ -238,6 +238,32 @@ class YouTube:
                 progress(f"uploading {path.name}: {sent * 100 // size}%")
         raise YouTubeError("upload ended without a video id")
 
+    def set_banner(self, png: Path) -> str:
+        """The channel's banner (2560×1440 PNG, under 6 MB): uploaded, then set on the channel, keeping every other
+        branding setting (name, description, keywords …) as it is."""
+        _, _, raw = self.call("POST", f"{UPLOAD}/channelBanners/insert?uploadType=media", png.read_bytes(), {"content-type": "image/png"})
+        url = json.loads(raw)["url"]
+        me = (self.get("channels", {"part": "brandingSettings", "mine": "true"}).get("items") or [None])[0]
+        if not me:
+            raise YouTubeError("this Google account has no YouTube channel")
+        bs = me.get("brandingSettings") or {}
+        bs.setdefault("image", {})["bannerExternalUrl"] = url
+        self.send("PUT", "channels", {"part": "brandingSettings"}, {"id": me["id"], "brandingSettings": bs})
+        return url
+
+    def set_watermark(self, png: Path) -> None:
+        """The small logo YouTube shows in the corner of every video on the channel (bottom right, whole video)."""
+        me = (self.get("channels", {"part": "id", "mine": "true"}).get("items") or [None])[0]
+        if not me:
+            raise YouTubeError("this Google account has no YouTube channel")
+        boundary = uuid.uuid4().hex
+        meta = json.dumps({"timing": {"type": "offsetFromStart", "offsetMs": "0", "durationMs": "0"},
+                           "position": {"type": "corner", "cornerPosition": "bottomRight"}})
+        body = (f"--{boundary}\r\ncontent-type: application/json; charset=utf-8\r\n\r\n{meta}\r\n"
+                f"--{boundary}\r\ncontent-type: image/png\r\n\r\n").encode() + png.read_bytes() + f"\r\n--{boundary}--\r\n".encode()
+        self.call("POST", f"{UPLOAD}/watermarks/set?channelId={me['id']}&uploadType=multipart", body,
+                  {"content-type": f"multipart/related; boundary={boundary}"})
+
     def set_thumbnail(self, video_id: str, png: Path) -> None:
         self.call("POST", f"{UPLOAD}/thumbnails/set?videoId={video_id}", png.read_bytes(), {"content-type": "image/png"})
 

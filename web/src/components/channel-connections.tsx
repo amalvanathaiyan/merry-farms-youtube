@@ -3,7 +3,7 @@
  * here, on this phone or computer: Google's sign-in opens, the channel's owner allows it, and the laptop finishes it
  * (app/connect). With only an older "Desktop app" client on the laptop, the sign-in opens in the laptop's browser
  * instead. Results come back in youtube-status.json. */
-import { Link2, Link2Off, PlugZap } from "lucide-react"
+import { ImageUp, Link2, Link2Off, PlugZap } from "lucide-react"
 import { useState } from "react"
 import { laptopOn, useLaptops } from "@/components/shell"
 import { useToast } from "@/components/toast"
@@ -30,11 +30,12 @@ export function ChannelConnections({ channel }: { channel: Channel }) {
   const [asked, setAsked] = useState("")
   const google = useGoogleClient()
 
-  const ask = async (laptop: string, action: "test" | "connect" | "disconnect") => {
+  const ask = async (laptop: string, action: "test" | "connect" | "disconnect" | "branding") => {
     if (action === "connect" && google.web) return startYouTubeConnect(google.id, channel.id, laptop) // here, on this device
     await newJob(link, "_app", "youtube", { channel: channel.id, action, laptop })
     setAsked(`${laptop}:${action}`)
-    toast(t(action === "connect" ? "Google's sign-in opens on {laptop}: choose {name}'s account there" : "Asked {laptop}; the answer appears here in a moment",
+    toast(t(action === "connect" ? "Google's sign-in opens on {laptop}: choose {name}'s account there"
+      : action === "branding" ? "{laptop} is sending {name}'s banner and watermark to YouTube" : "Asked {laptop}; the answer appears here in a moment",
       { laptop, name: channel.name }), "info")
   }
 
@@ -59,6 +60,11 @@ export function ChannelConnections({ channel }: { channel: Channel }) {
                   className="flex min-h-9 items-center rounded-lg border-2 border-line px-2 text-red-700 disabled:opacity-40"><Link2Off className="size-4" aria-hidden /></button>
               )}
             </div>
+            {has && on && (
+              <button type="button" onClick={() => ask(l.name, "branding")}
+                className="flex min-h-9 items-center gap-1.5 self-start rounded-lg border-2 border-line px-2.5 font-semibold">
+                <ImageUp className="size-4" aria-hidden /> <T>{"Update banner and watermark on YouTube"}</T></button>
+            )}
             {e ? (
               <p className={e.ok ? "text-green-800" : "text-red-700 wrap-anywhere"}>
                 {e.ok ? `✓ “${e.title}” · ${e.subscribers ?? "?"} ${t("subscribers")} · ${e.videos ?? "?"} ${t("videos")}` : e.message}
@@ -71,6 +77,7 @@ export function ChannelConnections({ channel }: { channel: Channel }) {
           </div>
         )
       })}
+      <p className="text-xs text-muted"><T>{"The banner and watermark come from the channel's art (Art studio). The profile picture can only be changed in YouTube Studio → Customization → Branding: YouTube lets no app change it."}</T></p>
       <p className="text-xs text-muted">{google.web
         ? t("Connect opens Google's sign-in here: sign in with the Google account that owns the channel and allow it. The laptop keeps the access; it must be on.")
         : t("Connecting needs the Google Cloud client file on that laptop first: press Download JSON on the client in Google Cloud and the laptop takes it from Downloads by itself (docs/setup-youtube.md).")}</p>

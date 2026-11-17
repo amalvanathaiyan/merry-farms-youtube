@@ -1090,6 +1090,25 @@ def do_youtube(link: Link, job: dict, cfg: dict, progress) -> str:
             if action == "connect":
                 progress("Google's sign-in is open in this laptop's browser: choose the channel's account")
                 youtube.connect(ch)
+            elif action == "branding":
+                # the channel's banner and watermark from its art folder (<folder>/brand/); YouTube lets no app set
+                # the profile picture, so that one stays a YouTube Studio step
+                import channels as chs
+                folder = ROOT / (chs.by_id().get(ch, {}).get("folder") or ch) / "brand"
+                done = []
+                banner, mark = folder / "banner-2560x1440.png", folder / "watermark-150.png"
+                if not banner.exists() and not mark.exists():
+                    raise RuntimeError(f"no banner or watermark in {folder.relative_to(ROOT)} yet (Art studio)")
+                yt = youtube.YouTube(ch)
+                if banner.exists():
+                    progress("sending the banner")
+                    yt.set_banner(banner)
+                    done.append("banner")
+                if mark.exists():
+                    progress("sending the watermark")
+                    yt.set_watermark(mark)
+                    done.append("watermark")
+                entry["branding"] = {"set": done, "at": now()}
             elif action == "exchange":
                 code, redirect = p.get("code", ""), p.get("redirect", "")
                 job["params"] = {k: v for k, v in p.items() if k != "code"}  # used once; not left in the link
@@ -1104,7 +1123,9 @@ def do_youtube(link: Link, job: dict, cfg: dict, progress) -> str:
             stats = item.get("statistics", {})
             entry.update(ok=True, connected=True, title=item.get("snippet", {}).get("title"),
                          subscribers=stats.get("subscriberCount"), videos=stats.get("videoCount"),
-                         views=stats.get("viewCount"), message="connected and working")
+                         views=stats.get("viewCount"),
+                         message=("banner and watermark updated on YouTube" if entry.get("branding", {}).get("set") == ["banner", "watermark"]
+                                  else f"{' and '.join(entry['branding']['set'])} updated on YouTube") if entry.get("branding") else "connected and working")
     except Exception as e:
         entry.update(ok=False, connected=(youtube.TOKENS / f"{ch}.json").exists(), message=str(e)[:300])
     status = link.read_json("youtube-status.json", {}) or {}
