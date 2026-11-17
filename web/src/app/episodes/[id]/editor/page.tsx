@@ -136,23 +136,23 @@ export default function EditorPage() {
             <IconBtn label="Copy" onClick={() => { change((s) => [...s.slice(0, sel + 1), { ...seg }, ...s.slice(sel + 1)]); setSel(sel + 1) }}><Copy className="size-5" /></IconBtn>
             <IconBtn label="Remove" onClick={() => { change((s) => s.filter((_, i) => i !== sel)); setSel(Math.max(0, sel - 1)) }}><Trash2 className="size-5 text-red-700" /></IconBtn>
           </div>
-          <div className="flex flex-wrap items-center gap-2 text-sm">
+          {clipBySrc[seg.src]?.kind !== "photo" && <div className="flex flex-wrap items-center gap-2 text-sm">
             <span className="text-muted"><T>{"From"}</T></span><Num value={seg.in} onChange={(v) => setSeg({ in: v })} />
             <span className="text-muted">to</span><Num value={seg.out} onChange={(v) => setSeg({ out: v })} />
             <span className="text-muted">s of {Math.round(clipBySrc[seg.src]?.seconds ?? 0)}</span>
-          </div>
+          </div>}
           <LineEditor id={id} seg={seg} voice={edit.voice} onPatch={setSeg} />
           <label className="block">
             <span className="text-sm font-semibold"><T>{"Text on screen"}</T> <span className="font-normal text-muted">(first 4 seconds of the piece)</span></span>
             <input value={seg.text ?? ""} onChange={(e) => setSeg({ text: e.target.value })} lang="ta" placeholder="e.g. நாள் 10"
               className="mt-1 w-full rounded-xl border border-line px-3 py-2" />
           </label>
-          <div className="grid grid-cols-2 gap-2 text-sm">
+          {clipBySrc[seg.src]?.kind !== "photo" && <div className="grid grid-cols-2 gap-2 text-sm">
             <Select label="Speed" value={String(seg.speed ?? 1)} onChange={(v) => setSeg({ speed: Number(v) })}
               options={[0.5, 1, 1.5, 2, 3, 4].map((v) => [String(v), v === 1 ? "normal" : `${v}×`])} />
             <Select label="Clip's own sound" value={String(seg.clip_volume ?? (seg.line ? 0.5 : 1))} onChange={(v) => setSeg({ clip_volume: Number(v) })}
               options={[0, 0.25, 0.5, 1].map((v) => [String(v), v === 0 ? "off" : v === 1 ? "full" : `${v * 100}%`])} />
-          </div>
+          </div>}
         </section>
       )}
 
