@@ -115,3 +115,16 @@ secret key. Then the laptop worker is switched to Supabase and tested.
 
 Note: a free Supabase project **pauses after 7 days without use**; daily use keeps it awake. If it pauses,
 **Restore** it from the dashboard.
+
+## Tenants and sign-in the Farm For You way (17 Nov 2026)
+
+1. SQL editor: run `web/supabase/2026-11-17-tenants.sql`, then `web/supabase/2026-11-17-sign-in.sql`.
+2. Authentication → Sign In / Providers → Email: switch **off** "Confirm email" (family logins have no mailbox).
+   Keep "Allow new users to sign up" on: a sign-up without a membership sees nothing.
+3. Authentication → URL Configuration: the Vercel address and `http://localhost:3000` in Redirect URLs (the
+   "Forgot password" link opens `/account?reset=1`).
+4. Sign in once with the email code, then More → **Password and sign-in**: set your password and a username.
+   From then on: email or username + password. The email code stays as a fallback.
+5. Family members: More → Password and sign-in → **Add a family member** (Family ID, name, role, first password).
+   They sign in on the **Family ID** tab. You give them a new password if they forget it.
+

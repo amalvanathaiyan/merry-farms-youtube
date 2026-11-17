@@ -129,8 +129,8 @@ sending of ready videos with a time). Needs `docs/setup-youtube.md` first.
    **Owner:** Vercel project `merry-frames-studio` (root `web`, the two Supabase keys), add its address to Supabase
    Redirect URLs; then the app works on any phone.
 2. **Owner:** YouTube API + connect both channels (`docs/setup-youtube.md`); then try one real upload together.
-3. **To do (kept on the list):** sign-in the Farm For You way (owner email/username + password, family IDs, forgot
-   password) instead of the email link/code.
+3. **Sign-in the Farm For You way: built** (email or username + password, Family ID + password made by the owner,
+   forgot password; email code kept as a fallback). Needs the two SQL files and one switch (docs/setup-supabase.md).
 4. Add a few free tracks (YouTube Audio Library, "No attribution required") in More → Music; the next shooting plan
    (days 17+) when the sheet for the following week exists.
 

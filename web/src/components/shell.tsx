@@ -10,12 +10,11 @@ import { ToastProvider } from "@/components/toast"
 import { useVideos } from "@/components/videos"
 import { useApp, useLink, useWatch } from "@/lib/app-context"
 import { ageSeconds, allJobs } from "@/lib/link"
-import { supabase } from "@/lib/link-supabase"
 import { T, useT } from "@/lib/i18n"
 import { usePrefsSync, savePrefs } from "@/lib/prefs"
 import { MAIN_MENU, menuOf, SECTIONS, type SectionKey } from "@/lib/sections"
 import type { Laptop } from "@/lib/types"
-import { Button } from "./ui"
+import { SignIn } from "./sign-in"
 
 export function Shell({ children }: { children: React.ReactNode }) {
   const { ready, link, error } = useApp()
@@ -155,66 +154,3 @@ function Nav() {
   )
 }
 
-function SignIn({ error }: { error: string | null }) {
-  const { t } = useT()
-  // Email sign-in: Supabase emails a link and a code. The link suits a browser; the code suits the app installed on
-  // the home screen (a tapped link opens the browser instead). Only addresses already added as users can sign in.
-  const [email, setEmail] = useState("")
-  const [code, setCode] = useState("")
-  const [sent, setSent] = useState(false)
-  const [busy, setBusy] = useState(false)
-  const [problem, setProblem] = useState<string | null>(null)
-
-  const send = async (e: React.FormEvent) => {
-    e.preventDefault()
-    setBusy(true)
-    setProblem(null)
-    const { error: err } = await supabase().auth.signInWithOtp({
-      email: email.trim(), options: { shouldCreateUser: false, emailRedirectTo: window.location.origin },
-    })
-    setBusy(false)
-    if (err) setProblem(/signups not allowed|not found/i.test(err.message) ? "This address is not on the family's list." : err.message)
-    else setSent(true)
-  }
-  const verify = async (e: React.FormEvent) => {
-    e.preventDefault()
-    setBusy(true)
-    setProblem(null)
-    const { error: err } = await supabase().auth.verifyOtp({ email: email.trim(), token: code.trim(), type: "email" })
-    setBusy(false)
-    if (err) setProblem("That code did not work. Check it, or send a new one.")
-  }
-
-  return (
-    <Center>
-      <div className="w-full max-w-sm space-y-4">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/icon-192.png" alt="" className="mx-auto size-16 rounded-2xl border border-line" />
-        <h1 className="text-3xl font-extrabold text-ink">Merry Frames Studio</h1>
-        <p className="text-muted"><T>{"From your clips to both YouTube channels."}</T></p>
-        {error ? <p className="rounded-lg bg-red-50 p-3 text-sm text-red-800">{error}</p> : !sent ? (
-          <form onSubmit={send} className="space-y-3 text-left">
-            <label className="block">
-              <span className="font-semibold"><T>Your email</T></span>
-              <input type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)}
-                className="mt-1 w-full rounded-xl border border-line px-3 py-2" />
-            </label>
-            <Button type="submit" disabled={busy || !email.includes("@")}><T>{busy ? "Sending…" : "Email me a sign-in link"}</T></Button>
-          </form>
-        ) : (
-          <form onSubmit={verify} className="space-y-3 text-left">
-            <p><T vars={{ email }}>{"We sent an email to {email}. Tap the link in it, or type the code from it here:"}</T></p>
-            <input inputMode="numeric" autoComplete="one-time-code" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
-              placeholder={t("Code")} maxLength={10} className="w-full rounded-xl border border-line px-3 py-2 text-center text-2xl tracking-widest" />
-            <div className="flex flex-wrap gap-2">
-              <Button type="submit" disabled={busy || code.length < 6}><T>Sign in</T></Button>
-              <Button kind="ghost" onClick={() => { setSent(false); setCode("") }}><T>Use another email / send again</T></Button>
-            </div>
-          </form>
-        )}
-        {problem && <p className="rounded-lg bg-red-50 p-3 text-sm text-red-800">{t(problem)}</p>}
-        <p className="text-xs text-muted"><T>{"Only the family's addresses can sign in."}</T></p>
-      </div>
-    </Center>
-  )
-}
