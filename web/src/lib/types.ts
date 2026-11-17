@@ -14,7 +14,8 @@ export interface ClipInfo {
   audio?: boolean
   warnings: string[]
   thumb?: string // link name of a small picture
-  proxy?: string // link name of a small 360p copy for the editor
+  proxy?: string // link name of a small 360p copy for the editor (a 720p picture for a photo)
+  kind?: "photo" // photos are pieces too, shown for a few seconds with a slow zoom
 }
 
 export interface ClipsFile {

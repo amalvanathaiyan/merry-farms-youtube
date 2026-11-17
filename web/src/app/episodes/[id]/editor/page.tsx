@@ -113,15 +113,15 @@ export default function EditorPage() {
               className={`relative h-16 shrink-0 overflow-hidden rounded-xl border-2 text-left ${i === sel ? "border-brand" : "border-line"}`}>
               <Thumb clip={clipBySrc[s.src]} />
               <span className="absolute inset-x-0 bottom-0 flex justify-between bg-black/55 px-1.5 text-xs font-semibold text-white">
-                <span>{i + 1}{s.rec ? " 🎙" : s.line ? " 🗣" : ""}{s.text ? " T" : ""}</span><span>{len.toFixed(1)}s</span>
+                <span>{i + 1}{clipBySrc[s.src]?.kind === "photo" ? " 📷" : ""}{s.rec ? " 🎙" : s.line ? " 🗣" : ""}{s.text ? " T" : ""}</span><span>{len.toFixed(1)}s</span>
               </span>
             </button>
           )
         })}
-        <AddPiece clips={info.clips.map((src) => clipBySrc[src]).filter(Boolean)} onAdd={(c) => {
+        <AddPiece clips={info.clips.map((src) => clipBySrc[src]).filter(Boolean)} library={clips?.days ?? {}} onAdd={(c) => {
           const secs = c.seconds ?? 5
-          change((s) => [...s, { src: c.src, in: 0, out: round(Math.min(secs, 8)), line: "" }])
-          setSel(segs.length)
+          change((s) => [...s.slice(0, sel + 1), { src: c.src, in: 0, out: round(c.kind === "photo" ? 4 : Math.min(secs, 8)), line: "" }, ...s.slice(sel + 1)])
+          setSel(segs.length ? sel + 1 : 0)
         }} />
       </div>
 
@@ -245,6 +245,23 @@ function Player({ seg, clip, k, onIn, onOut, onSplit }: {
   }, [])
   const portrait = clip?.orientation === "portrait"
   const len = clip?.seconds ?? 0
+  if (clip?.kind === "photo") {
+    return (
+      <section className="flex flex-col gap-2 rounded-2xl bg-ink p-2 text-white">
+        {url
+          // eslint-disable-next-line @next/next/no-img-element
+          ? <img src={url} alt={clip.name} className={`mx-auto w-full rounded-xl bg-black object-contain ${portrait || k === "short" ? "max-h-[48vh]" : "aspect-video"}`} />
+          : <div className="grid aspect-video place-items-center text-sm text-white/70"><T>{"The picture is not ready yet."}</T></div>}
+        <label className="flex flex-wrap items-center justify-center gap-2 text-sm font-semibold">
+          <T>{"Photo · show for"}</T>
+          <select value={String(seg.out - seg.in)} onChange={(e) => onOut(seg.in + Number(e.target.value))} className="rounded-lg bg-white px-2 py-1 text-ink">
+            {[2, 3, 4, 5, 6, 8, 10].map((s) => <option key={s} value={s}>{s} s</option>)}
+          </select>
+          <span className="font-normal text-white/70"><T>{"with a slow zoom"}</T></span>
+        </label>
+      </section>
+    )
+  }
   return (
     <section className="flex flex-col gap-2 rounded-2xl bg-ink p-2">
       {url ? (
@@ -438,23 +455,33 @@ function Recorder({ id, seg, secs, onSaved, onRemove }: {
   )
 }
 
-function AddPiece({ clips, onAdd }: { clips: ClipInfo[]; onAdd: (c: ClipInfo) => void }) {
+function AddPiece({ clips, library, onAdd }: { clips: ClipInfo[]; library: Record<string, ClipInfo[]>; onAdd: (c: ClipInfo) => void }) {
+  const { t } = useT()
   const [open, setOpen] = useState(false)
+  const [day, setDay] = useState("")
   if (!open) {
     return (
-      <button type="button" onClick={() => setOpen(true)} className="grid h-16 w-16 shrink-0 place-items-center rounded-xl border-2 border-dashed border-line text-brand" aria-label="Add a piece">
+      <button type="button" onClick={() => setOpen(true)} className="grid h-16 w-16 shrink-0 place-items-center rounded-xl border-2 border-dashed border-line text-brand" aria-label={t("Add a piece")}>
         <Plus className="size-6" />
       </button>
     )
   }
+  const days = Object.keys(library).sort().reverse()
+  const shown = day ? library[day] ?? [] : clips
   return (
-    <div className="flex shrink-0 gap-1.5">
-      {clips.map((c) => (
-        <button key={c.src} type="button" onClick={() => { onAdd(c); setOpen(false) }} className="relative h-16 w-20 overflow-hidden rounded-xl border-2 border-brand" aria-label={`Add ${c.name}`}>
+    <div className="flex shrink-0 items-center gap-1.5">
+      <select value={day} onChange={(e) => setDay(e.target.value)} aria-label={t("From which day")}
+        className="h-16 max-w-32 rounded-xl border-2 border-brand bg-white px-1 text-xs font-semibold">
+        <option value="">{t("This video's clips")}</option>
+        {days.map((d) => <option key={d} value={d}>{`${d.slice(6, 8)}-${d.slice(4, 6)}-${d.slice(0, 4)}`}</option>)}
+      </select>
+      {shown.map((c) => (
+        <button key={c.src} type="button" onClick={() => { onAdd(c); setOpen(false); setDay("") }} className="relative h-16 w-20 shrink-0 overflow-hidden rounded-xl border-2 border-brand" aria-label={`${t("Add")} ${c.name}`}>
           <Thumb clip={c} />
-          <span className="absolute inset-x-0 bottom-0 bg-black/55 text-center text-xs font-semibold text-white">+ add</span>
+          <span className="absolute inset-x-0 bottom-0 bg-black/55 text-center text-xs font-semibold text-white">{c.kind === "photo" ? "📷 " : ""}+ {t("add")}</span>
         </button>
       ))}
+      <button type="button" onClick={() => setOpen(false)} className="h-16 shrink-0 rounded-xl border-2 border-line px-2 text-sm font-semibold"><T>{"Cancel"}</T></button>
     </div>
   )
 }

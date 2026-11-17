@@ -61,7 +61,7 @@ function NewVideo() {
             <section key={day} className="space-y-2">
               <h2 className="px-1 text-sm font-bold uppercase tracking-wide text-muted">{dayLabel(day)}</h2>
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-                {items.map((c) => <ClipTile key={c.src} clip={c} on={picked.includes(c.src)} toggle={() => toggle(c.src)} />)}
+                {items.map((c) => <ClipTile key={c.src} clip={c} order={picked.indexOf(c.src) + 1} toggle={() => toggle(c.src)} />)}
               </div>
             </section>
           ))}
@@ -138,7 +138,8 @@ function Steps({ step }: { step: 1 | 2 }) {
   )
 }
 
-function ClipTile({ clip, on, toggle }: { clip: ClipInfo; on: boolean; toggle: () => void }) {
+function ClipTile({ clip, order, toggle }: { clip: ClipInfo; order: number; toggle: () => void }) {
+  const on = order > 0
   const link = useLink()
   const [url, setUrl] = useState("")
   useEffect(() => {
@@ -153,10 +154,10 @@ function ClipTile({ clip, on, toggle }: { clip: ClipInfo; on: boolean; toggle: (
         )}
       </div>
       <span className={`absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-full text-sm font-bold ${on ? "bg-brand text-white" : "bg-white/90 text-muted"}`}>
-        {on ? "✓" : ""}
+        {on ? order : ""}
       </span>
       <div className="p-2 text-xs">
-        <div className="font-semibold text-ink"><T>{clip.orientation === "portrait" ? "Short" : "Long video"}</T> · {Math.round(clip.seconds ?? 0)} s</div>
+        <div className="font-semibold text-ink">{clip.kind === "photo" ? <>📷 <T>{"Photo"}</T></> : <><T>{clip.orientation === "portrait" ? "Short" : "Long video"}</T> · {Math.round(clip.seconds ?? 0)} s</>}</div>
         {clip.warnings.length > 0 && <div className="text-amber-700">⚠ {clip.warnings.length > 1 ? `${clip.warnings.length} problems` : "low quality"}</div>}
       </div>
     </button>

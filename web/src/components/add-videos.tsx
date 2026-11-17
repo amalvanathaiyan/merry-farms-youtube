@@ -48,10 +48,10 @@ export function AddVideos() {
 
   return (
     <div className="flex flex-col gap-1">
-      <input ref={input} type="file" accept="video/*" multiple hidden onChange={(e) => { if (e.target.files?.length) add(e.target.files); e.target.value = "" }} />
+      <input ref={input} type="file" accept="video/*,image/jpeg,image/png,image/webp" multiple hidden onChange={(e) => { if (e.target.files?.length) add(e.target.files); e.target.value = "" }} />
       <button type="button" disabled={!!state} onClick={() => input.current?.click()}
         className="flex min-h-12 items-center justify-center gap-2 rounded-2xl border-2 border-line bg-white px-4 font-semibold disabled:opacity-60">
-        <Upload className="size-5" aria-hidden /> {state || t("Add videos from this device")}
+        <Upload className="size-5" aria-hidden /> {state || t("Add videos or photos from this device")}
       </button>
       <p className="px-1 text-xs text-muted">
         {link.maxFile ? <T>Up to 50 MB each here; bigger videos go through the Google Drive app.</T> : <T>On this laptop you can also drop videos in the folder Videos\Merry Frames Inbox.</T>}

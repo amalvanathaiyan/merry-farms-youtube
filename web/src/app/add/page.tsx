@@ -71,10 +71,10 @@ export default function AddClipsPage() {
         <p className="text-sm text-muted"><T>{"Straight from this phone or laptop into Merry-Farms-Clips, in the folder of the day each video was filmed. Any size; the original quality is kept."}</T></p>
         {CLIENT_ID ? (
           <>
-            <input ref={input} type="file" accept="video/*" multiple hidden onChange={(e) => { if (e.target.files?.length) choose(e.target.files); e.target.value = "" }} />
+            <input ref={input} type="file" accept="video/*,image/jpeg,image/png,image/webp" multiple hidden onChange={(e) => { if (e.target.files?.length) choose(e.target.files); e.target.value = "" }} />
             <button type="button" disabled={running} onClick={() => input.current?.click()}
               className="flex min-h-14 items-center justify-center gap-2 rounded-2xl bg-brand px-4 text-lg font-bold text-white disabled:opacity-60">
-              <CloudUpload className="size-6" aria-hidden /> {running ? t("Uploading…") : t("Choose videos")}
+              <CloudUpload className="size-6" aria-hidden /> {running ? t("Uploading…") : t("Choose videos or photos")}
             </button>
             <p className="text-xs text-muted">
               {account ? <T>{"Signed in to Google for this visit."}</T> : <T>{"The first time, Google asks which account: choose the Merry Farms account."}</T>}

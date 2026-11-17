@@ -14,6 +14,12 @@ from pathlib import Path
 from common import FFMPEG, FFPROBE
 
 VIDEO = {".mp4", ".mov", ".m4v", ".3gp", ".mkv"}
+PHOTO = {".jpg", ".jpeg", ".png", ".webp"}  # photos make pieces too (a slow zoom, 4 s by default)
+PHOTO_SECONDS = 4.0
+
+
+def is_photo(src: str) -> bool:
+    return Path(src.split("?")[0]).suffix.lower() in PHOTO
 FOLDER = "Merry-Farms-Clips"
 
 
@@ -69,7 +75,7 @@ def take_inbox() -> list[Path]:
     INBOX.mkdir(parents=True, exist_ok=True)
     moved = []
     for f in sorted(INBOX.iterdir()):
-        if f.is_file() and f.suffix.lower() in VIDEO:
+        if f.is_file() and f.suffix.lower() in VIDEO | PHOTO:
             try:
                 with open(f, "rb"):
                     pass  # still being copied in? then it cannot be opened yet on Windows
@@ -115,8 +121,19 @@ def brightness(p: Path, seconds: float) -> float:
     return sum(vals) / len(vals) if vals else -1
 
 
+def check_photo(p: Path) -> dict:
+    """Facts about a photo: its size, which way round it is, a warning if it is small."""
+    v = next((s for s in probe(p).get("streams", []) if s.get("codec_type") == "video"), {})
+    w, h = v.get("width", 0), v.get("height", 0)
+    warn = [f"small picture ({w}×{h}): it will look soft in the video"] if min(w, h) < 720 else []
+    return {"kind": "photo", "width": w, "height": h, "orientation": "portrait" if h > w else "landscape",
+            "seconds": PHOTO_SECONDS, "audio": False, "warnings": warn}
+
+
 def check(p: Path) -> dict:
     """Facts about a clip and plain-language warnings for the PWA."""
+    if p.suffix.lower() in PHOTO:
+        return check_photo(p)
     info = probe(p)
     fmt = info.get("format", {})
     v = next((s for s in info.get("streams", []) if s.get("codec_type") == "video"), {})
@@ -153,7 +170,7 @@ def scan(cache: dict | None = None) -> dict:
     for day in sorted((d for d in base.iterdir() if d.is_dir()), reverse=True):
         items = []
         for f in sorted(day.iterdir()):
-            if f.suffix.lower() not in VIDEO:
+            if f.suffix.lower() not in VIDEO | PHOTO:
                 continue
             src = f"drive:{day.name}/{f.name}"
             st = f.stat()

@@ -225,12 +225,17 @@ def build_segment(i: int, seg: dict, kind: str, voice: dict, work: Path, crisp: 
     span = t_out - t_in
     speed = max(0.25, min(4.0, float(seg.get("speed", 1) or 1)))
     shown = span / speed  # how long the piece lasts on screen
+    photo = src.suffix.lower() in {".jpg", ".jpeg", ".png", ".webp"}
     use = voice_source(seg)
     line = (seg.get("line") or "").strip() if use != "none" else ""
     fix = seg.get("fix", {}) if crisp else {}
     vlen = None
     length = shown
-    inputs = ["-ss", f"{t_in:.3f}", "-t", f"{span:.3f}", "-i", str(src)]
+    inputs = (["-loop", "1", "-framerate", "30", "-t", f"{span:.3f}", "-i", str(src)] if photo
+              else ["-ss", f"{t_in:.3f}", "-t", f"{span:.3f}", "-i", str(src)])
+    if photo:
+        speed, shown, fix = 1.0, span, {}  # a photo is simply shown for its length
+        length = shown
     voice_gain = MIX["voice"]
     clean_voice = ""
     if use == "recorded":
@@ -255,11 +260,15 @@ def build_segment(i: int, seg: dict, kind: str, voice: dict, work: Path, crisp: 
     if speed != 1:
         pre.append(f"setpts=PTS/{speed:.4f}")
     post = ",cas=0.35" if crisp else ""
+    if photo:  # a gentle slow zoom towards the middle, so a photo feels alive
+        frames = max(1, int(round(span * 30)))
+        post = (f",scale={w * 2}:{h * 2},zoompan=z='1+0.06*on/{frames}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)'"
+                f":d=1:s={w}x{h}:fps=30") + post
     fc = (fit_filter(video_size(src), w, h, ",".join(pre)) +
           f";[v0]fps=30{post},tpad=stop_mode=clone:stop_duration={hold:.3f}[v]")
 
     vol = float(seg.get("clip_volume", (0.5 if crisp else 0.25) if line else 1.0)) * MIX["original"]
-    if has_audio(src):
+    if not photo and has_audio(src):
         clean = ",afftdn=nf=-25" if crisp else ""
         tempo = f",{atempo(speed)}" if speed != 1 else ""
         fc += f";[0:a]aresample=48000,aformat=channel_layouts=stereo{clean}{tempo},volume={vol},apad[ca]"

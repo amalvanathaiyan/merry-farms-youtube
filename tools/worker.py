@@ -160,7 +160,7 @@ def take_uploads(link: Link) -> list[str]:
     got = []
     for name in link.list("incoming/"):
         parts = name.split("/")
-        if len(parts) != 3 or Path(parts[2]).suffix.lower() not in clips.VIDEO:
+        if len(parts) != 3 or Path(parts[2]).suffix.lower() not in clips.VIDEO | clips.PHOTO:
             continue
         local = HOME / "incoming" / parts[1] / parts[2]
         if link.get_file(name, local):
@@ -183,8 +183,8 @@ def do_scan(link: Link, job: dict | None, cfg: dict) -> str:
             thumb = HOME / "thumbs" / day / (Path(c["name"]).stem + ".jpg")
             try:
                 thumb.parent.mkdir(parents=True, exist_ok=True)
-                at = min(2.0, (c.get("seconds") or 4) / 2)
-                ffmpeg("-ss", f"{at:.2f}", "-i", str(base / day / c["name"]), "-frames:v", "1",
+                at = 0 if c.get("kind") == "photo" else min(2.0, (c.get("seconds") or 4) / 2)
+                ffmpeg(*(["-ss", f"{at:.2f}"] if at else []), "-i", str(base / day / c["name"]), "-frames:v", "1",
                        "-vf", "scale=320:-2", "-q:v", "5", str(thumb))
                 name = f"thumbs/{day}/{thumb.name}"
                 link.put_file(thumb, name)
@@ -206,7 +206,15 @@ def do_scan(link: Link, job: dict | None, cfg: dict) -> str:
 
 
 def make_proxy(link: Link, clip: Path, day: str) -> str:
-    """A 360p copy of a clip (about 1 MB per 20 s) so the editor can play it on a phone; same timing as the clip."""
+    """A 360p copy of a clip (about 1 MB per 20 s) so the editor can play it on a phone; same timing as the clip.
+    For a photo, a 720p picture."""
+    if clip.suffix.lower() in clips.PHOTO:
+        local = HOME / "proxies" / day / (clip.stem + ".jpg")
+        local.parent.mkdir(parents=True, exist_ok=True)
+        ffmpeg("-i", str(clip), "-frames:v", "1", "-vf", "scale='if(gt(iw,ih),-2,720)':'if(gt(iw,ih),720,-2)'", "-q:v", "4", str(local))
+        name = f"proxies/{day}/{local.name}"
+        link.put_file(local, name)
+        return name
     local = HOME / "proxies" / day / (clip.stem + ".mp4")
     local.parent.mkdir(parents=True, exist_ok=True)
     ffmpeg("-i", str(clip), "-vf", "scale='if(gt(iw,ih),-2,360)':'if(gt(iw,ih),360,-2)',fps=24", "-c:v", "libx264",
@@ -429,6 +437,8 @@ def do_build(link: Link, job: dict, cfg: dict, progress) -> str:
         found: dict[str, dict | None] = {}
         for kind in ("long", "short"):
             for seg in (edit.get(kind) or {}).get("segments", []):
+                if clips.is_photo(seg["src"]):
+                    continue
                 if seg["src"] not in found:
                     day, stem = analysis_name(seg["src"])
                     found[seg["src"]] = link.read_json(f"analysis/{day}/{stem}.json")
@@ -580,6 +590,8 @@ def analysis_name(src: str) -> tuple[str, str]:
 def do_analyse(link: Link, job: dict, cfg: dict, progress) -> str:
     srcs, _ = episode_clips(link, job["episode"])
     for src in srcs:
+        if clips.is_photo(src):
+            continue  # photos have no movement or sound to look at
         day, stem = analysis_name(src)
         name = f"analysis/{day}/{stem}.json"
         if link.read_json(name) and not job.get("params", {}).get("again"):
@@ -607,13 +619,27 @@ def plain_edit(link: Link, job: dict, progress) -> dict:
         clips_of_kind = [a for a in analyses if (a.get("orientation") == "portrait") == (kind == "short")]
         for a, x, y in autotrim.plan(clips_of_kind, targets[kind]):
             group.append({"src": a["src"], "in": x, "out": y, "line": ""})
+    # photos: a 4-second piece each, in the video that matches their shape (or the only one there is), and every
+    # piece in the order the clips and photos were chosen
+    srcs, _ = episode_clips(link, job["episode"])
+    photos = [s for s in srcs if clips.is_photo(s)]
+    if photos:
+        library = {c["src"]: c for d in (link.read_json("clips.json", {}) or {}).get("days", {}).values() for c in d}
+        for src in photos:
+            portrait = library.get(src, {}).get("orientation") == "portrait"
+            group = (short if portrait else long) if (long and short) else (long or short or (short if portrait else long))
+            group.append({"src": src, "in": 0, "out": clips.PHOTO_SECONDS, "line": ""})
+        order = {s: i for i, s in enumerate(srcs)}
+        long.sort(key=lambda g: order.get(g["src"], 0))
+        short.sort(key=lambda g: order.get(g["src"], 0))
     defaults = (link.read_json("settings.json", {}) or {}).get("defaults", {})
     edit = {"title": {"ta": "", "en": info.get("name", "")}, "crisp": defaults.get("crisp", True),
             "voice": {"name": defaults.get("voice", "pallavi"), "rate": defaults.get("rate", "+0%")}}
     # the shooting plan's day for these clips (folder 20261116 → plan date 2026-11-16, or info["plan_day"]):
     # its day number, Tamil title and voice-over lines, one line per piece in order (no AI; the family adjusts them)
     plan = link.read_json("plan.json") or {}
-    folder = (analyses[0]["src"].split(":", 1)[1].split("/")[0] if analyses else "")
+    first = analyses[0]["src"] if analyses else (srcs[0] if srcs else "")
+    folder = first.split(":", 1)[1].split("/")[0] if ":" in first else ""
     date = f"{folder[:4]}-{folder[4:6]}-{folder[6:8]}" if folder.isdigit() and len(folder) == 8 else ""
     pday = next((d for d in plan.get("days", []) if d.get("day") == info.get("plan_day") or d.get("date") == date or d.get("folder") == folder), None)
     if pday:
@@ -635,6 +661,8 @@ def load_analyses(link: Link, job: dict, progress) -> tuple[list[dict], Path, st
     do_analyse(link, {**job, "params": {}}, {}, progress)
     analyses, pics = [], HOME / "pictures" / job["episode"]
     for src in srcs:
+        if clips.is_photo(src):
+            continue
         day, stem = analysis_name(src)
         a = link.read_json(f"analysis/{day}/{stem}.json")
         for pic in a["pictures"]:

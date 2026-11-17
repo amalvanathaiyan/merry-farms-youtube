@@ -445,4 +445,15 @@ export const TA: Record<string, string> = {
   "Opening (3 s)": "தொடக்கம் (3 வி)",
   "Ending (10 s)": "முடிவு (10 வி)",
   "Shorts badge (1 s)": "Shorts குறி (1 வி)",
+
+  // photos and pieces from any day
+  "Add videos or photos from this device": "இந்தச் சாதனத்திலிருந்து வீடியோக்களையோ படங்களையோ சேர்",
+  "Choose videos or photos": "வீடியோக்களையோ படங்களையோ தேர்ந்தெடு",
+  "The picture is not ready yet.": "படம் இன்னும் தயாராகவில்லை.",
+  "Photo · show for": "படம் · காட்டும் நேரம்",
+  "with a slow zoom": "மெதுவான பெரிதாக்கலுடன்",
+  "From which day": "எந்த நாளிலிருந்து",
+  "This video's clips": "இந்த வீடியோவின் கிளிப்புகள்",
+  "add": "சேர்",
+  "Photo": "படம்",
 }
