@@ -77,8 +77,8 @@ def served(base: Link, cfg: dict) -> list[str]:
     out = [TENANT1] + [t["id"] for t in listed
                        if t.get("id") and t["id"] != TENANT1 and t.get("status") in SERVED
                        and t.get("laptops", "portal") == "portal"]
-    # studios made on the sign-up page start as a trial on the portal's laptops, before the portal has even looked
-    # (the Tenants page then adds them to tenants.json, where the portal can pause or end them)
+    # studios made on the sign-up page are served before the portal has even looked, under review (the worker lets
+    # them connect channels and add clips only); the Tenants page adds them to tenants.json, where they are approved
     known = {t.get("id") for t in listed}
     try:
         for name in base.list("signups/"):

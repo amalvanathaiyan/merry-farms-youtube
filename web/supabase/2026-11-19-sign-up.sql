@@ -1,5 +1,6 @@
 -- Sign up (19 Nov 2026): anyone can make a login on the sign-in screen and get their own studio (tenant) straight
--- away, on the Free plan as a trial. Run once in the Supabase SQL editor AFTER 2026-11-17-sign-in.sql. Safe to run
+-- away, on the Free plan, UNDER REVIEW: they sign in, add clips and connect their channel, but the laptops make,
+-- edit and upload videos only after the portal approves the studio on the Tenants page (status review → trial). Run once in the Supabase SQL editor AFTER 2026-11-17-sign-in.sql. Safe to run
 -- again. Also check once: Authentication → Sign In / Providers → "Allow new users to sign up" is ON (and "Confirm
 -- email" stays OFF, as for the family logins).
 --
@@ -44,7 +45,7 @@ begin
 
   insert into public.tenant_members (email, tenant, role) values (e, id, 'owner');
   insert into public.kv (name, data) values
-    ('t/' || id || '/studio.json', jsonb_build_object('tenant', id, 'name', nm, 'status', 'trial', 'plan', free)),
+    ('t/' || id || '/studio.json', jsonb_build_object('tenant', id, 'name', nm, 'status', 'review', 'plan', free)),
     ('t/' || id || '/channels.json', '{"channels": []}'::jsonb),
     ('signups/' || id || '.json', jsonb_build_object('id', id, 'name', nm, 'owner', e, 'created', now()))
   on conflict (name) do nothing;

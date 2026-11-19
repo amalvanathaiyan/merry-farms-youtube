@@ -57,7 +57,7 @@ from analyse import analyse
 from common import ROOT, ffmpeg
 from link import Link, now, open_link
 
-VERSION = "1.3"
+VERSION = "1.4"
 HOME = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "MerryFarmsWorker"
 CONFIG = HOME / "config.json"
 HEARTBEAT = 20
@@ -333,6 +333,23 @@ def may_publish(link: Link) -> str:
         return ""
     return {"review": "this studio is still being reviewed by the portal; publishing starts once it is approved",
             "paused": "this studio is paused", "ended": "this studio has ended"}.get(s.get("status", ""), "this studio is not active")
+
+
+REVIEW_JOBS = {"scan", "storage", "usage"}  # what a studio under review may ask the laptop for
+REVIEW_YOUTUBE = {"test", "connect", "exchange", "disconnect"}  # connecting the channel is part of the review
+
+
+def waiting_for_review(link: Link, job: dict) -> str:
+    """Why this job waits (a studio not yet approved by the portal: no videos made, edited or uploaded), or ""."""
+    s = studio(link)
+    if s is None or s.get("status") != "review":
+        return ""
+    if job.get("type") in REVIEW_JOBS:
+        return ""
+    if job.get("type") == "youtube" and (job.get("params") or {}).get("action", "test") in REVIEW_YOUTUBE:
+        return ""
+    return ("your studio is waiting for the portal's review: videos are made and uploaded once it is approved "
+            "(clips you add and channels you connect are kept)")
 
 
 def do_publish(link: Link, job: dict, cfg: dict, progress) -> str:
@@ -1483,6 +1500,9 @@ class Worker:
                 raise RuntimeError(f"this worker (version {VERSION}) cannot do '{job['type']}' jobs yet")
             if job["_tenant"] != "merryframes":
                 log(f"  for tenant {job['_tenant']}")
+            why = waiting_for_review(self.link, job)
+            if why:
+                raise RuntimeError(why)
             sync_channels(self.link)
             result = handler(self.link, {k: v for k, v in job.items() if k != "_tenant"}, self.cfg, self.progress)
             with self.lock:

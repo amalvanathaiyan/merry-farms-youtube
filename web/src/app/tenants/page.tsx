@@ -44,7 +44,7 @@ export default function TenantsPage() {
     const ups = (await Promise.all((await base.list("signups/")).filter((n) => n.endsWith(".json")).map((n) => base.readJson<SignUp>(n))))
       .filter((u): u is SignUp => !!u && !tf.tenants.some((x) => x.id === u.id))
     if (ups.length) {
-      tf = { ...tf, tenants: [...tf.tenants, ...ups.map((u): Tenant => ({ id: u.id, name: u.name, status: "trial", plan: "free", laptops: "portal", owners: [u.owner], created: u.created, signed_up: true }))] }
+      tf = { ...tf, tenants: [...tf.tenants, ...ups.map((u): Tenant => ({ id: u.id, name: u.name, status: "review", plan: "free", laptops: "portal", owners: [u.owner], created: u.created, signed_up: true }))] }
       await base.writeJson("tenants.json", tf)
       await audit(base, "sign-up", `new studio${ups.length > 1 ? "s" : ""}: ${ups.map((u) => `${u.id} (${u.owner})`).join(", ")}`)
     }
@@ -225,8 +225,14 @@ function TenantCard({ tenant, plans, people, onChange, onAddPerson, onRemovePers
     <section className="flex flex-col gap-2 rounded-2xl border-2 border-line bg-white p-3 text-sm">
       <div className="flex flex-wrap items-center gap-2">
         <b className="mr-auto text-base wrap-anywhere">{tenant.name} <span className="font-normal text-muted">({tenant.id})</span>{tenant.signed_up && <span className="ml-1 rounded-full bg-sky-100 px-2 py-0.5 text-xs font-semibold text-sky-800">{t("signed up")}</span>}</b>
+        {tenant.status === "review" && (
+          <button type="button" onClick={() => onChange({ ...tenant, status: "trial" })} className="rounded-lg bg-green-700 px-2.5 py-1 font-semibold text-white"><T>{"Approve"}</T></button>
+        )}
         <button type="button" onClick={onOpen} className="rounded-lg border-2 border-brand px-2.5 py-1 font-semibold text-brand"><T>{"Open"}</T></button>
       </div>
+      {tenant.status === "review" && (
+        <p className="rounded-lg bg-amber-50 p-2 text-amber-900"><T>{"Waiting for your review: they can sign in, add clips and connect their channel. Approve to let the laptops make and upload their videos (Open shows what they have set up)."}</T></p>
+      )}
       <div className="grid grid-cols-3 gap-2">
         <Sel label={t("Status")} value={tenant.status} options={["review", "trial", "active", "paused", "ended"]} onChange={(v) => onChange({ ...tenant, status: v as Tenant["status"] })} />
         <Sel label={t("Plan")} value={tenant.plan ?? "free"} options={plans.map((p) => p.id)} onChange={(v) => onChange({ ...tenant, plan: v })} />

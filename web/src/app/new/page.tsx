@@ -32,6 +32,7 @@ function NewVideo() {
     })
   }, [studio, linkForCount])
   const overLimit = studio?.plan?.videos_month && made >= studio.plan.videos_month ? studio.plan.videos_month : 0
+  const inReview = studio?.status === "review"
   const { t } = useT()
   const q = useSearchParams()
   const toast = useToast()
@@ -85,8 +86,9 @@ function NewVideo() {
           )}
           <BottomBar>
             <span className="font-semibold">{picked.length ? t("{n} chosen", { n: picked.length }) : t("Choose clips")}</span>
+            {inReview ? <span className="text-sm font-semibold text-amber-800">{t("Videos are made once your studio is approved")}</span> : null}
             {overLimit ? <span className="text-sm font-semibold text-amber-800">{t("This month's {n} videos are made (your plan)", { n: overLimit })}</span> : null}
-            <Button disabled={!picked.length || !!overLimit} onClick={() => setStep(2)}><T>Next</T></Button>
+            <Button disabled={!picked.length || !!overLimit || inReview} onClick={() => setStep(2)}><T>Next</T></Button>
           </BottomBar>
         </>
       ) : (
