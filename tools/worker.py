@@ -57,7 +57,7 @@ from analyse import analyse
 from common import ROOT, ffmpeg
 from link import Link, now, open_link
 
-VERSION = "1.4"
+VERSION = "1.5"
 HOME = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "MerryFarmsWorker"
 CONFIG = HOME / "config.json"
 HEARTBEAT = 20
@@ -158,9 +158,38 @@ def share_music(link: Link) -> list[str]:
 
 
 def take_uploads(link: Link) -> list[str]:
-    """Videos uploaded in the app (link incoming/<YYYYMMDD>/<file>) go into the library under that day."""
+    """Videos uploaded in the app (link incoming/<YYYYMMDD>/<file>) go into the library under that day. Big ones come
+    in pieces (incoming/<day>/<file>.parts/0001 …): each piece is taken as it arrives (so the online storage stays
+    small) and, once done.json says all are sent, joined back into the original file."""
     got = []
-    for name in link.list("incoming/"):
+    names = link.list("incoming/")
+    for name in names:
+        parts = name.split("/")
+        if len(parts) == 4 and parts[2].endswith(".parts") and parts[3] != "done.json":
+            local = HOME / "incoming" / parts[1] / parts[2] / parts[3]
+            if local.exists() or link.get_file(name, local):
+                link.delete(name)
+    for name in names:
+        parts = name.split("/")
+        if len(parts) == 4 and parts[2].endswith(".parts") and parts[3] == "done.json":
+            info = link.read_json(name, {}) or {}
+            folder = HOME / "incoming" / parts[1] / parts[2]
+            pieces = [folder / f"{k:04d}" for k in range(1, int(info.get("pieces", 0)) + 1)]
+            if not pieces or not all(p.exists() for p in pieces):
+                continue  # some pieces still on their way
+            whole = HOME / "incoming" / parts[1] / parts[2][: -len(".parts")]
+            with open(whole, "wb") as out:
+                for p in pieces:
+                    out.write(p.read_bytes())
+            if info.get("size") and whole.stat().st_size != int(info["size"]):
+                whole.unlink(missing_ok=True)
+                log(f"  {whole.name}: the joined pieces are not the right size; waiting for them to be sent again")
+                continue
+            clips.file_into_library(whole, parts[1])
+            link.delete(name)
+            shutil.rmtree(folder, ignore_errors=True)
+            got.append(whole.name)
+    for name in names:
         parts = name.split("/")
         if len(parts) != 3 or Path(parts[2]).suffix.lower() not in clips.VIDEO | clips.PHOTO:
             continue
