@@ -194,3 +194,15 @@ sending of ready videos with a time). Needs `docs/setup-youtube.md` first.
 - Worker 1.3: each studio's YouTube logins are kept in its own folder (`MerryFarmsWorker/tenants/<id>/youtube`), and
   the laptop's status tells each studio only about its own clip folder and channels.
 - **Owner:** run `2026-11-19-sign-up.sql` in Supabase; check Authentication → "Allow new users to sign up" is on.
+
+## To do (decided 19 Nov 2026)
+
+- **Free offline translation: IndicTrans2** (AI4Bharat, MIT; 200M distilled models en→indic and indic→en, gated on
+  Hugging Face: share contact details). Needs a Hugging Face read token kept only on the laptop and the owner's OK to
+  install PyTorch (~1 GB). Then: "Translate to Tamil / English" on every line box, and English captions translated
+  from the written lines instead of listened. Until then translation goes through Claude (Edit tab → Translate the
+  lines: the subscription on a laptop with Claude Code, or copy-paste into claude.ai).
+- **Voice cloning: stopped** (IndicF5 gated, commercial use unclear; rule: free and clearly licensed only). The
+  family's own recorded voice is the way (Edit tab → Record the voice-over).
+- **Decide:** keep the Edge read-aloud voices (free, terms for published videos unclear) or publish with recorded voices only.
+- Clip delete with a bin; exact word timing for the animated captions; English versions; thumbnail cut-out.

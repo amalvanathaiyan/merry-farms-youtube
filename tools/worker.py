@@ -57,7 +57,7 @@ from analyse import analyse
 from common import ROOT, ffmpeg
 from link import Link, now, open_link
 
-VERSION = "2.4"
+VERSION = "2.5"
 HOME = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "MerryFarmsWorker"
 CONFIG = HOME / "config.json"
 HEARTBEAT = 20
@@ -1582,6 +1582,35 @@ def do_yt_video(link: Link, job: dict, cfg: dict, progress) -> str:
             "delete": "deleted from YouTube"}[action]
 
 
+TRANSLATE_SYSTEM = ("You translate short voice-over lines and captions for a Tamil family's farm videos on YouTube. "
+                    "Natural, simple spoken language; same meaning; names kept. Answer only with the numbered lines.")
+
+
+def do_translate(link: Link, job: dict, cfg: dict, progress) -> str:
+    """translate request=<the numbered lines and what to do>: Claude Code on this laptop translates (the family's own
+    subscription); the answer goes to episodes/<id>/translate/<job>.txt for the app to put into the pieces.
+    The copy-paste way (claude.ai) needs no laptop at all."""
+    import tempfile
+    ep = job["episode"]
+    st = studio(link)
+    if st is not None and not (st.get("plan") or {}).get("claude"):
+        raise RuntimeError("this studio's plan does not include Claude on the laptop: use the copy-paste way")
+    request = job.get("params", {}).get("request", "")
+    if not request.strip():
+        raise RuntimeError("nothing to translate")
+    model = ((link.read_json("settings.json", {}) or {}).get("claude") or {}).get("model", "sonnet")
+    progress("asking Claude to translate")
+    with tempfile.TemporaryDirectory() as tmp:
+        answer, usage = suggest.run_automatic(Path(tmp), request, model, system=TRANSLATE_SYSTEM, sheet=False)
+    suggest.record_usage(link, ep, {"request": job["id"], "for": "translate", "mode": "automatic", "at": now(),
+                                    "laptop": cfg["name"], **usage})
+    (HOME / "translate").mkdir(parents=True, exist_ok=True)
+    out = HOME / "translate" / f"{job['id']}.txt"
+    out.write_text(answer, encoding="utf-8")
+    link.put_file(out, f"episodes/{ep}/translate/{job['id']}.txt")
+    return f"translated ({answer.count(chr(10)) + 1} lines); check them in the app"
+
+
 def do_music(link: Link, job: dict, cfg: dict, progress) -> str:
     """music remove=<file>: take a track out of the shared library (videos already made keep their sound).
     music fetch=<url> name=<file> credit=<text>: download a free track found in the app (Openverse: CC0 or CC BY)
@@ -1617,7 +1646,7 @@ HANDLERS = {"scan": lambda link, job, cfg, progress: do_scan(link, job, cfg), "b
             "analyse": do_analyse, "suggest": do_suggest, "answer": do_answer, "storage": do_storage, "clear": do_clear,
             "archive": do_archive, "voice": do_voice,
             "publish": do_publish, "unpublish": do_unpublish, "remove": do_remove, "music": do_music, "review": do_review, "youtube": do_youtube, "art": do_art, "transcribe": do_transcribe, "move_files": do_move_files,
-            "backup": do_backup, "make_short": do_make_short, "make_shorts": do_make_shorts, "yt_library": do_yt_library, "yt_video": do_yt_video,
+            "backup": do_backup, "make_short": do_make_short, "make_shorts": do_make_shorts, "yt_library": do_yt_library, "yt_video": do_yt_video, "translate": do_translate,
             "captions": do_captions, "usage": do_usage,
             "voice_all": do_voice_all}
 

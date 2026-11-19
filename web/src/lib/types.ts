@@ -115,7 +115,9 @@ export interface Edit {
   strap?: string
   request?: string // the Claude suggestion this edit came from
   /** Where the voice-over lines came from: the shooting plan (no AI), Claude, or the family; changed = edited since. */
-  lines_from?: { by: "plan" | "claude" | "you" | "none"; day?: number; lines?: number; of?: number; mode?: "automatic" | "manual"; changed?: boolean }
+  lines_from?: { by: "plan" | "claude" | "you" | "none"; day?: number; lines?: number; of?: number; mode?: "automatic" | "manual"; changed?: boolean; translated?: boolean }
+  /** The English captions were translated by Claude from the written lines (Translate the lines). */
+  captions_en_by?: "claude"
   crisp?: boolean
   description?: Record<string, string> // per channel id
   /** What differs per channel: its own title (on YouTube and its thumbnail) and its own thumbnail choice (1-3). */

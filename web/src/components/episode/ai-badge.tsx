@@ -15,6 +15,7 @@ export function AiBadge({ id }: { id: string }) {
   const from = edit.lines_from ?? { by: edit.request ? "claude" : "none" }
   const asked = meter?.requests?.length ?? 0
   const used = !!edit.request || from.by === "claude"
+  const helped = [from.translated && t("Tamil lines translated by Claude"), edit.captions_en_by === "claude" && t("English captions translated by Claude")].filter(Boolean)
   const last = meter?.requests?.at(-1)
   const changed = from.changed ? ` · ${t("changed by you")}` : ""
   if (used) {
@@ -22,12 +23,20 @@ export function AiBadge({ id }: { id: string }) {
     return (
       <p className="mt-2 flex flex-wrap items-center gap-1.5 rounded-xl bg-violet-50 px-3 py-1.5 text-sm text-violet-900">
         <Sparkles className="size-4 shrink-0" aria-hidden /> <b>{t("Claude helped")}</b>
-        <span>{t("lines, trims and titles suggested by Claude")} ({how}){changed}</span>
+        <span>{t("lines, trims and titles suggested by Claude")} ({how}){changed}{helped.length ? ` · ${helped.join(" · ")}` : ""}</span>
       </p>
     )
   }
   const said = from.by === "plan" ? t("voice-over lines from the shooting plan (day {d}, {n} of {of} lines)", { d: from.day ?? "?", n: from.lines ?? "?", of: from.of ?? "?" })
     : from.by === "you" ? t("voice-over lines written by you") : t("no voice-over lines yet")
+  if (helped.length) {
+    return (
+      <p className="mt-2 flex flex-wrap items-center gap-1.5 rounded-xl bg-violet-50 px-3 py-1.5 text-sm text-violet-900">
+        <Sparkles className="size-4 shrink-0" aria-hidden /> <b>{t("Claude helped")}</b>
+        <span>{helped.join(" · ")} · {said}{changed}</span>
+      </p>
+    )
+  }
   return (
     <p className="mt-2 flex flex-wrap items-center gap-1.5 rounded-xl bg-slate-100 px-3 py-1.5 text-sm text-slate-700">
       <b>{t("No AI")}</b> <span>· {said}{changed}{asked ? ` · ${t("Claude was asked {n}× but its suggestion is not in use", { n: asked })}` : ""}</span>

@@ -9,6 +9,7 @@ import { EditorCard } from "@/components/episode/editor"
 import { AiBadge } from "@/components/episode/ai-badge"
 import { MoreShortsCard } from "@/components/episode/more-shorts"
 import { PreviewCard } from "@/components/episode/preview"
+import { TranslateCard } from "@/components/episode/translate"
 import { openFlags, ReviewCard, type Review } from "@/components/episode/review"
 import { FileText, PencilLine, Play } from "lucide-react"
 import { SectionHeader } from "@/components/section-header"
@@ -115,6 +116,7 @@ function Video() {
       {tab === "edit" && (
         <>
           <EditorCard id={id} info={info} analyses={analyses} jobs={jobs} onRebuild={rebuild} />
+          <TranslateCard id={id} />
           <ClaudeCard id={id} jobs={jobs} />
         </>
       )}
