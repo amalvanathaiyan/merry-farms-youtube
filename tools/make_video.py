@@ -180,11 +180,13 @@ def voice_line(text: str, voice: dict, work: Path) -> tuple[Path, float]:
     return mp3, duration(mp3)
 
 
-def fit_filter(src_wh: tuple[int, int], w: int, h: int, pre: str = "", fill: bool = False) -> str:
+def fit_filter(src_wh: tuple[int, int], w: int, h: int, pre: str = "", fill: bool = False, follow_x: str = "") -> str:
     """Fill the frame; a clip filmed the other way round sits on a blurred, enlarged copy of itself. `pre` is a chain
     of clean-up filters (stabilise, brighten …) applied to the clip first. Lanczos keeps upscaled clips sharper."""
     same_way = fill or (src_wh[0] >= src_wh[1]) == (w >= h)  # fill: crop the middle instead of blurred sides
     cover = f"scale={w}:{h}:force_original_aspect_ratio=increase:flags=lanczos,crop={w}:{h}"
+    if follow_x:  # auto-framing (tools/follow.py): the upright window follows the action across the sideways picture
+        cover = f"scale=-2:{h}:flags=lanczos,crop={w}:{h}:x={follow_x}:y=0"
     head = f"[0:v]{pre}," if pre else "[0:v]"
     if same_way:
         return f"{head}{cover},setsar=1[v0]"
@@ -275,7 +277,17 @@ def build_segment(i: int, seg: dict, kind: str, voice: dict, work: Path, crisp: 
     elif photo:  # a gentle slow zoom towards the middle, so a photo feels alive
         post = (f",scale={w * 2}:{h * 2},zoompan=z='1+0.06*on/{frames}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)'"
                 f":d=1:s={w}x{h}:fps=30") + post
-    fc = (fit_filter(video_size(src), w, h, ",".join(pre), seg.get("frame") == "fill") +
+    follow_x = ""
+    src_wh = video_size(src)
+    if (seg.get("frame") == "fill" and not photo and not seg.get("zoom") and seg.get("follow", True) is not False
+            and w < h and src_wh[0] > src_wh[1]):  # a sideways clip in an upright Short, not framed by hand
+        try:
+            import follow
+            keys = follow.track(src, t_in, span, *src_wh, cache=CACHE / "follow")
+            follow_x = follow.crop_x(keys, speed) if keys else ""
+        except Exception as e:  # never stops a build: the middle is used
+            print("  auto-framing skipped:", e)
+    fc = (fit_filter(src_wh, w, h, ",".join(pre), seg.get("frame") == "fill", follow_x) +
           f";[v0]fps=30{post},tpad=stop_mode=clone:stop_duration={hold:.3f}[v]")
 
     vol = float(seg.get("clip_volume", (0.5 if crisp else 0.25) if line else 1.0)) * MIX["original"]

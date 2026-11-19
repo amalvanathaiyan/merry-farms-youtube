@@ -325,6 +325,12 @@ export default function EditorPage() {
                   <T>{x === "fill" ? "Fill the screen (crop the sides)" : "Show all (blurred sides)"}</T>
                 </button>
               ))}
+              {seg.frame === "fill" && !seg.zoom && (
+                <label className="flex min-h-9 w-full cursor-pointer items-center gap-2">
+                  <input type="checkbox" className="size-5" checked={seg.follow !== false} onChange={(e) => setSeg({ follow: e.target.checked })} />
+                  <span><T>{"Follow the action (the laptop moves the frame to where things happen; the preview shows the middle)"}</T></span>
+                </label>
+              )}
             </div>
           )}
           {sel > 0 && (

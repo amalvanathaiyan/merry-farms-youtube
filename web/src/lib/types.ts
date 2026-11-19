@@ -72,6 +72,8 @@ export interface Segment {
   transition?: "cut" | "fade" | "black" | "slide"
   /** Footage filmed the other way round: "fill" crops the middle to fill the frame; default: fit on blurred sides. */
   frame?: "fill" | "fit"
+  /** Fill on a Short: follow the action instead of the middle (tools/follow.py); on unless switched off. */
+  follow?: boolean
   /** What people say in the clip, written down by the laptop (tools/captions.py), in the clip's own seconds; the
    * family can correct it. It becomes the subtitles (Tamil, and English for YouTube). */
   said?: Said[]
