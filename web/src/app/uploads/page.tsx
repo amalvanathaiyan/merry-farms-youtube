@@ -78,7 +78,10 @@ export default function UploadsPage() {
           {" "}<Link href="/channels" className="font-semibold underline"><T>{"Connect in Channels"}</T></Link>
         </p>
       )}
-      <p className="px-1 text-sm text-muted"><T>{"Each channel goes out on its own: approve it, then give it a time or upload it now."}</T></p>
+      <div className="flex flex-wrap items-center gap-2 px-1 text-sm text-muted">
+        <span className="flex-1"><T>{"Each channel goes out on its own: approve it, then give it a time or upload it now."}</T></span>
+        <Link href="/youtube" className="rounded-xl border-2 border-line bg-white px-3 py-1.5 font-semibold text-brand"><T>{"Everything on YouTube"}</T> ›</Link>
+      </div>
       {waiting.length > 0 && (
         <div className="flex flex-wrap items-center gap-2 rounded-2xl border-2 border-line bg-white p-3">
           <CalendarClock className="size-6 text-brand" aria-hidden />

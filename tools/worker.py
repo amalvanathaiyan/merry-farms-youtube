@@ -57,7 +57,7 @@ from analyse import analyse
 from common import ROOT, ffmpeg
 from link import Link, now, open_link
 
-VERSION = "2.0"
+VERSION = "2.1"
 HOME = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "MerryFarmsWorker"
 CONFIG = HOME / "config.json"
 HEARTBEAT = 20
@@ -367,7 +367,7 @@ def may_publish(link: Link) -> str:
             "paused": "this studio is paused", "ended": "this studio has ended"}.get(s.get("status", ""), "this studio is not active")
 
 
-REVIEW_JOBS = {"scan", "storage", "usage"}  # what a studio under review may ask the laptop for
+REVIEW_JOBS = {"scan", "storage", "usage", "yt_library"}  # what a studio under review may ask the laptop for
 REVIEW_YOUTUBE = {"test", "connect", "exchange", "disconnect"}  # connecting the channel is part of the review
 
 
@@ -1436,6 +1436,88 @@ def do_make_shorts(link: Link, job: dict, cfg: dict, progress) -> str:
     return f"{len(made)} Shorts made{fewer}, drafts being built: " + ", ".join(made)
 
 
+def do_yt_library(link: Link, job: dict, cfg: dict, progress) -> str:
+    """yt_library [channel=<id>]: every video of each connected channel (or one) from YouTube, into
+    youtube/<channel>.json for the YouTube page; videos the studio made are linked to their video in the app."""
+    import youtube
+    youtube.CHANNELS.clear()
+    youtube.CHANNELS.update({c["id"]: c["name"] for c in sync_channels(link)})
+    only = job.get("params", {}).get("channel")
+    ours = {}
+    for e in episodes(link):
+        for ch, kinds in (e.get("uploads") or {}).items():
+            for kind, u in (kinds or {}).items():
+                if u and u.get("id"):
+                    ours[u["id"]] = {"episode": e["id"], "kind": kind}
+    done = []
+    for ch in youtube.connected():
+        if ch not in youtube.CHANNELS or (only and ch != only):
+            continue
+        progress(f"{youtube.CHANNELS[ch]}: reading its videos from YouTube")
+        lib = youtube.YouTube(ch).library()
+        for v in lib["videos"]:
+            if v["id"] in ours:
+                v["studio"] = ours[v["id"]]
+                v["short"] = v["short"] or ours[v["id"]]["kind"] == "short"
+        lib["fetched"] = now()
+        link.write_json(f"youtube/{ch}.json", lib)
+        done.append(f"{youtube.CHANNELS[ch]}: {lib['count']} videos")
+    if not done:
+        raise RuntimeError("no channel is connected on this laptop (Channels → Connect)")
+    return "; ".join(done)
+
+
+def do_yt_video(link: Link, job: dict, cfg: dict, progress) -> str:
+    """yt_video channel=<id> video=<YouTube id> action=edit|privacy|thumbnail|delete: change one video on YouTube
+    (edit: title, description; privacy: public|unlisted|private; thumbnail: file=<link name of the picture>), then
+    update it in youtube/<channel>.json."""
+    import youtube
+    p = job.get("params", {})
+    ch, vid, action = p.get("channel", ""), p.get("video", ""), p.get("action", "")
+    if ch not in youtube.connected():
+        raise RuntimeError(f"{ch} is not connected on this laptop")
+    yt = youtube.YouTube(ch)
+    if action == "edit":
+        progress("changing the title and description")
+        yt.update_video(vid, title=p.get("title"), description=p.get("description"))
+    elif action == "privacy":
+        if p.get("privacy") not in ("public", "unlisted", "private"):
+            raise RuntimeError("privacy is public, unlisted or private")
+        progress(f"making it {p['privacy']}")
+        yt.update_video(vid, privacy=p["privacy"])
+    elif action == "thumbnail":
+        name = p.get("file", "")
+        local = HOME / "yt-thumbs" / Path(name).name
+        if not link.get_file(name, local):
+            raise RuntimeError("the picture did not arrive")
+        progress("sending the new thumbnail")
+        yt.set_thumbnail(vid, local)
+        link.delete(name)
+    elif action == "delete":
+        progress("deleting it from YouTube")
+        yt.delete(vid)
+    else:
+        raise RuntimeError(f"unknown action {action!r}")
+    lib = link.read_json(f"youtube/{ch}.json", {}) or {}
+    vids = lib.get("videos", [])
+    fresh = None if action == "delete" else yt.video(vid)
+    keep = next((v for v in vids if v["id"] == vid), {})
+    if fresh and keep.get("studio"):
+        fresh["studio"] = keep["studio"]
+    lib["videos"] = [fresh if v["id"] == vid else v for v in vids if v["id"] != vid or fresh]
+    lib["count"] = len(lib["videos"])
+    link.write_json(f"youtube/{ch}.json", lib)
+    if action == "delete":  # the studio's own record of it, so the Upload list offers it again
+        for e in episodes(link):
+            ups = e.get("uploads") or {}
+            for kind, u in list((ups.get(ch) or {}).items()):
+                if u and u.get("id") == vid:
+                    del ups[ch][kind]
+                    link.write_json(f"episodes/{e['id']}/episode.json", e)
+    return {"edit": "title and description changed", "privacy": f"now {p.get('privacy')}", "thumbnail": "new thumbnail sent",
+            "delete": "deleted from YouTube"}[action]
+
+
 def do_music(link: Link, job: dict, cfg: dict, progress) -> str:
     """music remove=<file>: take a track out of the shared library (videos already made keep their sound).
     music fetch=<url> name=<file> credit=<text>: download a free track found in the app (Openverse: CC0 or CC BY)
@@ -1471,7 +1553,7 @@ HANDLERS = {"scan": lambda link, job, cfg, progress: do_scan(link, job, cfg), "b
             "analyse": do_analyse, "suggest": do_suggest, "answer": do_answer, "storage": do_storage, "clear": do_clear,
             "archive": do_archive, "voice": do_voice,
             "publish": do_publish, "unpublish": do_unpublish, "remove": do_remove, "music": do_music, "review": do_review, "youtube": do_youtube, "art": do_art, "transcribe": do_transcribe, "move_files": do_move_files,
-            "backup": do_backup, "make_short": do_make_short, "make_shorts": do_make_shorts,
+            "backup": do_backup, "make_short": do_make_short, "make_shorts": do_make_shorts, "yt_library": do_yt_library, "yt_video": do_yt_video,
             "captions": do_captions, "usage": do_usage,
             "voice_all": do_voice_all}
 

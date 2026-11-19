@@ -160,6 +160,31 @@ def exchange(channel: str, code: str, redirect: str) -> str:
     return f"{CHANNELS[channel]}: connected to the YouTube channel “{info['snippet']['title']}”"
 
 
+def _seconds(iso: str) -> int:
+    """'PT1M5S' → 65."""
+    import re
+    m = re.match(r"P(?:(\d+)D)?T?(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?", iso or "")
+    if not m:
+        return 0
+    d, h, mi, s = (int(x or 0) for x in m.groups())
+    return ((d * 24 + h) * 60 + mi) * 60 + s
+
+
+def video_entry(v: dict) -> dict:
+    """What the app shows for one video on YouTube."""
+    sn, st, stats = v.get("snippet", {}), v.get("status", {}), v.get("statistics", {})
+    secs = _seconds((v.get("contentDetails") or {}).get("duration", ""))
+    thumbs = sn.get("thumbnails") or {}
+    text = f"{sn.get('title', '')} {sn.get('description', '')}".lower()
+    return {"id": v["id"], "url": f"https://youtu.be/{v['id']}", "title": sn.get("title", ""),
+            "description": sn.get("description", ""), "published": sn.get("publishedAt"),
+            "privacy": st.get("privacyStatus"), "publish_at": st.get("publishAt"), "seconds": secs,
+            "short": secs <= 60 or (secs <= 180 and "#shorts" in text),
+            "views": int(stats.get("viewCount", 0) or 0), "likes": int(stats.get("likeCount", 0) or 0),
+            "comments": int(stats.get("commentCount", 0) or 0),
+            "thumb": (thumbs.get("medium") or thumbs.get("default") or {}).get("url", "")}
+
+
 def connected(tokens: Path | None = None) -> dict[str, dict]:
     """The channels connected on this laptop for one studio (default: the one being worked for)."""
     out = {}
@@ -275,7 +300,62 @@ class YouTube:
         self.call("POST", f"{UPLOAD.replace('/upload', '')}/watermarks/unset?channelId={me['id']}")
 
     def set_thumbnail(self, video_id: str, png: Path) -> None:
-        self.call("POST", f"{UPLOAD}/thumbnails/set?videoId={video_id}", png.read_bytes(), {"content-type": "image/png"})
+        kind = "image/jpeg" if png.suffix.lower() in (".jpg", ".jpeg") else "image/png"
+        self.call("POST", f"{UPLOAD}/thumbnails/set?videoId={video_id}", png.read_bytes(), {"content-type": kind})
+
+    def library(self, most: int = 500) -> dict:
+        """Every video on the channel (newest first, up to `most`): title, description, privacy, when, length,
+        views, likes, comments, thumbnail. Costs about 2 units of the daily 10,000 per 50 videos."""
+        me = (self.get("channels", {"part": "id,snippet,contentDetails,statistics", "mine": "true"}).get("items") or [None])[0]
+        if not me:
+            raise YouTubeError("this Google account has no YouTube channel")
+        uploads = me["contentDetails"]["relatedPlaylists"]["uploads"]
+        ids, page = [], ""
+        while len(ids) < most:
+            params = {"part": "contentDetails", "playlistId": uploads, "maxResults": 50}
+            if page:
+                params["pageToken"] = page
+            r = self.get("playlistItems", params)
+            ids += [i["contentDetails"]["videoId"] for i in r.get("items", [])]
+            page = r.get("nextPageToken", "")
+            if not page:
+                break
+        videos = []
+        for k in range(0, len(ids), 50):
+            r = self.get("videos", {"part": "snippet,status,statistics,contentDetails", "id": ",".join(ids[k:k + 50])})
+            for v in r.get("items", []):
+                videos.append(video_entry(v))
+        videos.sort(key=lambda v: v.get("published") or "", reverse=True)
+        stats = me.get("statistics") or {}
+        return {"channel_id": me["id"], "title": me["snippet"]["title"], "subscribers": int(stats.get("subscriberCount", 0) or 0),
+                "views": int(stats.get("viewCount", 0) or 0), "count": len(videos), "videos": videos}
+
+    def video(self, video_id: str) -> dict | None:
+        r = self.get("videos", {"part": "snippet,status,statistics,contentDetails", "id": video_id})
+        return video_entry(r["items"][0]) if r.get("items") else None
+
+    def update_video(self, video_id: str, title: str | None = None, description: str | None = None,
+                     privacy: str | None = None) -> None:
+        """Change a video's title, description or privacy (the rest of its details kept as they are)."""
+        cur = self.get("videos", {"part": "snippet,status", "id": video_id}).get("items") or []
+        if not cur:
+            raise YouTubeError("this video is not on the channel any more")
+        v = cur[0]
+        if title is not None or description is not None:
+            sn = v["snippet"]
+            body = {"id": video_id, "snippet": {"title": (title if title is not None else sn["title"])[:100],
+                                                "description": (description if description is not None else sn.get("description", ""))[:5000],
+                                                "categoryId": sn.get("categoryId", "22"), "tags": sn.get("tags", []),
+                                                **({"defaultLanguage": sn["defaultLanguage"]} if sn.get("defaultLanguage") else {}),
+                                                **({"defaultAudioLanguage": sn["defaultAudioLanguage"]} if sn.get("defaultAudioLanguage") else {})}}
+            self.send("PUT", "videos", {"part": "snippet"}, body)
+        if privacy:
+            st = {k: v["status"][k] for k in ("privacyStatus", "embeddable", "license", "publicStatsViewable",
+                                              "selfDeclaredMadeForKids") if k in v["status"]}
+            st["privacyStatus"] = privacy
+            if privacy != "private":
+                st.pop("publishAt", None)  # showing it now cancels a planned time
+            self.send("PUT", "videos", {"part": "status"}, {"id": video_id, "status": st})
 
     def add_captions(self, video_id: str, srt: Path, language: str = "ta", name: str = "தமிழ்") -> None:
         boundary = uuid.uuid4().hex
