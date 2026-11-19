@@ -57,7 +57,7 @@ from analyse import analyse
 from common import ROOT, ffmpeg
 from link import Link, now, open_link
 
-VERSION = "1.6"
+VERSION = "1.7"
 HOME = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "MerryFarmsWorker"
 CONFIG = HOME / "config.json"
 HEARTBEAT = 20
@@ -329,9 +329,11 @@ def sync_channels(link: Link) -> list[dict]:
     return channels.load()
 
 
-def yt_title(edit: dict, info: dict, kind: str) -> str:
-    """'தமிழ் தலைப்பு | English title · நாள் 10' within YouTube's 100 characters."""
-    t = edit.get("title") or {}
+def yt_title(edit: dict, info: dict, kind: str, ch: str = "") -> str:
+    """'தமிழ் தலைப்பு | English title · நாள் 10' within YouTube's 100 characters (the channel's own title, if it has
+    one)."""
+    import make_video
+    t = make_video.title_for(edit, ch) if ch else (edit.get("title") or {})
     parts = [x for x in ((t.get("ta") or "").strip(), (t.get("en") or info.get("name", "")).strip()) if x]
     title = " | ".join(parts) or info.get("name", "Merry Farms")
     if edit.get("day"):
@@ -344,7 +346,8 @@ def yt_title(edit: dict, info: dict, kind: str) -> str:
 def yt_description(edit: dict, info: dict, ch: str) -> str:
     d = ((edit.get("description") or {}).get(ch) or "").strip()
     if not d:
-        t = edit.get("title") or {}
+        import make_video
+        t = make_video.title_for(edit, ch)
         d = "\n".join(x for x in (t.get("ta"), t.get("en") or info.get("name"), info.get("context")) if x)
     foot = FOOTER.format(year=time.strftime("%Y"))
     return d if foot in d else f"{d}\n\n{foot}"
@@ -416,6 +419,9 @@ def do_publish(link: Link, job: dict, cfg: dict, progress) -> str:
         when = schedule.get(ch)
         if not when:
             continue
+        if not approved_for(info, ch):
+            skipped.append(f"{youtube.CHANNELS[ch]} not approved yet (Upload list → Approve)")
+            continue
         if ch not in ready:
             skipped.append(f"{youtube.CHANNELS[ch]} not connected on {cfg['name']}")
             continue
@@ -429,7 +435,7 @@ def do_publish(link: Link, job: dict, cfg: dict, progress) -> str:
             if not video.exists() or (uploads.get(ch) or {}).get(kind, {}).get("id"):
                 continue
             progress(f"{youtube.CHANNELS[ch]}: sending the {'Short' if kind == 'short' else 'video'}")
-            snippet = {"title": yt_title(edit, info, kind), "description": yt_description(edit, info, ch),
+            snippet = {"title": yt_title(edit, info, kind, ch), "description": yt_description(edit, info, ch),
                        "tags": edit.get("tags") or [], "categoryId": settings.get("category", "15"),
                        "defaultLanguage": "ta", "defaultAudioLanguage": "ta"}
             status = {"privacyStatus": "private" if later else "public", "selfDeclaredMadeForKids": False}
@@ -502,6 +508,19 @@ def do_remove(link: Link, job: dict, cfg: dict, progress) -> str:
     return f"{n} video(s) deleted from YouTube"
 
 
+def approved_for(info: dict, ch: str) -> bool:
+    """Approved for this channel in the Upload list (videos made before per-channel approval: always)."""
+    return "approved" not in info or ch in (info.get("approved") or {})
+
+
+def still_to_send(info: dict) -> list[str]:
+    """Channels with a time, approved, and not yet on YouTube."""
+    ups = info.get("uploads") or {}
+    return [ch for ch, at in (info.get("schedule") or {}).items()
+            if at and approved_for(info, ch) and not (ups.get(ch) or {}).get("long", {}).get("id")
+            and not (ups.get(ch) or {}).get("short", {}).get("id")]
+
+
 def auto_publish(link: Link, cfg: dict) -> None:
     if may_publish(link):
         return
@@ -516,8 +535,8 @@ def auto_publish(link: Link, cfg: dict) -> None:
         return
     jobs = link.jobs()
     for e in episodes(link):
-        if e.get("status") != "ready" or not any((e.get("schedule") or {}).values()):
-            continue
+        if e.get("status") not in ("ready", "uploaded") or not still_to_send(e):
+            continue  # one channel can go out long after another
         if not link.read_json(f"episodes/{e['id']}/final.json"):
             continue
         if any(j["episode"] == e["id"] and j["type"] == "publish" and j["state"] in ("queued", "running", "failed") for j in jobs):

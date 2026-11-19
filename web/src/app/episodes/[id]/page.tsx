@@ -64,11 +64,11 @@ function Video() {
       }
     }
     setBusy(true)
-    await link.writeJson(`${base}/episode.json`, { ...info, status: s, ...(s === "ready" ? { ready_at: now() } : {}) })
+    await link.writeJson(`${base}/episode.json`, { ...info, status: s, ...(s === "ready" ? { ready_at: now(), approved: info.approved ?? {} } : {}) })
     if (s === "ready" && !final) await newJob(link, id, "build", { final: "1" }) // full quality, made once
     await reloadInfo()
     setBusy(false)
-    toast(t(s === "ready" ? "In the upload list; the laptop is making the full quality" : "Back to editing"))
+    toast(t(s === "ready" ? "In the upload list: approve it there for each channel; the laptop is making the full quality" : "Back to editing"))
   }
   const rebuild = async () => {
     setBusy(true)

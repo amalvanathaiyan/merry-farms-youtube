@@ -653,13 +653,13 @@ NORM_A = "aresample=48000,aformat=channel_layouts=stereo"
 
 
 def build_long(body: Path, ch: dict, out: Path, crisp: bool = True, hook: Path | None = None,
-               work: Path | None = None) -> None:
+               work: Path | None = None, opening: bool = True, ending: bool = True) -> None:
     """[Hook: the best 2.5 s, so viewers stay] + opening + body + ending (fading in), joined by copying finished
     pieces. Crisp: finished at 1440p, so YouTube serves it with its sharper codec (VP9)."""
     w, h = final_size("long", crisp)
     anim = ch["dir"] / "animations"
-    parts = ([hook] if hook else []) + ([cached(ch["dir"], "opening", w, h)] if (anim / "opening.mp4").exists() else []) + \
-        [body] + ([cached(ch["dir"], "ending", w, h, True)] if (anim / "ending.mp4").exists() else [])
+    parts = ([hook] if hook else []) + ([cached(ch["dir"], "opening", w, h)] if opening and (anim / "opening.mp4").exists() else []) + \
+        [body] + ([cached(ch["dir"], "ending", w, h, True)] if ending and (anim / "ending.mp4").exists() else [])
     join(parts, out, work or out.parent)
 
 
@@ -688,11 +688,12 @@ def with_logo(body: Path, ch: dict, key: str, kind: str, crisp: bool, work: Path
     return out
 
 
-def build_short(body: Path, ch: dict, out: Path, crisp: bool = True, work: Path | None = None) -> None:
-    """Body + the channel's 1 s badge (when it exists), joined by copying."""
+def build_short(body: Path, ch: dict, out: Path, crisp: bool = True, work: Path | None = None,
+                badge_on: bool = True) -> None:
+    """Body + the channel's 1 s badge (when it exists and is switched on), joined by copying."""
     badge = ch["dir"] / "animations" / "short-badge.mp4"
     w, h = final_size("short", crisp)
-    parts = [body] + ([cached(ch["dir"], "short-badge", w, h)] if badge.exists() else [])
+    parts = [body] + ([cached(ch["dir"], "short-badge", w, h)] if badge_on and badge.exists() else [])
     join(parts, out, work or out.parent)
 
 
@@ -713,6 +714,18 @@ html, body {{ margin: 0; width: 1280px; height: 720px; overflow: hidden; font-fa
 <div class="text"><span class="ta">{ta}</span><br><span class="en">{en}</span></div>
 {day}
 </body></html>"""
+
+
+def title_for(edit: dict, ch: str) -> dict:
+    """The video's titles on one channel: its own (edit["channel"][ch]["title"]), else the shared ones."""
+    own = ((edit.get("channel") or {}).get(ch) or {}).get("title") or {}
+    shared = edit.get("title") or {}
+    return {k: (own.get(k) or "").strip() or shared.get(k, "") for k in ("ta", "en")}
+
+
+def bumper_on(edit: dict, which: str) -> bool:
+    """The channel's opening, ending or Shorts badge in this video (edit["bumpers"], all on unless switched off)."""
+    return (edit.get("bumpers") or {}).get(which, True) is not False
 
 
 def thumb_moments(edit: dict) -> list[tuple[Path, float]]:
@@ -830,7 +843,7 @@ def main() -> None:
         if kind == "long":
             first_ch = next(iter(CHANNELS.values()))
             op = first_ch["dir"] / "animations" / "opening.mp4"
-            lead = (duration(hook) if hook else 0) + (duration(op) if op.exists() else 0)
+            lead = (duration(hook) if hook else 0) + (duration(op) if op.exists() and bumper_on(edit, "opening") else 0)
             marks = chapters(edit, starts, lead, duration(body))
             (out_dir / "chapters.json").write_text(json.dumps(marks, ensure_ascii=False, indent=1), encoding="utf-8")
             written.append(out_dir / "chapters.json")
@@ -850,20 +863,21 @@ def main() -> None:
             out = out_dir / (f"{key}-{kind}-preview.mp4" if DRAFT else f"{key}-{kind}.mp4")
             mine = with_logo(body, ch, key, kind, crisp, work, edit.get("logo"))  # the channel's own logo, if chosen
             if kind == "long":
-                build_long(mine, ch, out, crisp, hook, work)
+                build_long(mine, ch, out, crisp, hook, work, bumper_on(edit, "opening"), bumper_on(edit, "ending"))
             else:
-                build_short(mine, ch, out, crisp, work)
+                build_short(mine, ch, out, crisp, work, bumper_on(edit, "badge"))
             written.append(out)
             if a.preview and not DRAFT:
                 p = out_dir / f"{key}-{kind}-preview.mp4"
                 preview(out, p)
                 written.append(p)
         if kind == "long":
-            choice = int((edit.get("thumbnail") or {}).get("choice", 1))
+            shared_choice = int((edit.get("thumbnail") or {}).get("choice", 1))
             for n, moment in enumerate(thumb_moments(edit), 1):
                 for key in CHANNELS:
-                    png = build_thumbnail(moment, edit.get("title", {}), key, out_dir, work, n, day)
+                    png = build_thumbnail(moment, title_for(edit, key), key, out_dir, work, n, day)
                     written.append(png)
+                    choice = int(((edit.get("channel") or {}).get(key) or {}).get("thumbnail") or shared_choice)
                     if n == choice:  # the chosen one is also saved as <channel>-thumbnail.png for uploading
                         chosen = out_dir / f"{key}-thumbnail.png"
                         shutil.copyfile(png, chosen)

@@ -12,10 +12,12 @@ import { useT } from "@/lib/i18n"
 import { useChannels } from "@/lib/channels"
 import { trackName, useMusic } from "@/lib/music"
 import { describe, footer, tagsFor, type Chapter } from "@/lib/packaging"
+import { newJob } from "@/lib/link"
 import type { Build, Edit, EpisodeInfo } from "@/lib/types"
 
-type Fields = Pick<Edit, "title" | "description" | "tags" | "day" | "hook" | "strap" | "thumbnail" | "music">
-const KEYS: (keyof Fields)[] = ["title", "description", "tags", "day", "hook", "strap", "thumbnail", "music"]
+type Fields = Pick<Edit, "title" | "description" | "tags" | "day" | "hook" | "strap" | "thumbnail" | "music" | "channel" | "bumpers">
+const KEYS: (keyof Fields)[] = ["title", "description", "tags", "day", "hook", "strap", "thumbnail", "music", "channel", "bumpers"]
+interface Art { channels: Record<string, Record<string, { file: string }>> }
 
 export function DetailsCard({ id }: { id: string }) {
   const { t } = useT()
@@ -30,6 +32,7 @@ export function DetailsCard({ id }: { id: string }) {
   const [allChannels] = useChannels()
   const [tracks] = useMusic()
   const [credits] = useJson<Record<string, { credit?: string }>>("music-credits.json")
+  const [art] = useJson<Art>("art.json")
   const [busy, setBusy] = useState(false)
   const d: Fields = draft ?? Object.fromEntries(KEYS.map((k) => [k, saved?.[k]])) as Fields
   const set = (patch: Partial<Fields>) => setDraft({ ...d, ...patch })
@@ -65,11 +68,36 @@ export function DetailsCard({ id }: { id: string }) {
         </div>
       </Card>
 
-      {!isShortOnly && (
-        <Card title="Thumbnail">
-          <Thumbs id={id} build={build} chosen={d.thumbnail?.choice ?? 1} onChoose={(n) => set({ thumbnail: { ...d.thumbnail, choice: n } })} />
-        </Card>
-      )}
+      {mine.map((c) => {
+        const own = d.channel?.[c.id] ?? {}
+        const setOwn = (patch: NonNullable<Edit["channel"]>[string]) => set({ channel: { ...d.channel, [c.id]: { ...own, ...patch } } })
+        return (
+          <Card key={c.id} title={`${t("On")} ${c.name}`}>
+            <p className="text-sm text-muted"><T>{"Its own title and thumbnail on this channel. Empty: the titles above."}</T></p>
+            <Field label="Title in Tamil" value={own.title?.ta ?? ""} placeholder={d.title?.ta} onChange={(v) => setOwn({ title: { ...own.title, ta: v || undefined } })} />
+            <Field label="Title in English" value={own.title?.en ?? ""} placeholder={d.title?.en} onChange={(v) => setOwn({ title: { ...own.title, en: v || undefined } })} />
+            {!isShortOnly && (
+              <div className="mt-3">
+                <span className="text-sm font-semibold"><T>{"Thumbnail"}</T></span>
+                <Thumbs id={id} build={build} channel={c.id} chosen={own.thumbnail ?? d.thumbnail?.choice ?? 1} onChoose={(n) => setOwn({ thumbnail: n })} />
+              </div>
+            )}
+          </Card>
+        )
+      })}
+
+      <Card title="Opening and ending">
+        <p className="text-sm text-muted"><T>{"Each channel's own, from its art (More → Art studio). Switch off for this video if it does not fit."}</T></p>
+        {([["opening", "Opening (long video, after the best moment)"], ["ending", "Ending (long video)"], ["badge", "Badge at the end of the Short"]] as const).map(([k, label]) => (
+          <label key={k} className="mt-2 flex min-h-10 cursor-pointer items-center gap-3">
+            <input type="checkbox" checked={d.bumpers?.[k] !== false} onChange={(e) => set({ bumpers: { ...d.bumpers, [k]: e.target.checked } })} className="size-6 shrink-0" />
+            <span className="font-semibold">{t(label)}</span>
+          </label>
+        ))}
+        <div className="mt-3 grid gap-3 sm:grid-cols-2">
+          {mine.map((c) => <Bumpers key={c.id} name={c.name} files={art?.channels?.[c.folder ?? ""] ?? null} />)}
+        </div>
+      </Card>
 
       {!isShortOnly && (
         <Card title="Start of the long video">
@@ -124,6 +152,10 @@ export function DetailsCard({ id }: { id: string }) {
           setBusy(true)
           const latest = (await link.readJson<Edit>(name)) ?? {}
           await link.writeJson(name, { ...latest, ...draft })
+          if (info?.status === "ready" || info?.status === "uploaded") {
+            await newJob(link, id, "build", { final: "1" }) // the full quality follows the new titles, thumbnail and opening
+            toast(t("Saved: the laptop makes the full quality again with these details"), "info")
+          }
           await reload()
           setDraft(null)
           setBusy(false)
@@ -131,16 +163,45 @@ export function DetailsCard({ id }: { id: string }) {
         }}><T>{"Save details"}</T></Button>
         {draft && <><span className="text-sm font-semibold text-amber-700">not saved</span><Button kind="ghost" onClick={() => setDraft(null)}><T>{"Undo"}</T></Button></>}
       </div>
-      <p className="text-xs text-muted"><T>{"Titles, day, strap, music and the chosen thumbnail show in the next build (Edit → Rebuild)."}</T></p>
+      <p className="text-xs text-muted"><T>{"Titles, day, strap, music, the chosen thumbnails and the opening and ending show in the next build (Edit → Rebuild)."}</T></p>
     </>
   )
 }
 
-function Thumbs({ id, build, chosen, onChoose }: { id: string; build: Build | null; chosen: number; onChoose: (n: number) => void }) {
+/** A channel's opening, ending and Short badge as they are now, to watch. */
+function Bumpers({ name, files }: { name: string; files: Record<string, { file: string }> | null }) {
   const link = useLink()
   const [urls, setUrls] = useState<Record<string, string>>({})
-  const first = (build?.files ?? []).find((f) => /-thumbnail-1\.png$/.test(f))?.replace(/-thumbnail-1\.png$/, "")
-  const files = (build?.files ?? []).filter((f) => first && f.startsWith(`${first}-thumbnail-`) && /-\d\.png$/.test(f))
+  const keys = ["opening.mp4", "ending.mp4", "short-badge.mp4"].filter((k) => files?.[k])
+  useEffect(() => {
+    ;(async () => {
+      const out: Record<string, string> = {}
+      for (const k of keys) out[k] = await link.fileUrl(files![k].file)
+      setUrls(out)
+    })()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [link, keys.join()])
+  return (
+    <div className="rounded-xl bg-cream p-2 text-sm">
+      <b>{name}</b>
+      {!keys.length ? <p className="text-muted"><T>{"No opening or ending yet: its videos are made without them."}</T></p> : (
+        <div className="mt-1 grid grid-cols-3 gap-1.5">
+          {keys.map((k) => (
+            <figure key={k} className="flex flex-col gap-0.5">
+              {urls[k] ? <video src={urls[k]} controls muted playsInline preload="metadata" className="aspect-video w-full rounded-lg bg-black object-contain" /> : <div className="aspect-video rounded-lg bg-slate-200" />}
+              <figcaption className="text-center text-xs text-muted">{k === "opening.mp4" ? "Opening" : k === "ending.mp4" ? "Ending" : "Short badge"}</figcaption>
+            </figure>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
+function Thumbs({ id, build, channel, chosen, onChoose }: { id: string; build: Build | null; channel: string; chosen: number; onChoose: (n: number) => void }) {
+  const link = useLink()
+  const [urls, setUrls] = useState<Record<string, string>>({})
+  const files = (build?.files ?? []).filter((f) => f.startsWith(`${channel}-thumbnail-`) && /-\d\.png$/.test(f))
   useEffect(() => {
     ;(async () => {
       const out: Record<string, string> = {}
@@ -169,11 +230,11 @@ function Thumbs({ id, build, chosen, onChoose }: { id: string; build: Build | nu
   )
 }
 
-function Field({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
+function Field({ label, value, onChange, placeholder }: { label: string; value: string; onChange: (v: string) => void; placeholder?: string }) {
   return (
     <label className="mt-2 block">
       <span className="text-sm font-semibold">{label}</span>
-      <input value={value} onChange={(e) => onChange(e.target.value)} className="mt-1 w-full rounded-xl border border-line px-3 py-2" />
+      <input value={value} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} className="mt-1 w-full rounded-xl border border-line px-3 py-2 placeholder:text-slate-400" />
     </label>
   )
 }

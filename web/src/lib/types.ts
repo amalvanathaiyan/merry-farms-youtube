@@ -114,6 +114,10 @@ export interface Edit {
   request?: string // the Claude suggestion this edit came from
   crisp?: boolean
   description?: Record<string, string> // per channel id
+  /** What differs per channel: its own title (on YouTube and its thumbnail) and its own thumbnail choice (1-3). */
+  channel?: Record<string, { title?: { ta?: string; en?: string }; thumbnail?: number }>
+  /** The channel's opening, ending (long video) and badge (Short): all on unless switched off. */
+  bumpers?: { opening?: boolean; ending?: boolean; badge?: boolean }
   tags?: string[]
   /** Background music from the shared library (link music/<track>), quieter under the voice. */
   music?: { track?: string; volume?: number }
@@ -144,6 +148,8 @@ export interface EpisodeInfo {
   schedule?: Record<string, string | undefined> // per channel id
   /** The channels this video is for (empty: all). */
   channels?: string[]
+  /** Approved for upload, per channel (Upload list). Missing on videos made before: every channel counts as approved. */
+  approved?: Record<string, { at: string; by?: string }>
   /** What is on YouTube, per channel and kind (written by the laptop's publish job). */
   uploads?: Record<string, Record<string, { id: string; url: string; at: string; publish_at?: string | null; privacy?: string; warnings?: string[] }>>
 }
