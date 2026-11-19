@@ -57,7 +57,7 @@ from analyse import analyse
 from common import ROOT, ffmpeg
 from link import Link, now, open_link
 
-VERSION = "2.6"
+VERSION = "2.7"
 HOME = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "MerryFarmsWorker"
 CONFIG = HOME / "config.json"
 HEARTBEAT = 20
@@ -617,6 +617,41 @@ def do_captions(link: Link, job: dict, cfg: dict, progress) -> str:
     return f"{n} spoken line(s) written down" if n else "no speech heard in the pieces"
 
 
+class ClipsGone(RuntimeError):
+    pass
+
+
+def leave_out_missing(link: Link, edit: dict, cfg: dict, progress) -> tuple[dict, list[str]]:
+    """Clips moved, renamed or deleted in Google Drive since the video was made: their pieces are left out of this
+    build (the saved edit is not changed: the app offers to take them out for good), and the clip list is refreshed
+    so the app shows them as gone. Only when nothing is left does the build stop, with a plain message."""
+    def there(src: str) -> bool:
+        try:
+            return not src.startswith("drive:") or clips.resolve(src).exists()
+        except Exception:
+            return False
+    missing = sorted({seg["src"] for k in ("long", "short") for seg in (edit.get(k) or {}).get("segments", [])
+                      if not there(seg.get("src", ""))})
+    if not missing:
+        return edit, []
+    progress(f"{len(missing)} clip(s) are no longer in Google Drive: building without them")
+    try:
+        do_scan(link, None, cfg)  # the app's clip list follows Drive at once
+    except Exception as e:
+        log("clip list refresh failed:", e)
+    edit = dict(edit)
+    for k in ("long", "short"):
+        if edit.get(k):
+            edit[k] = {**edit[k], "segments": [s for s in edit[k].get("segments", []) if s.get("src") not in missing]}
+            if not edit[k]["segments"]:
+                edit.pop(k)
+    if not (edit.get("long") or edit.get("short")):
+        names = ", ".join(m.split("/", 1)[-1] for m in missing[:3]) + (" …" if len(missing) > 3 else "")
+        raise ClipsGone(f"None of this video's clips are in Google Drive any more ({names}): they were moved, renamed "
+                        "or deleted there. Add other clips to this video in the editor, or delete the video.")
+    return edit, missing
+
+
 def do_build(link: Link, job: dict, cfg: dict, progress) -> str:
     ep = job["episode"]
     local = HOME / "episodes" / ep
@@ -631,6 +666,9 @@ def do_build(link: Link, job: dict, cfg: dict, progress) -> str:
                     new[k] = edit[k]
         edit = new
         link.write_json(f"episodes/{ep}/edit.json", edit)
+    edit, missing = leave_out_missing(link, edit, cfg, progress)
+    gone = (f"; left out {len(missing)} clip(s) no longer in Google Drive: "
+            + ", ".join(m.split("/", 1)[-1] for m in missing[:3]) + (" …" if len(missing) > 3 else "")) if missing else ""
     import captions
     final = bool(job.get("params", {}).get("final"))
     listen_after = False
@@ -685,13 +723,6 @@ def do_build(link: Link, job: dict, cfg: dict, progress) -> str:
     mark = (settings.get("copyright") or {}).get("mark")
     edit.setdefault("copyright", mark if mark is not None else f"© {time.strftime('%Y')} Merry Frames")
     edit["captions"] = captions.options(settings)  # for make_video: which subtitles, burned in where
-    missing = sorted({seg["src"] for k in ("long", "short") for seg in (edit.get(k) or {}).get("segments", [])
-                      if seg.get("src", "").startswith("drive:") and not clips.resolve(seg["src"]).exists()})
-    if missing:  # say it plainly: a clip was moved, renamed or deleted in Google Drive
-        names = ", ".join(m.split("/", 1)[-1] for m in missing[:4]) + (" …" if len(missing) > 4 else "")
-        raise RuntimeError(f"{len(missing)} clip(s) are no longer in the Drive folder ({names}): they were moved, renamed "
-                           "or deleted in Google Drive. Restore them from drive.google.com → Trash (kept 30 days), "
-                           "or take them out of this video and add other clips.")
     local.mkdir(parents=True, exist_ok=True)
     (local / "edit.json").write_text(json.dumps(edit, ensure_ascii=False, indent=1), encoding="utf-8")
     # a quick 720p draft for checking in the app; the full quality (1440p, steadying …) only for final=1
@@ -715,7 +746,7 @@ def do_build(link: Link, job: dict, cfg: dict, progress) -> str:
         link.write_json(f"episodes/{ep}/final.json", {
             "built": now(), "laptop": cfg["name"], "folder": str(out), "files": files, "from_version": old.get("version"),
             "sizes": {f: (out / f).stat().st_size for f in files}})
-        return f"full quality ready on {cfg['name']} ({len(files)} videos)"
+        return f"full quality ready on {cfg['name']} ({len(files)} videos){gone}"
     progress("sending the draft to the app")
     shared = sorted(p for p in out.iterdir()
                     if p.name.endswith("-preview.mp4") or p.suffix in (".srt", ".png"))
@@ -725,7 +756,7 @@ def do_build(link: Link, job: dict, cfg: dict, progress) -> str:
     link.write_json(f"episodes/{ep}/chapters.json",
                     json.loads(chapters.read_text(encoding="utf-8")) if chapters.exists() else [])
     build = {"version": old.get("version", 0) + 1, "built": now(), "laptop": cfg["name"], "job": job["id"],
-             "files": [p.name for p in shared], "draft": True}
+             "files": [p.name for p in shared], "draft": True, **({"missing": missing} if missing else {})}
     link.write_json(f"episodes/{ep}/build.json", build)
     link.delete(f"episodes/{ep}/final.json")  # an older full-quality version no longer matches this edit
     try:
@@ -737,7 +768,7 @@ def do_build(link: Link, job: dict, cfg: dict, progress) -> str:
         newer = [j for j in link.jobs() if j.get("episode") == ep and j.get("type") == "captions" and j.get("state") in ("queued", "running")]
         if not newer:
             link.new_job(ep, "captions")
-    return f"draft {build['version']} ready ({len(shared)} files)" + (f"; {n} thing(s) to check" if n else "") +         ("; writing down what is said next" if listen_after else "")
+    return f"draft {build['version']} ready ({len(shared)} files)" + gone + (f"; {n} thing(s) to check" if n else "") +         ("; writing down what is said next" if listen_after else "")
 
 
 def write_review(link: Link, ep: str, edit: dict, videos: list[Path], progress, flags_extra: list[dict] | None = None,

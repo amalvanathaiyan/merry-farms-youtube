@@ -7,6 +7,7 @@ import { ClaudeCard } from "@/components/episode/claude"
 import { DetailsCard } from "@/components/episode/details"
 import { EditorCard } from "@/components/episode/editor"
 import { AiBadge } from "@/components/episode/ai-badge"
+import { MissingClips } from "@/components/episode/missing-clips"
 import { MoreShortsCard } from "@/components/episode/more-shorts"
 import { PreviewCard } from "@/components/episode/preview"
 import { TranslateCard } from "@/components/episode/translate"
@@ -112,6 +113,7 @@ function Video() {
         </ol>
       </SectionHeader>
 
+      <MissingClips id={id} />
       {tab === "watch" && <><PreviewCard id={id} status={status} /><ReviewCard id={id} />{hasLong && <MoreShortsCard id={id} jobs={jobs} />}</>}
       {tab === "edit" && (
         <>
