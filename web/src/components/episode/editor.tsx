@@ -55,7 +55,7 @@ export function EditorCard({ id, info, analyses, jobs, onRebuild }: {
       {newSuggestion && (
         <div className="mb-4 flex flex-wrap items-center gap-2 rounded-xl bg-violet-50 p-3 text-sm">
           <T>{"Claude wrote a version with voice-over lines."}</T>
-          <Button small kind="secondary" onClick={() => setDraft({ ...edit, long: suggestion.long, short: suggestion.short, request: suggestion.request })}>
+          <Button small kind="secondary" onClick={() => setDraft({ ...edit, long: suggestion.long, short: suggestion.short, request: suggestion.request, lines_from: { by: "claude", mode: suggestion.mode } })}>
             <T>{"Use it"}</T>
           </Button>
         </div>

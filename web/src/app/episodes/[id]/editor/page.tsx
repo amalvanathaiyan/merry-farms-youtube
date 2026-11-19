@@ -200,7 +200,11 @@ export default function EditorPage() {
     if (draft) {
       const latest = (await link.readJson<Edit>(`${base}/edit.json`)) ?? {}
       const mine = withHeard(draft, latest) // words the laptop wrote down while this was being edited are kept
-      await link.writeJson(`${base}/edit.json`, { ...latest, long: mine.long, short: mine.short, mix: mine.mix, logo: mine.logo })
+      const lineSet = (e: Edit) => [...(e.long?.segments ?? []), ...(e.short?.segments ?? [])].map((s) => (s.line ?? "").trim()).join("|")
+      const was = latest.lines_from ?? { by: latest.request ? "claude" as const : "none" as const }
+      const lines_from = lineSet(mine) === lineSet(latest) ? latest.lines_from
+        : was.by === "none" ? { by: "you" as const } : { ...was, changed: true }
+      await link.writeJson(`${base}/edit.json`, { ...latest, long: mine.long, short: mine.short, mix: mine.mix, logo: mine.logo, lines_from })
       await reload()
       setDraft(null)
     }

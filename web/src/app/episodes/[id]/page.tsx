@@ -6,6 +6,7 @@ import { Suspense, useState } from "react"
 import { ClaudeCard } from "@/components/episode/claude"
 import { DetailsCard } from "@/components/episode/details"
 import { EditorCard } from "@/components/episode/editor"
+import { AiBadge } from "@/components/episode/ai-badge"
 import { MoreShortsCard } from "@/components/episode/more-shorts"
 import { PreviewCard } from "@/components/episode/preview"
 import { openFlags, ReviewCard, type Review } from "@/components/episode/review"
@@ -92,6 +93,7 @@ function Video() {
         ]}>
         <span className={`inline-block rounded-full px-2 py-0.5 text-xs font-semibold ${STAGE_STYLE[status.stage]}`}>{t(status.label)}</span>
         <span className="ml-2 text-sm text-muted">{t(status.hint)}</span>
+        <AiBadge id={id} />
         <ol className="mt-3 flex items-center gap-1 text-xs font-semibold">
           {["Build", "Check and edit", "Ready to upload"].map((s, i) => {
             const n = i + 1

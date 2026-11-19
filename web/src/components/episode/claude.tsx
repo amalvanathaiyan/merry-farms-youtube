@@ -2,27 +2,31 @@
 /* "Suggest with Claude": automatic (a laptop asks Claude Code) or manual (copy into claude.ai, paste the answer
  * back). With automatic off, the app asks which. Shows what Claude used for this video (the usage meter). */
 import { useEffect, useState } from "react"
-import { T } from "@/lib/i18n"
+import Link from "next/link"
+import { laptopOn, useLaptops } from "@/components/shell"
+import { T, useT } from "@/lib/i18n"
 import { Button, Card, fmtTokens, StateChip, timeAgo } from "@/components/ui"
-import { useJson, useLink } from "@/lib/app-context"
+import { useJson, useLink, useStudio } from "@/lib/app-context"
 import { newJob, type Job } from "@/lib/link"
 import type { ClaudeEpisode, Settings } from "@/lib/types"
 
 export function ClaudeCard({ id, jobs }: { id: string; jobs: Job[] }) {
   const link = useLink()
+  const { t } = useT()
   const base = `episodes/${id}`
-  const [settings, reloadSettings] = useJson<Settings>("settings.json")
+  const [settings] = useJson<Settings>("settings.json")
   const [meter] = useJson<ClaudeEpisode>(`${base}/claude.json`)
-  const [asking, setAsking] = useState(false)
+  const laptops = useLaptops()
+  const studio = useStudio()
   if (settings?.claude?.ai_off) return null
+  const withClaude = laptops.filter((l) => l.claude && laptopOn(l))
+  const planAllows = !studio || !!studio.plan?.claude
+  const canAuto = planAllows && withClaude.length > 0
 
   const suggestJobs = jobs.filter((j) => j.type === "suggest")
   const last = suggestJobs[suggestJobs.length - 1]
   const active = last && ["queued", "running", "resting", "waiting_for_answer"].includes(last.state)
-  const automatic = !!settings?.claude?.automatic
-
   const run = async (mode: "automatic" | "manual") => {
-    setAsking(false)
     await newJob(link, id, "suggest", { mode })
   }
 
@@ -41,25 +45,20 @@ export function ClaudeCard({ id, jobs }: { id: string; jobs: Job[] }) {
 
       {last?.state === "waiting_for_answer" && last.request && <ManualPack id={id} request={last.request} />}
 
-      {!active && !asking && (
-        <div className="mt-3">
-          <Button kind="secondary" onClick={() => (automatic ? run("automatic") : setAsking(true))}>
-            {last ? "Suggest again" : "Suggest a first edit"}
-          </Button>
-        </div>
-      )}
-      {asking && (
-        <div className="mt-3 space-y-2 rounded-xl bg-violet-50 p-3">
-          <p className="text-sm"><T>{"Automatic Claude is off. How do you want to ask?"}</T></p>
-          <div className="flex flex-wrap gap-2">
-            <Button kind="secondary" onClick={() => run("manual")}><T>{"Do it manually (claude.ai)"}</T></Button>
-            <Button kind="ghost" onClick={async () => {
-              await link.writeJson("settings.json", { ...settings, claude: { ...settings?.claude, automatic: true } })
-              await reloadSettings()
-              run("automatic")
-            }}><T>{"Turn on automatic"}</T></Button>
-            <Button kind="ghost" onClick={() => setAsking(false)}><T>{"Cancel"}</T></Button>
+      {!active && (
+        <div className="mt-3 grid gap-2 sm:grid-cols-2">
+          <div className={`flex flex-col gap-1 rounded-xl border-2 p-3 ${canAuto ? "border-violet-300 bg-violet-50" : "border-line bg-white opacity-80"}`}>
+            <b className="text-sm"><T>{"With your Claude subscription"}</T></b>
+            <span className="text-xs text-muted">{canAuto ? t("Claude Code on {laptop} asks Claude by itself; uses your subscription's allowance.", { laptop: withClaude.map((l) => l.name).join(", ") })
+              : !planAllows ? t("Not in this studio's plan.") : t("No laptop with Claude Code is on. Set it up on the laptop (More → Claude), then it can ask by itself.")}</span>
+            <Button kind="secondary" disabled={!canAuto} onClick={() => run("automatic")}>{t(last ? "Ask Claude again" : "Ask Claude now")}</Button>
           </div>
+          <div className="flex flex-col gap-1 rounded-xl border-2 border-line bg-white p-3">
+            <b className="text-sm"><T>{"Free: copy and paste"}</T></b>
+            <span className="text-xs text-muted"><T>{"You paste a request into claude.ai (the free plan works) and paste the answer back here."}</T></span>
+            <Button kind="ghost" onClick={() => run("manual")}><T>{"Use claude.ai"}</T></Button>
+          </div>
+          <p className="text-xs text-muted sm:col-span-2"><T>{"Without Claude, the voice-over comes from the shooting plan and you can change every line in the editor."}</T> <Link href="/claude" className="font-semibold text-brand"><T>{"Claude settings"}</T></Link></p>
         </div>
       )}
 

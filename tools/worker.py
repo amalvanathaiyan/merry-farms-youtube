@@ -57,7 +57,7 @@ from analyse import analyse
 from common import ROOT, ffmpeg
 from link import Link, now, open_link
 
-VERSION = "2.2"
+VERSION = "2.3"
 HOME = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "MerryFarmsWorker"
 CONFIG = HOME / "config.json"
 HEARTBEAT = 20
@@ -865,18 +865,48 @@ def plain_edit(link: Link, job: dict, progress) -> dict:
     folder = first.split(":", 1)[1].split("/")[0] if ":" in first else ""
     date = f"{folder[:4]}-{folder[4:6]}-{folder[6:8]}" if folder.isdigit() and len(folder) == 8 else ""
     pday = next((d for d in plan.get("days", []) if d.get("day") == info.get("plan_day") or d.get("date") == date or d.get("folder") == folder), None)
+    edit["lines_from"] = {"by": "none"}
     if pday:
         edit["day"] = pday["day"]
         edit["title"]["ta"] = pday.get("title_ta", "")
         lines = [l for l in pday.get("lines", []) if l.strip()]
-        target = long or short
-        for seg, line in zip(target, lines):
-            seg["line"] = line
+        used = 0
+        for target in (long, short):  # each kind tells the day's story from its start, as much as its pieces hold
+            used = max(used, fill_lines(target, lines))
+        if used:
+            edit["lines_from"] = {"by": "plan", "day": pday["day"], "lines": used, "of": len(lines)}
     if long:
         edit["long"] = {"segments": long}
     if short:
         edit["short"] = {"segments": short}
     return edit
+
+
+VOICE_CHARS_PER_S = 12.0  # the Tamil voices read about 12.5 letters a second (measured), a little slack
+LINE_PAUSE = 0.4
+
+
+def line_seconds(line: str) -> float:
+    return len(line.strip()) / VOICE_CHARS_PER_S + LINE_PAUSE
+
+
+def fill_lines(pieces: list[dict], lines: list[str]) -> int:
+    """The plan's lines, in order, shared over the pieces: each piece takes as many as fit its length (the voice may
+    run a little over, never by much); a piece too short for any line stays silent. Returns how many lines were used."""
+    k = 0
+    for seg in pieces:
+        room = float(seg.get("out", 0)) - float(seg.get("in", 0)) - 1.0
+        took, spent = [], 0.0
+        while k < len(lines):
+            need = line_seconds(lines[k])
+            if spent + need <= room or (not took and need <= room * 1.15 and room >= 2.5):
+                took.append(lines[k].strip())
+                spent += need
+                k += 1
+            else:
+                break
+        seg["line"] = " ".join(took)
+    return k
 
 
 def load_analyses(link: Link, job: dict, progress) -> tuple[list[dict], Path, str]:
@@ -1451,7 +1481,7 @@ def do_make_shorts(link: Link, job: dict, cfg: dict, progress) -> str:
             n += 1
         child = f"{ep}-s{n}"
         used = list(dict.fromkeys(p["src"] for p in m["pieces"]))
-        link.write_json(f"episodes/{child}/edit.json", {**{k: edit[k] for k in keep if k in edit},
+        link.write_json(f"episodes/{child}/edit.json", {**{k: edit[k] for k in keep + ("lines_from", "request") if k in edit},
                                                          "short": {"segments": m["pieces"]}, "hook": False})
         link.write_json(f"episodes/{child}/episode.json", {
             "id": child, "name": f"{info.get('name', ep)} · Short {n}", "clips": used, "context": info.get("context", ""),
