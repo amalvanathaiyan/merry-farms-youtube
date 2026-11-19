@@ -70,9 +70,10 @@ export default function YouTubePage() {
         ))}
       </div>
 
-      {!connected.has(ch) ? (
-        <p className="rounded-2xl bg-amber-50 p-3 text-sm text-amber-900"><T>{"This channel is not connected yet."}</T> <Link href="/channels" className="font-semibold underline"><T>{"Connect in Channels"}</T></Link></p>
-      ) : (
+      {!connected.has(ch) && (
+        <p className="rounded-2xl bg-amber-50 p-3 text-sm text-amber-900"><T>{"This channel is not connected on a laptop yet, so it cannot be read or changed."}</T> <Link href="/channels" className="font-semibold underline"><T>{"Connect in Channels"}</T></Link></p>
+      )}
+      {(connected.has(ch) || lib) && (
         <section className="flex flex-wrap items-center gap-3 rounded-2xl border-2 border-line bg-white p-3 text-sm">
           {lib?.title && <div><b className="text-base">{lib.title}</b><div className="text-muted">{num(lib.subscribers ?? 0)} {t("subscribers")} · {num(lib.views ?? 0)} {t("views")} · {lib.count} {t("videos")}</div></div>}
           <span className="ml-auto text-xs text-muted">{lib?.fetched ? `${t("Read")} ${new Date(lib.fetched).toLocaleString()}` : ""}</span>

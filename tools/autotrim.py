@@ -187,12 +187,16 @@ def shorts_from_long(segments: list[dict], analyses: dict[str, dict], count: int
         a = analyses.get(seg["src"])
         sc = scores(a) if a else []
         talk = bool(seg.get("line") or seg.get("rec"))
-        cuts = [t_in] if talk else [t_in + k * 10.0 for k in range(int((t_out - t_in) // 10.0) + 1) if t_in + k * 10.0 < t_out - 0.5]
+        whole = talk and t_out - t_in <= 20  # a short piece with its voice line stays whole (the words fit)
+        cuts = [t_in] if whole else [t_in + k * 10.0 for k in range(int((t_out - t_in) // 10.0) + 1) if t_in + k * 10.0 < t_out - 0.5]
         for i, c_in in enumerate(cuts):
-            c_out = t_out if talk or i == len(cuts) - 1 else min(t_out, c_in + 10.0)
+            c_out = t_out if whole or i == len(cuts) - 1 else min(t_out, c_in + 10.0)
             window = [sc[int(x)] for x in range(int(c_in), int(c_out)) if int(x) < len(sc)]
-            value = (sum(window) / len(window) if window else 0.5) + (0.5 if talk else 0.0)
+            value = (sum(window) / len(window) if window else 0.5) + (0.5 if whole else 0.0)
             piece = {**seg, "in": round(c_in, 2), "out": round(c_out, 2)}
+            if not whole:  # a stretch of a long piece: its voice-over belongs to the whole piece, not to this part
+                for k in ("line", "rec", "voice_src", "line_en", "line_en_from"):
+                    piece.pop(k, None)
             chunks.append((piece, value, at + (c_in - t_in)))
         at += t_out - t_in
     runs = []  # (value, first, last)
@@ -204,8 +208,8 @@ def shorts_from_long(segments: list[dict], analyses: dict[str, dict], count: int
                 break
             total += span
             weighted += chunks[j][1] * span
-            if total >= max(shortest, target * 1.1):  # tightened by about a fifth below
-                runs.append((weighted / total, i, j))
+            if total >= max(shortest, target * 1.1) or (j == len(chunks) - 1 and total >= shortest):
+                runs.append((weighted / total, i, j))  # tightened by about a fifth below; a short video: what there is
                 break
     taken: set[int] = set()
     out = []
