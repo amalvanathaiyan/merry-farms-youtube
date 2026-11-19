@@ -249,7 +249,10 @@ def build_segment(i: int, seg: dict, kind: str, voice: dict, work: Path, crisp: 
         length = max(shown, vd + vlen + VOICE_TAIL)
         inputs += ["-i", str(rec)]
         voice_gain = MIX["recorded"]
-        clean_voice = ",highpass=f=80,afftdn=nf=-25,dynaudnorm=f=200:g=11"  # a phone recording, evened out
+        # a phone recording, cleaned: rumble and hiss off, room noise down, the silence before the first word trimmed
+        # (so the voice starts on time), sharp "s" sounds softened, the level evened
+        clean_voice = (",highpass=f=80,lowpass=f=12000,afftdn=nf=-25,"
+                       "silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.1,deesser,dynaudnorm=f=200:g=11")
         line = line or " "  # mixed like a voice line; its subtitles come from the written line, if any
     elif line:
         mp3, vlen = voice_line(line, voice, work)

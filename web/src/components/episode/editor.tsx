@@ -1,7 +1,7 @@
 "use client"
 /* Edit: the voice, and for the long video and the Short the clip pieces in order, each with its trim and its Tamil
  * voice-over line. Only changes edit.json; "Save and rebuild" asks the laptop for a new version. */
-import { Clapperboard, Volume2 } from "lucide-react"
+import { Clapperboard, Mic, Volume2 } from "lucide-react"
 import { T } from "@/lib/i18n"
 import Link from "next/link"
 import { useState } from "react"
@@ -50,6 +50,9 @@ export function EditorCard({ id, info, analyses, jobs, onRebuild }: {
     <Card title="Edit" right={draft ? <span className="text-sm font-semibold text-amber-700">not saved</span> : null}>
       <Link href={`/episodes/${id}/editor`} className="mb-4 flex min-h-14 items-center justify-center gap-2 rounded-2xl bg-brand px-4 text-lg font-bold text-white hover:bg-brand-dark">
         <Clapperboard className="size-6" aria-hidden /> <T>{"Open the editor"}</T>
+      </Link>
+      <Link href={`/episodes/${id}/record`} className="mb-4 flex min-h-12 items-center justify-center gap-2 rounded-2xl border-2 border-red-300 bg-white px-4 font-bold text-red-700">
+        <Mic className="size-5" aria-hidden /> <T>{"Record the voice-over in my voice"}</T>
       </Link>
       <p className="-mt-2 mb-3 text-sm text-muted"><T>{"The editor plays the real clips: trim by watching, split, reorder, hear each line, add text on screen. Quick changes can also be made below."}</T></p>
       {newSuggestion && (

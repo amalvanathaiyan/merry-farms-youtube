@@ -258,6 +258,10 @@ export default function EditorPage() {
       )}
       {draft && edit.long && !edit.short && <p className="-mt-2 text-center text-xs text-muted"><T>{"Save first, then make the Short."}</T></p>}
 
+      <Link href={`/episodes/${id}/record`} className="flex min-h-11 items-center justify-center gap-2 rounded-2xl border-2 border-red-300 bg-white font-semibold text-red-700">
+        🎙 <T>{"Record all lines in my voice, one after another"}</T>
+      </Link>
+
       <div className="grid grid-cols-2 gap-1 rounded-2xl bg-white p-1" role="tablist">
         {(["whole", "piece"] as const).map((m) => (
           <button key={m} type="button" role="tab" aria-selected={mode === m} onClick={() => setMode(m)}
