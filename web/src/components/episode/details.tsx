@@ -13,6 +13,7 @@ import { useChannels } from "@/lib/channels"
 import { trackName, useMusic } from "@/lib/music"
 import { describe, footer, tagsFor, type Chapter } from "@/lib/packaging"
 import { newJob } from "@/lib/link"
+import { TamilText } from "@/components/tamil-text"
 import type { Build, Edit, EpisodeInfo } from "@/lib/types"
 
 type Fields = Pick<Edit, "title" | "description" | "tags" | "day" | "hook" | "strap" | "thumbnail" | "music" | "channel" | "bumpers">
@@ -58,7 +59,8 @@ export function DetailsCard({ id }: { id: string }) {
     <>
       <Card title="Titles and day">
         <div className="space-y-3">
-          <Field label="Title in Tamil (on the thumbnail)" value={d.title?.ta ?? ""} onChange={(v) => set({ title: { ...d.title, ta: v } })} />
+          <label className="mt-2 block"><span className="text-sm font-semibold">{t("Title in Tamil (on the thumbnail)")}</span>
+            <TamilText value={d.title?.ta ?? ""} onChange={(v) => set({ title: { ...d.title, ta: v } })} className="mt-1" /></label>
           <Field label="Title in English" value={d.title?.en ?? ""} onChange={(v) => set({ title: { ...d.title, en: v } })} />
           <label className="block">
             <span className="text-sm font-semibold"><T>{"Batch day (badge on the thumbnail, \"நாள் 10\")"}</T></span>
@@ -74,7 +76,8 @@ export function DetailsCard({ id }: { id: string }) {
         return (
           <Card key={c.id} title={`${t("On")} ${c.name}`}>
             <p className="text-sm text-muted"><T>{"Its own title and thumbnail on this channel. Empty: the titles above."}</T></p>
-            <Field label="Title in Tamil" value={own.title?.ta ?? ""} placeholder={d.title?.ta} onChange={(v) => setOwn({ title: { ...own.title, ta: v || undefined } })} />
+            <label className="mt-2 block"><span className="text-sm font-semibold">{t("Title in Tamil")}</span>
+              <TamilText value={own.title?.ta ?? ""} placeholder={d.title?.ta} onChange={(v) => setOwn({ title: { ...own.title, ta: v || undefined } })} className="mt-1" /></label>
             <Field label="Title in English" value={own.title?.en ?? ""} placeholder={d.title?.en} onChange={(v) => setOwn({ title: { ...own.title, en: v || undefined } })} />
             {!isShortOnly && (
               <div className="mt-3">

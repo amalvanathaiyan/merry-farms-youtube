@@ -8,6 +8,7 @@ import {
   StepForward, Trash2, Volume2, Undo2, Redo2,
 } from "lucide-react"
 import Link from "next/link"
+import { TamilText } from "@/components/tamil-text"
 import { T, useT } from "@/lib/i18n"
 import { useParams } from "next/navigation"
 import { useEffect, useMemo, useRef, useState } from "react"
@@ -569,9 +570,9 @@ function LineEditor({ id, seg, voice, onPatch }: { id: string; seg: Segment; voi
       </div>
       <label className="block">
         <span className="text-sm font-semibold"><T>{"Voice-over line"}</T> <span className="font-normal text-muted"><T>{"(also the subtitles)"}</T></span></span>
-        <textarea value={seg.line ?? ""} onChange={(e) => onPatch({ line: e.target.value })} rows={3} lang="ta"
-          placeholder={t("Tamil voice-over for this piece (empty: the clip's own sound)")} className="mt-1 w-full rounded-xl border border-line bg-white px-3 py-2" />
       </label>
+      <TamilText value={seg.line ?? ""} onChange={(line) => onPatch({ line })} rows={3} className="-mt-1"
+        placeholder={t("Tamil voice-over for this piece (empty: the clip's own sound)")} />
       <span className="flex flex-wrap items-center justify-between gap-2 text-xs">
         <span className={need > secs + 0.5 ? "text-amber-700" : "text-muted"}>
           {seg.line ? `${words(seg.line)} ${t("words")} ≈ ${need.toFixed(1)} s${need > secs + 0.5 ? ` (${t("longer than the piece")})` : ""}` : ""}

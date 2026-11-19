@@ -9,6 +9,7 @@ import { ArrowLeft, Check, Mic, Play, RotateCcw, SkipForward, Square } from "luc
 import Link from "next/link"
 import { useParams } from "next/navigation"
 import { useEffect, useMemo, useRef, useState } from "react"
+import { TamilText } from "@/components/tamil-text"
 import { useToast } from "@/components/toast"
 import { useJson, useLink } from "@/lib/app-context"
 import { T, useT } from "@/lib/i18n"
@@ -217,7 +218,7 @@ export default function RecordPage() {
             )}
             <details className="mt-2 text-sm">
               <summary className="cursor-pointer font-semibold text-brand"><T>{"Change the words"}</T></summary>
-              <textarea value={text} onChange={(e) => setLine(e.target.value)} rows={3} className="mt-1 w-full rounded-lg border border-line px-2 py-1.5" />
+              <TamilText value={text} onChange={setLine} rows={3} className="mt-1" />
               <span className="text-xs text-muted">{t("About {s} s to say; the piece is {p} s.", { s: (text.trim().length / 12 + 0.4).toFixed(1), p: span.toFixed(1) })}</span>
             </details>
           </div>
