@@ -6,6 +6,7 @@ import { Suspense, useState } from "react"
 import { ClaudeCard } from "@/components/episode/claude"
 import { DetailsCard } from "@/components/episode/details"
 import { EditorCard } from "@/components/episode/editor"
+import { MoreShortsCard } from "@/components/episode/more-shorts"
 import { PreviewCard } from "@/components/episode/preview"
 import { openFlags, ReviewCard, type Review } from "@/components/episode/review"
 import { FileText, PencilLine, Play } from "lucide-react"
@@ -16,7 +17,7 @@ import { useJson, useLink, useWatch } from "@/lib/app-context"
 import { T, useT } from "@/lib/i18n"
 import { episodeJobs, newJob, now, type Job } from "@/lib/link"
 import { STAGE_STYLE, videoStatus } from "@/lib/status"
-import type { Analysis, Build, EpisodeInfo, Final } from "@/lib/types"
+import type { Analysis, Build, Edit, EpisodeInfo, Final } from "@/lib/types"
 
 type Tab = "watch" | "edit" | "details"
 
@@ -35,6 +36,8 @@ function Video() {
   const [final] = useJson<Final>(`${base}/final.json`)
   const [jobs, setJobs] = useState<Job[]>([])
   const [analyses, setAnalyses] = useState<Record<string, Analysis>>({})
+  const [editFile] = useJson<Edit>(`episodes/${id}/edit.json`)
+  const hasLong = !!editFile?.long?.segments?.length
   const [tab, setTab] = useState<Tab>((q.get("tab") as Tab) || "watch")
   const [busy, setBusy] = useState(false)
   const toast = useToast()
@@ -106,7 +109,7 @@ function Video() {
         </ol>
       </SectionHeader>
 
-      {tab === "watch" && <><PreviewCard id={id} status={status} /><ReviewCard id={id} /></>}
+      {tab === "watch" && <><PreviewCard id={id} status={status} /><ReviewCard id={id} />{hasLong && <MoreShortsCard id={id} jobs={jobs} />}</>}
       {tab === "edit" && (
         <>
           <EditorCard id={id} info={info} analyses={analyses} jobs={jobs} onRebuild={rebuild} />

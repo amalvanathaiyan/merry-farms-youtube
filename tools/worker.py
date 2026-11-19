@@ -57,7 +57,7 @@ from analyse import analyse
 from common import ROOT, ffmpeg
 from link import Link, now, open_link
 
-VERSION = "1.7"
+VERSION = "1.8"
 HOME = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "MerryFarmsWorker"
 CONFIG = HOME / "config.json"
 HEARTBEAT = 20
@@ -1392,6 +1392,50 @@ def do_make_short(link: Link, job: dict, cfg: dict, progress) -> str:
     return f"a Short of {len(pieces)} pieces, about {round(total)} s; a draft is being built"
 
 
+def do_make_shorts(link: Link, job: dict, cfg: dict, progress) -> str:
+    """make_shorts [count=3] [target=35]: several Shorts from the long video, each the best moment not used by another
+    (tools/autotrim.shorts_from_long). Each becomes its own short-only video (episodes/<id>-s<n>, "parent": this
+    video), with its own draft, editor, captions, approval per channel and upload."""
+    import autotrim
+    ep = job["episode"]
+    params = job.get("params", {})
+    edit = link.read_json(f"episodes/{ep}/edit.json") or {}
+    info = link.read_json(f"episodes/{ep}/episode.json") or {}
+    if not (edit.get("long") or {}).get("segments"):
+        raise RuntimeError("this video has no long video to make Shorts from")
+    count = max(1, min(8, int(params.get("count", 3))))
+    progress("looking for the liveliest moments")
+    do_analyse(link, {**job, "params": {}}, cfg, progress)
+    found = {}
+    for seg in edit["long"]["segments"]:
+        if seg["src"] not in found and not clips.is_photo(seg["src"]):
+            day, stem = analysis_name(seg["src"])
+            found[seg["src"]] = link.read_json(f"analysis/{day}/{stem}.json")
+    moments = autotrim.shorts_from_long(edit["long"]["segments"], {k: v for k, v in found.items() if v}, count,
+                                        float(params.get("target", 35)))
+    if not moments:
+        raise RuntimeError("no stretch of the video is long enough for a Short (15 s or more)")
+    names = set(link.list("episodes/"))
+    n, made = 0, []
+    keep = ("title", "voice", "crisp", "music", "mix", "description", "tags", "bumpers", "channel", "day", "logo")
+    for m in moments:
+        n += 1
+        while f"episodes/{ep}-s{n}/episode.json" in names:
+            n += 1
+        child = f"{ep}-s{n}"
+        used = list(dict.fromkeys(p["src"] for p in m["pieces"]))
+        link.write_json(f"episodes/{child}/edit.json", {**{k: edit[k] for k in keep if k in edit},
+                                                         "short": {"segments": m["pieces"]}, "hook": False})
+        link.write_json(f"episodes/{child}/episode.json", {
+            "id": child, "name": f"{info.get('name', ep)} · Short {n}", "clips": used, "context": info.get("context", ""),
+            "created": now(), "status": "editing", "channels": info.get("channels") or [], "plan_day": info.get("plan_day"),
+            "parent": ep, "score": m["score"], "moment_at": m["at"]})
+        link.new_job(child, "build")
+        made.append(f"Short {n} (score {m['score']}, from {int(m['at'] // 60)}:{int(m['at'] % 60):02d})")
+    fewer = f" (only {len(made)} moment(s) lively enough)" if len(made) < count else ""
+    return f"{len(made)} Shorts made{fewer}, drafts being built: " + ", ".join(made)
+
+
 def do_music(link: Link, job: dict, cfg: dict, progress) -> str:
     """music remove=<file>: take a track out of the shared library (videos already made keep their sound).
     music fetch=<url> name=<file> credit=<text>: download a free track found in the app (Openverse: CC0 or CC BY)
@@ -1427,7 +1471,7 @@ HANDLERS = {"scan": lambda link, job, cfg, progress: do_scan(link, job, cfg), "b
             "analyse": do_analyse, "suggest": do_suggest, "answer": do_answer, "storage": do_storage, "clear": do_clear,
             "archive": do_archive, "voice": do_voice,
             "publish": do_publish, "unpublish": do_unpublish, "remove": do_remove, "music": do_music, "review": do_review, "youtube": do_youtube, "art": do_art, "transcribe": do_transcribe, "move_files": do_move_files,
-            "backup": do_backup, "make_short": do_make_short,
+            "backup": do_backup, "make_short": do_make_short, "make_shorts": do_make_shorts,
             "captions": do_captions, "usage": do_usage,
             "voice_all": do_voice_all}
 

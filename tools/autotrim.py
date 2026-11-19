@@ -170,3 +170,52 @@ def short_from_long(segments: list[dict], analyses: dict[str, dict], target: flo
         chosen.append((i, piece))
         total += span
     return [piece for _, piece in sorted(chosen, key=lambda x: x[0])]
+
+
+def shorts_from_long(segments: list[dict], analyses: dict[str, dict], count: int = 3, target: float = 35.0,
+                     longest: float = 58.0, shortest: float = 15.0) -> list[dict]:
+    """Several Shorts from one long video, without AI: the video's timeline is cut into stretches of up to 10 s (so one
+    long recording works too), each stretch scored by how lively it is (movement, light, speech; a voice line counts
+    extra). The best runs of neighbouring stretches, 15-58 s, that do not overlap become the Shorts, each tightened
+    like short_from_long. Returns [{"score": 0-100, "pieces": [...], "at": seconds into the long video}], best first."""
+    chunks = []  # (piece, value, start in the long video)
+    at = 0.0
+    for seg in segments:
+        t_in, t_out = float(seg.get("in", 0)), float(seg.get("out", 0))
+        if t_out - t_in <= 0.5:
+            continue
+        a = analyses.get(seg["src"])
+        sc = scores(a) if a else []
+        talk = bool(seg.get("line") or seg.get("rec"))
+        cuts = [t_in] if talk else [t_in + k * 10.0 for k in range(int((t_out - t_in) // 10.0) + 1) if t_in + k * 10.0 < t_out - 0.5]
+        for i, c_in in enumerate(cuts):
+            c_out = t_out if talk or i == len(cuts) - 1 else min(t_out, c_in + 10.0)
+            window = [sc[int(x)] for x in range(int(c_in), int(c_out)) if int(x) < len(sc)]
+            value = (sum(window) / len(window) if window else 0.5) + (0.5 if talk else 0.0)
+            piece = {**seg, "in": round(c_in, 2), "out": round(c_out, 2)}
+            chunks.append((piece, value, at + (c_in - t_in)))
+        at += t_out - t_in
+    runs = []  # (value, first, last)
+    for i in range(len(chunks)):
+        total, weighted = 0.0, 0.0
+        for j in range(i, len(chunks)):
+            span = chunks[j][0]["out"] - chunks[j][0]["in"]
+            if total + span > longest * 1.6:  # tightened later to the Short's length
+                break
+            total += span
+            weighted += chunks[j][1] * span
+            if total >= max(shortest, target * 1.1):  # tightened by about a fifth below
+                runs.append((weighted / total, i, j))
+                break
+    taken: set[int] = set()
+    out = []
+    for value, i, j in sorted(runs, key=lambda r: -r[0]):
+        if len(out) >= count or any(k in taken for k in range(i, j + 1)):
+            continue
+        pieces = short_from_long([c[0] for c in chunks[i:j + 1]], analyses, target, longest)
+        if sum(p["out"] - p["in"] for p in pieces) < shortest:
+            continue
+        taken.update(range(i, j + 1))
+        out.append({"score": min(100, round(value / 1.7 * 100)), "pieces": pieces, "at": round(chunks[i][2], 1)})
+    good = [m for m in out if m["score"] >= 25]  # a dull stretch is not worth a Short just to reach the count
+    return good or out[:1]

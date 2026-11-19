@@ -150,6 +150,10 @@ export interface EpisodeInfo {
   channels?: string[]
   /** Approved for upload, per channel (Upload list). Missing on videos made before: every channel counts as approved. */
   approved?: Record<string, { at: string; by?: string }>
+  /** A Short made from another video (Shorts from this video): that video's id, the moment's score and start. */
+  parent?: string
+  score?: number
+  moment_at?: number
   /** What is on YouTube, per channel and kind (written by the laptop's publish job). */
   uploads?: Record<string, Record<string, { id: string; url: string; at: string; publish_at?: string | null; privacy?: string; warnings?: string[] }>>
 }
