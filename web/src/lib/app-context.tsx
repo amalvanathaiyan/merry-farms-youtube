@@ -115,6 +115,20 @@ export function useLink(): Link {
   return link
 }
 
+/** One call for a burst of changes: waits until changes pause (0.4 s), but never longer than 2 s. */
+function bundled(fn: () => void): [() => void, () => void] {
+  let timer: ReturnType<typeof setTimeout> | null = null
+  let first = 0
+  const fire = () => { timer = null; first = 0; fn() }
+  const call = () => {
+    const now = Date.now()
+    if (!first) first = now
+    if (timer) clearTimeout(timer)
+    timer = setTimeout(fire, now - first > 1600 ? 0 : 400)
+  }
+  return [call, () => { if (timer) clearTimeout(timer) }]
+}
+
 /** Read a shared JSON file and keep it fresh while anything under `watch` (default: the file) changes. */
 export function useJson<T>(name: string | null, watch?: string): [T | null, () => Promise<void>, boolean] {
   const { link } = useApp()
@@ -128,9 +142,11 @@ export function useJson<T>(name: string | null, watch?: string): [T | null, () =
   useEffect(() => {
     if (!link || !name) return
     const first = setTimeout(load, 0) // first read, then on every change
-    const stop = link.watch(watch ?? name, load)
+    const [later, cancel] = bundled(load)
+    const stop = link.watch(watch ?? name, later)
     return () => {
       clearTimeout(first)
+      cancel()
       stop()
     }
   }, [link, name, watch, load])
@@ -143,9 +159,11 @@ export function useWatch(prefix: string, fn: () => void, deps: unknown[] = []) {
   useEffect(() => {
     if (!link) return
     const first = setTimeout(fn, 0)
-    const stop = link.watch(prefix, fn)
+    const [later, cancel] = bundled(fn)
+    const stop = link.watch(prefix, later)
     return () => {
       clearTimeout(first)
+      cancel()
       stop()
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps

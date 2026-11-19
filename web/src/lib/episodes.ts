@@ -3,9 +3,9 @@ import { newJob, now, type Link } from "./link"
 import type { Analysis, ClipInfo, Edit, EpisodeInfo, Segment } from "./types"
 
 export async function listEpisodes(link: Link): Promise<EpisodeInfo[]> {
-  const names = (await link.list("episodes/")).filter((n) => /^episodes\/[^/]+\/episode\.json$/.test(n))
-  const eps = (await Promise.all(names.map((n) => link.readJson<EpisodeInfo>(n)))).filter(Boolean) as EpisodeInfo[]
-  return eps.sort((a, b) => b.created.localeCompare(a.created))
+  const eps = (await link.readAll<EpisodeInfo>("episodes/", "/episode.json"))
+    .filter(([n, e]) => /^episodes\/[^/]+\/episode\.json$/.test(n) && e).map(([, e]) => e)
+  return eps.sort((a, b) => (b.created ?? "").localeCompare(a.created ?? ""))
 }
 
 export function episodeId(name: string, day: string): string {

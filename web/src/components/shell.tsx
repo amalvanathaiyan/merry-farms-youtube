@@ -53,8 +53,7 @@ export function useLaptops(): Laptop[] {
   const link = useLink()
   const [laptops, setLaptops] = useState<Laptop[]>([])
   useWatch("laptops/", async () => {
-    const names = await link.list("laptops/")
-    setLaptops((await Promise.all(names.map((n) => link.readJson<Laptop>(n)))).filter(Boolean) as Laptop[])
+    setLaptops((await link.readAll<Laptop>("laptops/")).map(([, l]) => l).filter(Boolean))
   })
   return laptops
 }

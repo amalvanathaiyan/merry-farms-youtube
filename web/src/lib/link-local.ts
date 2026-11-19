@@ -36,6 +36,10 @@ export const localLink: Link = {
     if (!r.ok) throw new Error(`could not save ${name}: ${r.status}`)
   },
   maxFile: null,
+  async readAll(prefix, contains) {
+    const names = (await localLink.list(prefix)).filter((n) => n.endsWith(".json") && (!contains || n.includes(contains)))
+    return (await Promise.all(names.map(async (n) => [n, await localLink.readJson(n)] as [string, never]))).filter(([, d]) => d != null)
+  },
   async list(prefix) {
     const r = await fetch(`/api/local-list?prefix=${encodeURIComponent(prefix)}`, { cache: "no-store" })
     return r.ok ? r.json() : []

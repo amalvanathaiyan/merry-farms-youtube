@@ -47,6 +47,7 @@ export function prefixLink(base: Link, tenant: string): Link {
     writeText: (name, text) => base.writeText(n(name), text),
     writeFile: (name, file) => base.writeFile(n(name), file),
     list: async (prefix) => (await base.list(n(prefix))).map((x) => x.slice(pre.length)),
+    readAll: async (prefix, contains) => (await base.readAll(n(prefix), contains)).map(([x, d]) => [x.slice(pre.length), d] as [string, never]),
     fileUrl: (name) => base.fileUrl(n(name)),
     watch: (prefix, onChange) => base.watch(n(prefix), onChange),
   }

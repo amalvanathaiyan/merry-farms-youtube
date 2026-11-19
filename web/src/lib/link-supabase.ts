@@ -45,6 +45,13 @@ export const supabaseLink: Link = {
     await supabaseLink.writeJson(name, { file: true, size: file.size })
   },
   maxFile: 50 * 1024 * 1024,
+  async readAll(prefix, contains) {
+    const esc = (s: string) => s.replace(/[\\%_]/g, (c) => `\\${c}`)
+    let q = supabase().from("kv").select("name, data").like("name", `${esc(prefix)}%`)
+    if (contains) q = q.like("name", `%${esc(contains)}%`)
+    const { data } = await q.limit(10000)
+    return (data ?? []).map((r) => [r.name as string, r.data as never])
+  },
   async list(prefix) {
     // LIKE treats _ and % as wildcards; clip names have underscores
     const literal = prefix.replace(/[\\%_]/g, (c) => `\\${c}`)

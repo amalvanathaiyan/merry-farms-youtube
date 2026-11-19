@@ -22,9 +22,12 @@ export function useVideos(): [VideoRow[], boolean] {
   const [rows, setRows] = useState<VideoRow[]>([])
   const [loading, setLoading] = useState(true)
   useWatch("episodes/", async () => {
-    const [eps, jobs] = await Promise.all([listEpisodes(link), allJobs(link)])
-    const builds = await Promise.all(eps.map((e) => link.readJson<Build>(`episodes/${e.id}/build.json`)))
-    const finals = await Promise.all(eps.map((e) => (e.status === "ready" || e.status === "uploaded" ? link.readJson<Final>(`episodes/${e.id}/final.json`) : null)))
+    // four requests in all, however many videos and jobs there are
+    const [eps, jobs, buildList, finalList] = await Promise.all([listEpisodes(link), allJobs(link),
+      link.readAll<Build>("episodes/", "/build.json"), link.readAll<Final>("episodes/", "/final.json")])
+    const buildOf = new Map(buildList), finalOf = new Map(finalList)
+    const builds = eps.map((e) => buildOf.get(`episodes/${e.id}/build.json`) ?? null)
+    const finals = eps.map((e) => (e.status === "ready" || e.status === "uploaded" ? finalOf.get(`episodes/${e.id}/final.json`) ?? null : null))
     setRows(eps.map((info, i) => ({
       info, final: finals[i], status: videoStatus(info, jobs.filter((j: Job) => j.episode === info.id).reverse(), builds[i], finals[i]),
     })))

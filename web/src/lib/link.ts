@@ -16,6 +16,8 @@ export interface Link {
   /** The largest file this link takes (Supabase's free plan: 50 MB), or null for no limit. */
   maxFile: number | null
   list(prefix: string): Promise<string[]>
+  /** Every JSON record under the prefix whose name contains `contains`, in one go: [name, data] pairs. */
+  readAll<T = unknown>(prefix: string, contains?: string): Promise<[string, T][]>
   /** A URL the browser can play or show (video, picture). */
   fileUrl(name: string): Promise<string>
   /** Call back when anything under the prefix changes; returns a stop function. */
@@ -59,13 +61,12 @@ export async function newJob(link: Link, episode: string, type: string, params: 
 }
 
 export async function episodeJobs(link: Link, episode: string): Promise<Job[]> {
-  const names = (await link.list(`episodes/${episode}/jobs/`)).filter((n) => n.endsWith(".json"))
-  const jobs = (await Promise.all(names.map((n) => link.readJson<Job>(n)))).filter(Boolean) as Job[]
+  const jobs = (await link.readAll<Job>(`episodes/${episode}/jobs/`)).filter(([n, j]) => n.endsWith(".json") && j).map(([, j]) => j)
   return jobs.sort((a, b) => (a.created + (a.seq ?? 0)).localeCompare(b.created + (b.seq ?? 0)))
 }
 
 export async function allJobs(link: Link): Promise<Job[]> {
-  const names = (await link.list("episodes/")).filter((n) => n.includes("/jobs/") && n.endsWith(".json"))
-  const jobs = (await Promise.all(names.map((n) => link.readJson<Job>(n)))).filter(Boolean) as Job[]
-  return jobs.sort((a, b) => b.created.localeCompare(a.created))
+  const jobs = (await link.readAll<Job>("episodes/", "/jobs/"))
+    .filter(([n, j]) => n.endsWith(".json") && j && typeof j === "object" && "state" in j).map(([, j]) => j)
+  return jobs.sort((a, b) => (b.created ?? "").localeCompare(a.created ?? ""))
 }
