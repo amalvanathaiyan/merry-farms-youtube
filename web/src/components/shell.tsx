@@ -15,11 +15,12 @@ import { usePrefsSync, savePrefs } from "@/lib/prefs"
 import { MAIN_MENU, menuOf, SECTIONS, type SectionKey } from "@/lib/sections"
 import type { Laptop } from "@/lib/types"
 import { SignIn } from "./sign-in"
+import { StudioNotice } from "./studio-notice"
 
 export function Shell({ children }: { children: React.ReactNode }) {
   const { ready, link, error } = useApp()
   const path = usePathname()
-  if (path?.startsWith("/apply") || path?.startsWith("/privacy")) return <ToastProvider>{children}</ToastProvider> // open to everyone, no sign-in
+  if (path?.startsWith("/apply") || path?.startsWith("/privacy") || path?.startsWith("/signup")) return <ToastProvider>{children}</ToastProvider> // open to everyone, no sign-in
   if (!ready) return <Center><T>Loading…</T></Center>
   if (!link) return <SignIn error={error} />
   return (
@@ -31,7 +32,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
         <div className="mx-auto flex w-full max-w-6xl flex-1 lg:gap-8 lg:px-6">
           <Nav />
           <main className="min-w-0 flex-1 px-4 pt-4 pb-40 lg:px-0 lg:pt-6 lg:pb-12">
-            <div className="mx-auto flex w-full max-w-3xl flex-col gap-4">{children}</div>
+            <div className="mx-auto flex w-full max-w-3xl flex-col gap-4"><StudioNotice />{children}</div>
           </main>
         </div>
       </div>

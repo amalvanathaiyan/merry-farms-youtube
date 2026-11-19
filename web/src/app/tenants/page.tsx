@@ -10,6 +10,7 @@ import { useApp } from "@/lib/app-context"
 import { CHECKS, type Application } from "@/lib/applications"
 import { T, useT } from "@/lib/i18n"
 import type { Link } from "@/lib/link"
+import { makeLogin, MIN_PASSWORD } from "@/lib/auth"
 import { supabase } from "@/lib/link-supabase"
 import { DEFAULT_PLANS, TENANT1, type Plan, type Tenant, type TenantsFile } from "@/lib/tenant"
 
@@ -19,6 +20,7 @@ const STATUS_LABEL: Record<Application["status"], string> = {
 }
 interface Person { email: string; tenant: string; role: "owner" | "editor" | "viewer" }
 interface AuditEntry { at: string; by: string; what: string }
+interface SignUp { id: string; name: string; owner: string; created: string }
 
 async function audit(base: Link, by: string, what: string) {
   const log = (await base.readJson<AuditEntry[]>("audit.json")) ?? []
@@ -37,7 +39,16 @@ export default function TenantsPage() {
 
   const load = useCallback(async () => {
     if (!base) return
-    setFile((await base.readJson<TenantsFile>("tenants.json")) ?? { tenants: [] })
+    let tf = (await base.readJson<TenantsFile>("tenants.json")) ?? { tenants: [] }
+    // studios made on the sign-up page (signups/<id>.json) join the list the first time the portal looks
+    const ups = (await Promise.all((await base.list("signups/")).filter((n) => n.endsWith(".json")).map((n) => base.readJson<SignUp>(n))))
+      .filter((u): u is SignUp => !!u && !tf.tenants.some((x) => x.id === u.id))
+    if (ups.length) {
+      tf = { ...tf, tenants: [...tf.tenants, ...ups.map((u): Tenant => ({ id: u.id, name: u.name, status: "trial", plan: "free", laptops: "portal", owners: [u.owner], created: u.created, signed_up: true }))] }
+      await base.writeJson("tenants.json", tf)
+      await audit(base, "sign-up", `new studio${ups.length > 1 ? "s" : ""}: ${ups.map((u) => `${u.id} (${u.owner})`).join(", ")}`)
+    }
+    setFile(tf)
     const names = (await base.list("applications/")).filter((n) => n.endsWith(".json"))
     const list = (await Promise.all(names.map((n) => base.readJson<Application>(n)))).filter(Boolean) as Application[]
     setApps(list.sort((a, b) => b.created.localeCompare(a.created)))
@@ -49,8 +60,8 @@ export default function TenantsPage() {
   }, [base, local])
   useEffect(() => {
     const first = setTimeout(load, 0)
-    const stop = base ? base.watch("applications/", load) : () => {}
-    return () => { clearTimeout(first); stop() }
+    const stops = base ? [base.watch("applications/", load), base.watch("signups/", load)] : []
+    return () => { clearTimeout(first); stops.forEach((f) => f()) }
   }, [base, load])
 
   if (!base || !portalAdmin) return <p className="text-muted"><T>{"Only the portal's admins can see this page."}</T></p>
@@ -67,8 +78,14 @@ export default function TenantsPage() {
     setFile(next)
     toast(t("Saved"))
   }
-  const addPerson = async (tenant: string, email: string, role: Person["role"]) => {
+  const addPerson = async (tenant: string, email: string, role: Person["role"], password = "") => {
     if (local) { toast(t("People are added on the online app (Supabase)."), "info"); return false }
+    if (password) { // their own login, so they sign in as themselves
+      const made = await makeLogin(email, password)
+      if (made.error) { toast(`${t("Could not make the login")}: ${t(made.error)}`, "problem"); return false }
+      toast(made.existed ? t("{email} already had a login: they sign in with their own password (or Forgot password).", { email })
+        : t("Login made: give {email} this password; they can change it in More → Password and sign-in.", { email }), "info")
+    }
     const { error } = await supabase().from("tenant_members").upsert({ email: email.trim().toLowerCase(), tenant, role })
     if (error) { toast(`${t("Could not add the person")}: ${error.message}. ${t("Has tonight's tenant SQL been run?")}`, "problem"); return false }
     await audit(base, by, `added ${email} to ${tenant} as ${role}`)
@@ -113,17 +130,17 @@ export default function TenantsPage() {
         {file.tenants.map((x) => (
           <TenantCard key={x.id} tenant={x} plans={plans} people={people?.filter((p) => p.tenant === x.id) ?? null}
             onChange={(next) => saveFile({ ...file, tenants: file.tenants.map((y) => (y.id === x.id ? next : y)) }, `changed tenant ${x.id}`)}
-            onAddPerson={(email, role) => addPerson(x.id, email, role)}
+            onAddPerson={(email, role, password) => addPerson(x.id, email, role, password)}
             onRemovePerson={async (email) => {
               const { error } = await supabase().from("tenant_members").delete().eq("tenant", x.id).eq("email", email)
               if (error) toast(error.message, "problem"); else { await audit(base, by, `removed ${email} from ${x.id}`); await load() }
             }}
             onOpen={async () => { await audit(base, by, `opened tenant ${x.id} (support)`); setTenant(x.id); window.location.assign("/") }} />
         ))}
-        <AddTenant plans={plans} taken={[TENANT1, ...file.tenants.map((x) => x.id)]} onAdd={async (tenant, owner) => {
+        <AddTenant plans={plans} taken={[TENANT1, ...file.tenants.map((x) => x.id)]} onAdd={async (tenant, owner, password) => {
           await base.writeJson(`t/${tenant.id}/channels.json`, { channels: [] })
           await saveFile({ ...file, tenants: [...file.tenants, tenant] }, `added tenant ${tenant.id} by hand`)
-          if (owner) await addPerson(tenant.id, owner, "owner")
+          if (owner) await addPerson(tenant.id, owner, "owner", password)
         }} />
       </section>
 
@@ -197,16 +214,17 @@ function AppCard({ a, onSave, onApprove }: { a: Application; onSave: (next: Appl
 
 function TenantCard({ tenant, plans, people, onChange, onAddPerson, onRemovePerson, onOpen }: {
   tenant: Tenant; plans: Plan[]; people: Person[] | null
-  onChange: (t: Tenant) => Promise<void>; onAddPerson: (email: string, role: Person["role"]) => Promise<boolean>
+  onChange: (t: Tenant) => Promise<void>; onAddPerson: (email: string, role: Person["role"], password: string) => Promise<boolean>
   onRemovePerson: (email: string) => Promise<void>; onOpen: () => Promise<void>
 }) {
   const { t } = useT()
   const [email, setEmail] = useState("")
   const [role, setRole] = useState<Person["role"]>("editor")
+  const [password, setPassword] = useState("")
   return (
     <section className="flex flex-col gap-2 rounded-2xl border-2 border-line bg-white p-3 text-sm">
       <div className="flex flex-wrap items-center gap-2">
-        <b className="mr-auto text-base wrap-anywhere">{tenant.name} <span className="font-normal text-muted">({tenant.id})</span></b>
+        <b className="mr-auto text-base wrap-anywhere">{tenant.name} <span className="font-normal text-muted">({tenant.id})</span>{tenant.signed_up && <span className="ml-1 rounded-full bg-sky-100 px-2 py-0.5 text-xs font-semibold text-sky-800">{t("signed up")}</span>}</b>
         <button type="button" onClick={onOpen} className="rounded-lg border-2 border-brand px-2.5 py-1 font-semibold text-brand"><T>{"Open"}</T></button>
       </div>
       <div className="grid grid-cols-3 gap-2">
@@ -222,34 +240,42 @@ function TenantCard({ tenant, plans, people, onChange, onAddPerson, onRemovePers
               <button type="button" aria-label={t("Remove")} onClick={() => onRemovePerson(p.email)} className="p-1 text-red-700"><Trash2 className="size-4" aria-hidden /></button></li>
           ))}</ul>
         )}
-        <form className="mt-1 flex flex-wrap gap-1" onSubmit={async (e) => { e.preventDefault(); if (await onAddPerson(email, role)) setEmail("") }}>
+        <form className="mt-1 flex flex-wrap gap-1" onSubmit={async (e) => { e.preventDefault(); if (await onAddPerson(email, role, password)) { setEmail(""); setPassword("") } }}>
           <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder={t("Email")} className="min-w-0 flex-1 rounded-lg border border-line px-2 py-1" />
           <select value={role} onChange={(e) => setRole(e.target.value as Person["role"])} className="rounded-lg border border-line bg-white px-1">
             {(["owner", "editor", "viewer"] as const).map((r) => <option key={r} value={r}>{t(r)}</option>)}
           </select>
           <button type="submit" className="rounded-lg bg-brand px-2.5 font-semibold text-white"><Plus className="size-4" aria-label={t("Add")} /></button>
+          <input type="text" minLength={MIN_PASSWORD} value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="off"
+            placeholder={t("First password (makes their login)")} className="w-full rounded-lg border border-line px-2 py-1" />
         </form>
       </div>
     </section>
   )
 }
 
-function AddTenant({ plans, taken, onAdd }: { plans: Plan[]; taken: string[]; onAdd: (t: Tenant, owner: string) => Promise<void> }) {
+function AddTenant({ plans, taken, onAdd }: { plans: Plan[]; taken: string[]; onAdd: (t: Tenant, owner: string, password: string) => Promise<void> }) {
   const { t } = useT()
   const [open, setOpen] = useState(false)
   const [name, setName] = useState("")
   const [owner, setOwner] = useState("")
+  const [password, setPassword] = useState("")
   const [plan, setPlan] = useState("free")
   const id = slug(name)
   if (!open) return <button type="button" onClick={() => setOpen(true)} className="flex min-h-12 items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-line font-semibold text-brand"><Plus className="size-5" aria-hidden /> <T>{"Add a tenant by hand"}</T></button>
   return (
     <form className="flex flex-col gap-2 rounded-2xl border-2 border-brand bg-white p-3 text-sm" onSubmit={async (e) => {
       e.preventDefault()
-      await onAdd({ id, name: name.trim(), status: "trial", plan, laptops: "portal", owners: owner ? [owner.trim().toLowerCase()] : [], created: new Date().toISOString() }, owner)
-      setOpen(false); setName(""); setOwner("")
+      await onAdd({ id, name: name.trim(), status: "trial", plan, laptops: "portal", owners: owner ? [owner.trim().toLowerCase()] : [], created: new Date().toISOString() }, owner, password)
+      setOpen(false); setName(""); setOwner(""); setPassword("")
     }}>
       <label><span className="font-semibold"><T>{"Name (family or channel)"}</T></span><input required value={name} onChange={(e) => setName(e.target.value)} className="mt-1 w-full rounded-lg border border-line px-2 py-1.5" /></label>
       <label><span className="font-semibold"><T>{"Owner's email"}</T></span><input type="email" value={owner} onChange={(e) => setOwner(e.target.value)} className="mt-1 w-full rounded-lg border border-line px-2 py-1.5" /></label>
+      {owner && (
+        <label><span className="font-semibold"><T>{"Owner's first password"}</T></span>
+          <input type="text" minLength={MIN_PASSWORD} value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="off" className="mt-1 w-full rounded-lg border border-line px-2 py-1.5" />
+          <span className="text-xs text-muted"><T>{"Makes their login, so they sign in as themselves and see only their studio. Leave empty if they already have one."}</T></span></label>
+      )}
       <Sel label={t("Plan")} value={plan} options={plans.map((p) => p.id)} onChange={setPlan} />
       {name && <p className="text-xs text-muted">{t("Its id")}: <code>{id}</code>{taken.includes(id) && <b className="text-red-700"> · {t("already used")}</b>}</p>}
       <div className="flex gap-2">

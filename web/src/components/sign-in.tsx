@@ -2,11 +2,12 @@
 /* The sign-in screen, the Farm For You way: email or username + password for owners and the portal; Family ID +
  * password for family members (their owner makes and resets it); "Forgot password" by email; the emailed code stays
  * as a fallback for anyone without a password yet. */
+import Link from "next/link"
 import { useState } from "react"
 import { signInFamily, signInWithLogin, sendPasswordReset } from "@/lib/auth"
 import { supabase } from "@/lib/link-supabase"
 import { T, useT } from "@/lib/i18n"
-import { TENANT1 } from "@/lib/tenant"
+import { NO_STUDIO, TENANT1 } from "@/lib/tenant"
 import { LanguageSwitch } from "./shell"
 
 type Mode = "password" | "family" | "code" | "forgot"
@@ -45,7 +46,13 @@ export function SignIn({ error }: { error: string | null }) {
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src="/icon-192.png" alt="" className="mx-auto size-16 rounded-2xl border border-line" />
         <h1 className="text-center text-3xl font-extrabold">Merry Frames Studio</h1>
-        {error && <p className="rounded-lg bg-red-50 p-3 text-sm text-red-800">{t(error)}</p>}
+        {error === NO_STUDIO ? (
+          <div className="space-y-2 rounded-2xl bg-white p-4 text-center">
+            <p><T>{"You are signed in, but this login has no studio yet."}</T></p>
+            <Link href="/signup" className="flex min-h-12 items-center justify-center rounded-xl bg-brand font-bold text-white"><T>{"Make my studio"}</T></Link>
+            <button type="button" onClick={() => supabase().auth.signOut()} className="w-full text-sm font-semibold text-brand"><T>{"Sign out"}</T></button>
+          </div>
+        ) : error && <p className="rounded-lg bg-red-50 p-3 text-sm text-red-800">{t(error)}</p>}
 
         {mode !== "forgot" && (
           <div className="flex gap-1 rounded-2xl bg-white p-1">
@@ -138,6 +145,12 @@ export function SignIn({ error }: { error: string | null }) {
 
         {problem && <p className="rounded-lg bg-red-50 p-3 text-sm text-red-800">{t(problem)}</p>}
         {note && <p className="rounded-lg bg-green-50 p-3 text-sm text-green-800">{t(note)}</p>}
+        {mode !== "forgot" && error !== NO_STUDIO && (
+          <div className="space-y-2 border-t border-line pt-4 text-center">
+            <p className="text-sm text-muted"><T>{"New here? Make videos for your own YouTube channel."}</T></p>
+            <Link href="/signup" className="flex min-h-12 items-center justify-center rounded-xl border-2 border-brand font-bold text-brand"><T>{"Sign up free"}</T></Link>
+          </div>
+        )}
       </div>
     </div>
   )

@@ -178,3 +178,19 @@ sending of ready videos with a time). Needs `docs/setup-youtube.md` first.
 - Merry Farms channel: upload art, watermark, Managers, phone verification (steps in the feasibility study).
 - Upload the NivaJoyNithin art in YouTube Studio.
 - Voice accounts: Azure free account; billing on for the Merry Farms Cloud project (Google TTS free amount, ₹0 budget alert); Hugging Face account accepting the AI4Bharat terms.
+
+## Sign up and separate studio logins (19 Nov 2026)
+
+- **Sign up** on the sign-in screen (`/signup`, open without sign-in): a login plus the person's own studio straight
+  away, as a trial on the Free plan (`web/supabase/2026-11-19-sign-up.sql`, function `create_my_studio`: one studio
+  per login; writes `t/<id>/studio.json`, an empty channel list and `signups/<id>.json` for the portal). The laptop
+  serves new sign-ups at once (`tools/tenants.py served`); the Tenants page adds them to `tenants.json` (badge
+  "signed up"), where the portal changes the plan, pauses or ends them.
+- **Adding a tenant or a person by hand** can now make their login (a first password), so they sign in as themselves
+  and see only their studio.
+- Plans apply: videos a month (New video), channels (Channels page), Claude (laptop), status line on every page
+  (review / paused / ended), "Your plan" on More → Password and sign-in. A new studio no longer shows Merry Farms
+  and NivaJoyNithin as its channels.
+- Worker 1.3: each studio's YouTube logins are kept in its own folder (`MerryFarmsWorker/tenants/<id>/youtube`), and
+  the laptop's status tells each studio only about its own clip folder and channels.
+- **Owner:** run `2026-11-19-sign-up.sql` in Supabase; check Authentication → "Allow new users to sign up" is on.

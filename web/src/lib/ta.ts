@@ -916,4 +916,17 @@ export const TA: Record<string, string> = {
   "Only YouTube Studio can change it: Customization → Branding → Picture → Change → Publish.": "YouTube Studio மட்டுமே மாற்ற முடியும்: Customization → Branding → Picture → Change → Publish.",
   "Download the logo": "லோகோவைப் பதிவிறக்கு",
   "Open YouTube Studio": "YouTube Studio-வைத் திற",
+  // sign up and plans
+  "Sign up free": "இலவசமாகப் பதிவு செய்யுங்கள்",
+  "Sign up": "பதிவு செய்",
+  "New here? Make videos for your own YouTube channel.": "புதியவரா? உங்கள் சொந்த யூடியூப் சேனலுக்கு வீடியோக்கள் செய்யுங்கள்.",
+  "Make your studio": "உங்கள் ஸ்டுடியோவை உருவாக்குங்கள்",
+  "Make my studio": "என் ஸ்டுடியோவை உருவாக்கு",
+  "Making your studio…": "உங்கள் ஸ்டுடியோ உருவாகிறது…",
+  "Studio or channel name": "ஸ்டுடியோ அல்லது சேனல் பெயர்",
+  "Free plan to start": "தொடக்கத்தில் இலவசத் திட்டம்",
+  "Already have a login?": "ஏற்கனவே கணக்கு உள்ளதா?",
+  "Your plan": "உங்கள் திட்டம்",
+  "To change your plan, contact the portal.": "திட்டத்தை மாற்ற, போர்ட்டலைத் தொடர்பு கொள்ளுங்கள்.",
+  "You are signed in, but this login has no studio yet.": "நீங்கள் உள்நுழைந்துள்ளீர்கள், ஆனால் இந்தக் கணக்கிற்கு இன்னும் ஸ்டுடியோ இல்லை.",
 }

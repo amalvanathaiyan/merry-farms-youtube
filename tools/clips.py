@@ -30,8 +30,12 @@ INBOX = Path.home() / "Videos" / "Merry Frames Inbox"
 def clips_dir() -> Path | None:
     """The clip library of the tenant being worked for (MF_TENANT; tools/tenants.py): tenant #1 uses the library
     itself, any other tenant its own folder _tenants/<id>/ inside it."""
+    return clips_dir_for(os.environ.get("MF_TENANT", ""))
+
+
+def clips_dir_for(tenant: str) -> Path | None:
+    """The clip library of one tenant ("" or merryframes: the library itself)."""
     base = _library()
-    tenant = os.environ.get("MF_TENANT", "")
     if base is None or not tenant or tenant == "merryframes":
         return base
     own = base / "_tenants" / tenant

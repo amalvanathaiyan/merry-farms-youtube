@@ -8,7 +8,7 @@ import { useSearchParams } from "next/navigation"
 import { Suspense } from "react"
 import { SectionHeader } from "@/components/section-header"
 import { useToast } from "@/components/toast"
-import { useApp } from "@/lib/app-context"
+import { useApp, useStudio } from "@/lib/app-context"
 import { addFamilyMember, familyIdOk, isFamilyEmail, MIN_PASSWORD, setMyPassword, type FamilyMember } from "@/lib/auth"
 import { T, useT } from "@/lib/i18n"
 import { supabase } from "@/lib/link-supabase"
@@ -32,6 +32,7 @@ function Account() {
     <>
       <SectionHeader section="account" back={{ href: "/more", label: "More" }} />
       {local && <p className="rounded-2xl bg-amber-50 p-3 text-sm text-amber-900"><T>{"Sign-in settings are on the online app (Supabase); this laptop's own app has no sign-in."}</T></p>}
+      {tenant !== TENANT1 && <PlanCard />}
       <PasswordCard highlight={reset} disabled={local} onDone={() => toast(t("Password saved: use it next time you sign in"))} />
       {!family && !local && <UsernameCard email={user ?? ""} />}
       {family && <p className="rounded-2xl bg-white p-3 text-sm text-muted"><T>{"You sign in with your Family ID. If you forget the password, the studio's owner gives you a new one."}</T></p>}
@@ -175,6 +176,31 @@ function FamilyCard({ studio, studioName }: { studio: string; studioName: string
         <button type="submit" disabled={busy || missing || !familyIdOk(form.code)} className="min-h-10 rounded-lg bg-brand font-semibold text-white disabled:opacity-40"><T>{"Add"}</T></button>
         <p className="text-xs text-muted"><T>{"Editor: clips, videos and uploads. Viewer: watch only. Owner: also people and settings. They can change the password themselves after signing in."}</T></p>
       </form>
+    </section>
+  )
+}
+
+/** What this studio's plan gives (set by the portal; every plan is free for now). */
+function PlanCard() {
+  const studio = useStudio()
+  const { t } = useT()
+  if (!studio) return null
+  const p = studio.plan
+  const lim = (n: number | undefined, unit: string) => (n == null ? t("no limit") : `${n} ${t(unit)}`)
+  const STATUS: Record<string, string> = { review: "Being reviewed", trial: "Trial", active: "Active", paused: "Paused", ended: "Ended" }
+  return (
+    <section className="flex flex-col gap-1 rounded-2xl border-2 border-line bg-white p-4 text-sm">
+      <h2 className="text-lg font-bold">{t("Your plan")}: {p?.name ?? t("No limits")}</h2>
+      <p className="text-muted">{studio.name} · {t(STATUS[studio.status] ?? studio.status)}</p>
+      {p && (
+        <dl className="mt-1 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5">
+          <dt className="text-muted"><T>{"Videos a month"}</T></dt><dd>{lim(p.videos_month, "videos")}</dd>
+          <dt className="text-muted"><T>{"Channels"}</T></dt><dd>{lim(p.channels, "channels")}</dd>
+          <dt className="text-muted"><T>{"Clip storage"}</T></dt><dd>{lim(p.storage_gb, "GB")}</dd>
+          <dt className="text-muted">Claude</dt><dd>{t(p.claude ? "Included: Claude writes and checks on the laptop" : "Copy mode: you paste Claude's answer yourself")}</dd>
+        </dl>
+      )}
+      <p className="mt-1 text-xs text-muted"><T>{"To change your plan, contact the portal."}</T></p>
     </section>
   )
 }

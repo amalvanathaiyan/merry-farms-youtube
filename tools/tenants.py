@@ -73,9 +73,21 @@ def served(base: Link, cfg: dict) -> list[str]:
     if own and own != TENANT1:
         return [own]
     data = base.read_json("tenants.json", {}) or {}
-    return [TENANT1] + [t["id"] for t in data.get("tenants", [])
-                        if t.get("id") and t["id"] != TENANT1 and t.get("status") in SERVED
-                        and t.get("laptops", "portal") == "portal"]
+    listed = data.get("tenants", [])
+    out = [TENANT1] + [t["id"] for t in listed
+                       if t.get("id") and t["id"] != TENANT1 and t.get("status") in SERVED
+                       and t.get("laptops", "portal") == "portal"]
+    # studios made on the sign-up page start as a trial on the portal's laptops, before the portal has even looked
+    # (the Tenants page then adds them to tenants.json, where the portal can pause or end them)
+    known = {t.get("id") for t in listed}
+    try:
+        for name in base.list("signups/"):
+            sid = name.rsplit("/", 1)[-1].removesuffix(".json")
+            if name.endswith(".json") and sid and sid not in known and sid != TENANT1 and sid not in out:
+                out.append(sid)
+    except Exception:
+        pass
+    return out
 
 
 def home_for(base_home: Path, tenant: str) -> Path:

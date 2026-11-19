@@ -7,7 +7,7 @@ import { useState } from "react"
 import { SectionHeader } from "@/components/section-header"
 import { ChannelConnections } from "@/components/channel-connections"
 import { useToast } from "@/components/toast"
-import { useLink } from "@/lib/app-context"
+import { useLink, useStudio } from "@/lib/app-context"
 import { useChannels, type Channel } from "@/lib/channels"
 import { T, useT } from "@/lib/i18n"
 
@@ -20,6 +20,9 @@ export default function ChannelsPage() {
   const [channels, reload] = useChannels()
   const [editing, setEditing] = useState<Channel | null>(null)
   const [removing, setRemoving] = useState("")
+  const studio = useStudio()
+  const maxChannels = studio?.plan?.channels
+  const full = maxChannels != null && channels.length >= maxChannels
 
   const save = async (list: Channel[], said: string) => {
     await link.writeJson("channels.json", { channels: list })
@@ -44,7 +47,7 @@ export default function ChannelsPage() {
             <div className="flex flex-wrap gap-2">
               <button type="button" onClick={() => setEditing(c)} className="rounded-xl border-2 border-line px-3 py-2 font-semibold"><T>Change</T></button>
               {removing !== c.id ? (
-                <button type="button" onClick={() => setRemoving(c.id)} disabled={channels.length < 2}
+                <button type="button" onClick={() => setRemoving(c.id)} disabled={channels.length < 2 && !studio}
                   className="flex items-center gap-1 rounded-xl border-2 border-red-200 px-3 py-2 font-semibold text-red-700 disabled:opacity-40">
                   <Trash2 className="size-4" aria-hidden /> <T>Remove</T></button>
               ) : (
@@ -60,7 +63,10 @@ export default function ChannelsPage() {
         )
       })}
 
-      {!editing && (
+      {!editing && full && (
+        <p className="rounded-2xl bg-amber-50 p-3 text-sm text-amber-900"><T vars={{ n: String(maxChannels) }}>{"Your plan has room for {n} channel(s). To add more, contact the portal about a bigger plan."}</T></p>
+      )}
+      {!editing && !full && (
         <button type="button" onClick={() => setEditing({ id: "", name: "" })}
           className="flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-brand px-4 font-bold text-white">
           <Plus className="size-5" aria-hidden /> <T>Add a channel</T></button>

@@ -57,7 +57,7 @@ from analyse import analyse
 from common import ROOT, ffmpeg
 from link import Link, now, open_link
 
-VERSION = "1.2"
+VERSION = "1.3"
 HOME = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "MerryFarmsWorker"
 CONFIG = HOME / "config.json"
 HEARTBEAT = 20
@@ -1379,6 +1379,8 @@ def enter_tenant(base: Link, tenant: str) -> Link:
     MUSIC = HOME / "music"
     own_laptop = CONFIG_TENANT[0] == tenant  # a studio's own laptop: its clips are the laptop's whole library
     os.environ["MF_TENANT"] = "" if tenant == tenants.TENANT1 or own_laptop else tenant
+    import youtube
+    youtube.TOKENS = HOME / "youtube"  # this studio's own YouTube logins: never another studio's channels
     view = tenants.PrefixLink(base, tenant)
     try:
         files = ((view.read_json("settings.json", {}) or {}).get("storage") or {})
@@ -1420,17 +1422,18 @@ class Worker:
                 import youtube
                 client = youtube.client_info()
                 has_client = bool(client)
-                yt = sorted(youtube.connected())
+                import tenants
+                yt_of = {t: sorted(youtube.connected(tenants.home_for(BASE_HOME, t) / "youtube")) for t in self.tenants}
             except Exception:
-                yt, has_client, client = [], False, {}
+                yt_of, has_client, client = {}, False, {}
             import tenants
             for t in self.tenants:
                 tl = tenants.PrefixLink(self.base, t)
                 tl.heartbeat(self.name, state="busy" if j and j.get("_tenant") == t else "idle",
                              job=j["id"] if j and j.get("_tenant") == t else None, version=VERSION,
                              computer=platform.node(), claude=shutil.which("claude") is not None,
-                             clips_folder=str(clips.clips_dir() or ""), inbox=str(clips.INBOX),
-                             shared_library=clips._library() != clips.LOCAL_LIBRARY, youtube=yt,
+                             clips_folder=str(clips.clips_dir_for("" if t == CONFIG_TENANT[0] else t) or ""), inbox=str(clips.INBOX),
+                             shared_library=clips._library() != clips.LOCAL_LIBRARY, youtube=yt_of.get(t, []),
                              youtube_client=has_client, google_client_id=client.get("client_id", ""),
                              google_client_kind=client.get("kind", ""),
                              tenants=self.tenants if t == tenants.TENANT1 else [t],

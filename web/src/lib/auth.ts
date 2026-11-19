@@ -68,3 +68,49 @@ export async function addFamilyMember(studio: string, code: string, name: string
 }
 
 export interface FamilyMember { family_id: string; name: string; role: string | null; last_sign_in: string | null }
+
+/** A throw-away client: makes a login for someone else while the one asking stays signed in. */
+function tempClient() {
+  return createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+    { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, storageKey: "mf-login-new" } })
+}
+
+/** The portal makes a studio owner's login (adding a tenant by hand): email + a first password to hand over.
+ * "existed" = the address already had a login; its own password stays (they can use "Forgot password"). */
+export async function makeLogin(email: string, password: string, name = ""): Promise<{ error: string | null; existed: boolean }> {
+  if (password.length < MIN_PASSWORD) return { error: `The password needs at least ${MIN_PASSWORD} characters.`, existed: false }
+  const { error } = await tempClient().auth.signUp({ email: email.trim().toLowerCase(), password, options: { data: { name } } })
+  if (!error) return { error: null, existed: false }
+  if (/already registered|already exists/i.test(error.message)) return { error: null, existed: true }
+  return { error: error.message, existed: false }
+}
+
+/** Sign up on the sign-in screen: a login (or the person's existing one, with its password), then their own studio
+ * (web/supabase/2026-11-19-sign-up.sql). Returns the studio's id, or an error message. */
+export async function signUpWithStudio(email: string, password: string, name: string, studio: string): Promise<{ error: string | null; tenant?: string; confirm?: boolean }> {
+  const sb = supabase()
+  const address = email.trim().toLowerCase()
+  if (isFamilyEmail(address)) return { error: "Use your own email address." }
+  if (password.length < MIN_PASSWORD) return { error: `The password needs at least ${MIN_PASSWORD} characters.` }
+  if (!(await sb.auth.getSession()).data.session) {
+    const made = await sb.auth.signUp({ email: address, password, options: { data: { name, studio_name: studio }, emailRedirectTo: `${window.location.origin}/signup` } })
+    if (made.error) {
+      if (!/already registered|already exists/i.test(made.error.message)) {
+        return { error: /signups not allowed|disabled/i.test(made.error.message) ? "Sign-up is closed just now. Ask the portal to add you." : made.error.message }
+      }
+      const back = await sb.auth.signInWithPassword({ email: address, password })
+      if (back.error) return { error: "This email already has a login. Sign in with its password (or use Forgot password), then come back to make your studio." }
+    } else if (!made.data.session) {
+      return { error: null, confirm: true } // the project asks for the email to be confirmed first
+    }
+  }
+  return createMyStudio(studio)
+}
+
+/** A signed-in person without a studio makes one (one per login). */
+export async function createMyStudio(studio: string): Promise<{ error: string | null; tenant?: string }> {
+  const { data, error } = await supabase().rpc("create_my_studio", { studio_name: studio.trim() })
+  if (error) return { error: /function|schema cache/i.test(error.message) ? "Sign-up needs the new SQL (2026-11-19-sign-up.sql) run in Supabase first." : error.message }
+  try { localStorage.setItem("mf-tenant", data as string) } catch {}
+  return { error: null, tenant: data as string }
+}

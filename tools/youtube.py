@@ -38,7 +38,7 @@ from link_supabase import protect, unprotect  # noqa: E402  (DPAPI helpers)
 
 HOME = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "MerryFarmsWorker"
 CLIENT = HOME / "youtube-client.json"
-TOKENS = HOME / "youtube"
+TOKENS = HOME / "youtube"  # the studio being worked for (the worker points it at the studio's own folder)
 SCOPES = ["https://www.googleapis.com/auth/youtube.upload", "https://www.googleapis.com/auth/youtube.force-ssl"]
 DOWNLOADS = [Path.home() / "Downloads", Path.home() / "OneDrive" / "Downloads"]
 import channels as _channels  # noqa: E402
@@ -160,13 +160,16 @@ def exchange(channel: str, code: str, redirect: str) -> str:
     return f"{CHANNELS[channel]}: connected to the YouTube channel “{info['snippet']['title']}”"
 
 
-def connected() -> dict[str, dict]:
+def connected(tokens: Path | None = None) -> dict[str, dict]:
+    """The channels connected on this laptop for one studio (default: the one being worked for)."""
     out = {}
-    for ch in CHANNELS:
-        p = TOKENS / f"{ch}.json"
-        if p.exists():
+    folder = tokens or TOKENS
+    for p in sorted(folder.glob("*.json")) if folder.exists() else []:
+        try:
             d = json.loads(p.read_text(encoding="utf-8"))
-            out[ch] = {"title": d.get("title"), "channel_id": d.get("channel_id"), "connected": d.get("connected")}
+        except (OSError, ValueError):
+            continue
+        out[p.stem] = {"title": d.get("title"), "channel_id": d.get("channel_id"), "connected": d.get("connected")}
     return out
 
 

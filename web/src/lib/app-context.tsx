@@ -6,7 +6,7 @@ import { createContext, useCallback, useContext, useEffect, useState } from "rea
 import type { Link } from "./link"
 import { localLink } from "./link-local"
 import { supabase, supabaseLink } from "./link-supabase"
-import { prefixLink, TENANT1, type TenantsFile } from "./tenant"
+import { NO_STUDIO, prefixLink, TENANT1, type Studio, type TenantsFile } from "./tenant"
 
 interface TenantChoice { id: string; name: string; role: "owner" | "editor" | "viewer" }
 
@@ -76,7 +76,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       const choice = list.find((t) => t.id === saved) ?? list[0]
       setState({
         link: choice ? prefixLink(base, choice.id) : null, base, user, ready: true,
-        error: choice ? null : "This account is not part of any studio yet.",
+        error: choice ? null : NO_STUDIO,
         tenant: choice?.id ?? TENANT1, tenants: list, role: choice?.role ?? "viewer", portalAdmin: admin, setTenant,
       })
     }
@@ -150,4 +150,12 @@ export function useWatch(prefix: string, fn: () => void, deps: unknown[] = []) {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [link, prefix, ...deps])
+}
+
+/** This studio's status and plan (t/<id>/studio.json, written by the portal or at sign-up); null for tenant #1,
+ * which has no limits. */
+export function useStudio(): Studio | null {
+  const { tenant } = useApp()
+  const [s] = useJson<Studio>(tenant === TENANT1 ? null : "studio.json")
+  return s
 }

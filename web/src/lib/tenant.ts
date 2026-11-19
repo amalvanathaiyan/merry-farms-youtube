@@ -6,6 +6,8 @@
 import type { Link } from "./link"
 
 export const TENANT1 = "merryframes"
+/** What a signed-in login without any studio is told (the sign-in screen then offers to make one). */
+export const NO_STUDIO = "This account is not part of any studio yet."
 
 export interface Plan { id: string; name: string; videos_month?: number; channels?: number; storage_gb?: number; claude?: boolean }
 export interface Tenant {
@@ -19,6 +21,8 @@ export interface Tenant {
   created?: string
   application?: string
   portal_owned?: boolean
+  /** made on the sign-up page by its owner */
+  signed_up?: boolean
 }
 export interface TenantsFile { tenants: Tenant[]; plans?: Plan[] }
 
