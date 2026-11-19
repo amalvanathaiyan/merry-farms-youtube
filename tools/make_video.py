@@ -471,6 +471,67 @@ def add_captions(ass: Path, items: list[tuple[float, float, dict]], kind: str) -
     ass.write_text(s + "".join(events), encoding="utf-8")
 
 
+def word_times(text: str, a: float, b: float, words: list | None = None) -> list[tuple[float, float, str]]:
+    """Each word's time in a subtitle: the heard times when known (seg said "w"), else shared out by length (a long
+    Tamil word takes longer to say), with a little weight per word for the pause between."""
+    if words:
+        return [(float(s), float(e), w) for s, e, w in words if w.strip()]
+    parts = text.split()
+    if not parts:
+        return []
+    weight = [len(w) + 2 for w in parts]
+    total, t, out = sum(weight), a, []
+    for w, n in zip(parts, weight):
+        d = (b - a) * n / total
+        out.append((t, t + d, w))
+        t += d
+    return out
+
+
+def animate_captions(ass: Path, cues: list[tuple[float, float, str]], kind: str) -> None:
+    """Word-by-word captions in place of the plain subtitles: a few words at a time (Shorts 3, long videos 5, fewer
+    when the words are long), big and outlined; the word being said turns yellow and grows a little; each group pops
+    in. A second line (English under Tamil) stays plain under it."""
+    long = kind == "long"
+    s = ass.read_text(encoding="utf-8")
+    s = "".join(line for line in s.splitlines(True) if not line.startswith("Dialogue: 0,"))  # the plain subtitles
+    size = 66 if long else 84
+    mv = 70 if long else 470
+    if "Style: Pop," not in s:
+        style = (f"Style: Pop,Baloo Thambi 2,{size},&H00FFFFFF,&H00FFFFFF,&H00101010,&H90000000,1,0,0,0,100,100,0,0,"
+                 f"1,{6 if not long else 5},2,2,60,60,{mv},1\n"
+                 f"Style: PopEn,Baloo Thambi 2,{round(size * 0.62)},&H00F0F0F0,&H00F0F0F0,&H00101010,&H90000000,1,0,0,0,"
+                 f"100,100,0,0,1,3,1,2,60,60,{mv - 6 - round(size * 0.7)},1\n")
+        s = s.replace("\n[Events]", "\n" + style.rstrip("\n") + "\n[Events]", 1) if "\n[Events]" in s else s
+    most_words, most_chars = (5, 30) if long else (3, 18)
+    hi = r"{\c&H0000D7FF&\fscx112\fscy112}"
+    events = []
+    for a, b, text in cues:
+        rows = [r.strip() for r in text.replace("\\N", "\n").split("\n") if r.strip()]
+        if not rows:
+            continue
+        clean = lambda x: x.replace("{", "(").replace("}", ")")
+        timed = word_times(clean(rows[0]), a, b)
+        groups, cur = [], []
+        for wt in timed:
+            if cur and (len(cur) >= most_words or sum(len(x[2]) + 1 for x in cur) + len(wt[2]) > most_chars):
+                groups.append(cur)
+                cur = []
+            cur.append(wt)
+        if cur:
+            groups.append(cur)
+        for g in groups:
+            g_end = g[-1][1]
+            for i, (ws, we, _) in enumerate(g):
+                text_i = " ".join((hi + w + "{\\r}") if j == i else w for j, (_, _, w) in enumerate(g))
+                pop = r"{\fad(60,0)\fscx92\fscy92\t(0,90,\fscx100\fscy100)}" if i == 0 else ""
+                end = g_end if i == len(g) - 1 else we
+                events.append(f"Dialogue: 4,{ts(ws)},{ts(max(end, ws + 0.05))},Pop,,0,0,0,,{pop}{text_i}\n")
+        if len(rows) > 1:  # the English line, plain, under the Tamil words
+            events.append(f"Dialogue: 4,{ts(a)},{ts(b)},PopEn,,0,0,0,,{clean(' '.join(rows[1:]))}\n")
+    ass.write_text(s + "".join(events), encoding="utf-8")
+
+
 def ts(t: float) -> str:
     return f"{int(t // 3600)}:{int(t // 60 % 60):02}:{t % 60:05.2f}"
 
@@ -571,6 +632,9 @@ def build_body(kind: str, part: dict, voice: dict, out_dir: Path, work: Path, ma
     if (cues and burn) or mark or strap or captions:
         # in the full-size frame's units always: libass scales them to the frame, so a 720p draft looks like the final
         ass = srt_to_ass(srt, work / f"{kind}.ass", *FULL_SIZES[kind])
+        style = subs.get("style", "shorts")  # word by word: "shorts" (default), "both", or "plain"
+        if burn and cues and (style == "both" or (style == "shorts" and kind == "short")):
+            animate_captions(ass, cues, kind)
         if captions:
             add_captions(ass, captions, kind)
         if mark:

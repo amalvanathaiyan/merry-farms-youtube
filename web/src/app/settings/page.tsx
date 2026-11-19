@@ -97,6 +97,16 @@ export default function SettingsPage() {
           </select>
           <span className="text-xs text-muted"><T>{"Many people watch Shorts with the sound off."}</T></span>
         </label>
+        <label className="block">
+          <span className="text-sm font-semibold"><T>{"Subtitle style"}</T></span>
+          <select value={s.captions?.style ?? "shorts"} onChange={(e) => set({ captions: { ...s.captions, style: e.target.value as "shorts" } })}
+            className="mt-1 w-full rounded-xl border border-line bg-white px-3 py-2">
+            <option value="shorts">{t("Word by word on Shorts, plain lines on long videos")}</option>
+            <option value="both">{t("Word by word everywhere")}</option>
+            <option value="plain">{t("Plain lines everywhere")}</option>
+          </select>
+          <span className="text-xs text-muted"><T>{"Word by word: a few big words at a time, the word being said lit up in yellow. Shows in the next build."}</T></span>
+        </label>
       </Group>
 
       <Group title={t("Content review")}>
