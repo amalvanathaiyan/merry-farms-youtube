@@ -215,6 +215,8 @@ export interface Settings {
   review?: { words?: string[] }
   /** Captions (tools/captions.py): spoken = write down what people say in the clips; english = English captions
    * too; burn = where the subtitles are also burned into the picture. */
+  /** auto_scan: look on Drive for new clips every 5 minutes by itself (default: only when asked, Check Drive) */
+  clips?: { auto_scan?: boolean }
   captions?: { spoken?: boolean; english?: boolean; burn?: "both" | "shorts" | "none" }
   voices?: Record<string, string>
 }

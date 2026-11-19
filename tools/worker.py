@@ -57,7 +57,7 @@ from analyse import analyse
 from common import ROOT, ffmpeg
 from link import Link, now, open_link
 
-VERSION = "1.5"
+VERSION = "1.6"
 HOME = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "MerryFarmsWorker"
 CONFIG = HOME / "config.json"
 HEARTBEAT = 20
@@ -1606,7 +1606,9 @@ class Worker:
                             sync_channels(self.link)
                         except Exception as e:
                             log(f"[{t}] could not read the channel list:", e)
-                        self.scan()
+                        auto = (((self.link.read_json("settings.json", {}) or {}).get("clips") or {}).get("auto_scan"))
+                        if auto:  # otherwise only when asked (Check Drive, or clips added in the app: a scan job)
+                            self.scan()
                         try:
                             do_storage(self.link, None, self.cfg)
                         except Exception as e:
