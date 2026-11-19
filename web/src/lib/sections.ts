@@ -1,11 +1,11 @@
 /* Every place in the app, in one list: its address, picture, name and one line of help. The menu, the More page and
  * each page's header all read from here (the Farm For You pattern), so names and pictures never disagree. */
 import {
-  Bot, Building2, Gauge, ListChecks, CalendarDays, KeyRound, CircleHelp, CloudUpload, Music, Settings2, Sparkles, Tv, Clapperboard, FolderOpen, HardDrive, LayoutGrid, Laptop, Palette, PlusCircle, Sun, Upload, Youtube, type LucideIcon,
+  Bot, Building2, Gauge, ListChecks, CalendarDays, KeyRound, CircleHelp, CloudUpload, Music, Settings2, Sparkles, Tv, Clapperboard, FolderOpen, HardDrive, LayoutGrid, Laptop, Palette, PlusCircle, Sun, TrendingUp, Upload, Youtube, type LucideIcon,
 } from "lucide-react"
 
 export type SectionKey =
-  | "today" | "drive" | "videos" | "new" | "upload" | "more" | "plan" | "storage" | "laptops" | "claude" | "display" | "help" | "channels" | "music" | "add" | "settings" | "brand" | "tenants" | "usage" | "setup" | "account" | "youtube"
+  | "today" | "drive" | "videos" | "new" | "upload" | "more" | "plan" | "storage" | "laptops" | "claude" | "display" | "help" | "channels" | "music" | "add" | "settings" | "brand" | "tenants" | "usage" | "setup" | "account" | "youtube" | "insights"
 
 export interface Section {
   href: string
@@ -19,6 +19,7 @@ export const SECTIONS: Record<SectionKey, Section> = {
   videos: { href: "/videos", title: "Videos", hint: "Every video and where it is", icon: Clapperboard },
   new: { href: "/new", title: "New video", hint: "Choose clips from Drive and build", icon: PlusCircle },
   upload: { href: "/uploads", title: "Upload list", hint: "Finished videos waiting for YouTube", icon: Upload },
+  insights: { href: "/insights", title: "What works", hint: "Learned from your views: best day, time, length, titles", icon: TrendingUp },
   youtube: { href: "/youtube", title: "On YouTube", hint: "Every video on each channel: views, privacy, titles", icon: Youtube },
   more: { href: "/more", title: "More", hint: "Plan, storage, laptops, Claude, display", icon: LayoutGrid },
   plan: { href: "/plan", title: "Shooting plan", hint: "What to film each day", icon: CalendarDays },
@@ -43,13 +44,13 @@ export const SECTIONS: Record<SectionKey, Section> = {
 export const MAIN_MENU: SectionKey[] = ["today", "drive", "videos", "upload", "more"]
 
 /** The big tiles on More. */
-export const MORE_TILES: SectionKey[] = ["youtube", "help", "account", "settings", "channels", "music", "brand", "plan", "storage", "laptops", "claude", "display"]
+export const MORE_TILES: SectionKey[] = ["youtube", "insights", "help", "account", "settings", "channels", "music", "brand", "plan", "storage", "laptops", "claude", "display"]
 
 /** Which main-menu item a page belongs to. */
 export function menuOf(path: string): SectionKey {
   if (path === "/") return "today"
   if (path.startsWith("/drive") || path.startsWith("/clips")) return "drive"
   if (path.startsWith("/videos") || path.startsWith("/episodes") || path.startsWith("/new")) return "videos"
-  if (path.startsWith("/uploads") || path.startsWith("/youtube")) return "upload"
+  if (path.startsWith("/uploads") || path.startsWith("/youtube") || path.startsWith("/insights")) return "upload"
   return "more"
 }

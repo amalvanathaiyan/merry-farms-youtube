@@ -223,7 +223,8 @@ export interface Settings {
   storage?: { auto?: boolean; start?: number; target?: number; files?: "online" | "laptop"; phone_copies?: boolean }
   copyright?: { mark?: string }
   defaults?: { voice?: string; rate?: string; crisp?: boolean }
-  uploads?: { time?: string }
+  /** best: the upload slot learned from views, per channel (What works), suggested in the Upload list */
+  uploads?: { time?: string; best?: Record<string, { day: number; hour: number }> }
   review?: { words?: string[] }
   /** Captions (tools/captions.py): spoken = write down what people say in the clips; english = English captions
    * too; burn = where the subtitles are also burned into the picture. */

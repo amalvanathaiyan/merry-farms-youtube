@@ -12,7 +12,8 @@ import { useApp, useJson, useLink } from "@/lib/app-context"
 import type { Channel } from "@/lib/channels"
 import { T, useT } from "@/lib/i18n"
 import { newJob, now } from "@/lib/link"
-import type { Build, Edit, EpisodeInfo } from "@/lib/types"
+import { nextSlot } from "@/lib/insights"
+import type { Build, Edit, EpisodeInfo, Settings } from "@/lib/types"
 
 export const toInput = (iso?: string) => {
   if (!iso) return ""
@@ -60,6 +61,8 @@ export function ChannelRelease({ row, channel, all, onChange }: { row: VideoRow;
   const [edit] = useJson<Edit>(`episodes/${id}/edit.json`)
   const [build] = useJson<Build>(`episodes/${id}/build.json`)
   const [time, setTime] = useState<string | null>(null)
+  const [settings] = useJson<Settings>("settings.json")
+  const best = settings?.uploads?.best?.[ch]
   const [asking, setAsking] = useState(false)
   const [thumb, setThumb] = useState("")
   const choice = edit?.channel?.[ch]?.thumbnail ?? edit?.thumbnail?.choice ?? 1
@@ -166,6 +169,11 @@ export function ChannelRelease({ row, channel, all, onChange }: { row: VideoRow;
         <span className="font-semibold"><T>{"Goes public on YouTube at"}</T></span>
         <input type="datetime-local" value={value} onChange={(e) => setTime(e.target.value)} className="mt-1 w-full rounded-lg border border-line px-2 py-2" />
       </label>
+      {best && (
+        <button type="button" onClick={() => setTime(toInput(nextSlot(best)))} className="self-start rounded-lg bg-brand-soft px-2.5 py-1 text-sm font-semibold text-brand">
+          {t("Best on this channel")}: {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][best.day]} {String(best.hour).padStart(2, "0")}:00 → {t("use the next one")}
+        </button>
+      )}
       <div className="flex flex-wrap gap-2">
         {time !== null && time !== toInput(scheduled) && (
           <button type="button" onClick={async () => { await change((i) => ({ ...i, schedule: { ...i.schedule, [ch]: fromInput(time) } }), time ? "Time saved: it is sent by itself" : "Time removed"); setTime(null) }}

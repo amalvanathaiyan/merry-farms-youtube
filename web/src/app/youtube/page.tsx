@@ -79,6 +79,7 @@ export default function YouTubePage() {
           <button type="button" disabled={reading} onClick={refresh} className="flex min-h-10 items-center gap-1.5 rounded-xl border-2 border-line px-3 font-semibold disabled:opacity-60">
             <RefreshCw className={`size-4 ${reading ? "motion-safe:animate-spin" : ""}`} aria-hidden /> {t(reading ? "Reading…" : "Refresh")}
           </button>
+          <Link href="/insights" className="flex min-h-10 items-center rounded-xl bg-brand px-3 font-semibold text-white"><T>{"What works"}</T> ›</Link>
           {!anyOn && <p className="w-full text-xs text-amber-800"><T>{"No laptop is on: refreshing and changes wait until one is."}</T></p>}
         </section>
       )}

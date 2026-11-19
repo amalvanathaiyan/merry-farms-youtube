@@ -57,7 +57,7 @@ from analyse import analyse
 from common import ROOT, ffmpeg
 from link import Link, now, open_link
 
-VERSION = "2.1"
+VERSION = "2.2"
 HOME = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "MerryFarmsWorker"
 CONFIG = HOME / "config.json"
 HEARTBEAT = 20
@@ -519,6 +519,33 @@ def still_to_send(info: dict) -> list[str]:
     return [ch for ch, at in (info.get("schedule") or {}).items()
             if at and approved_for(info, ch) and not (ups.get(ch) or {}).get("long", {}).get("id")
             and not (ups.get(ch) or {}).get("short", {}).get("id")]
+
+
+def daily_library(link: Link) -> None:
+    """Once a day, read each connected channel's videos again (a few units of YouTube's 10,000 a day), so Insights
+    and the YouTube page stay current and the daily view history grows."""
+    try:
+        import youtube
+        chans = list(youtube.connected())
+    except Exception:
+        return
+    stale = []
+    for ch in chans:
+        lib = link.read_json(f"youtube/{ch}.json", {}) or {}
+        when = lib.get("fetched", "")
+        if not when or (time.time() - datetime_ts(when)) > 20 * 3600:
+            stale.append(ch)
+    if stale and not any(j["type"] == "yt_library" and j["state"] in ("queued", "running") for j in link.jobs()):
+        link.new_job("_app", "yt_library")
+        log("queued the daily read of the channels' videos")
+
+
+def datetime_ts(iso: str) -> float:
+    from datetime import datetime
+    try:
+        return datetime.fromisoformat(iso.replace("Z", "+00:00")).timestamp()
+    except ValueError:
+        return 0.0
 
 
 def auto_publish(link: Link, cfg: dict) -> None:
@@ -1461,6 +1488,13 @@ def do_yt_library(link: Link, job: dict, cfg: dict, progress) -> str:
                 v["short"] = v["short"] or ours[v["id"]]["kind"] == "short"
         lib["fetched"] = now()
         link.write_json(f"youtube/{ch}.json", lib)
+        # each video's views per day, kept 120 days: how fast a new video takes off (the app's Insights)
+        hist = link.read_json(f"youtube/{ch}-history.json", {}) or {}
+        today = time.strftime("%Y-%m-%d")
+        hist[today] = {v["id"]: v["views"] for v in lib["videos"]}
+        for old in sorted(hist)[:-120]:
+            del hist[old]
+        link.write_json(f"youtube/{ch}-history.json", hist)
         done.append(f"{youtube.CHANNELS[ch]}: {lib['count']} videos")
     if not done:
         raise RuntimeError("no channel is connected on this laptop (Channels → Connect)")
@@ -1762,6 +1796,10 @@ class Worker:
                             auto_publish(self.link, self.cfg)
                         except Exception as e:
                             log("automatic publishing check failed:", e)
+                        try:
+                            daily_library(self.link)
+                        except Exception as e:
+                            log("daily channel read failed:", e)
                     self.link = enter_tenant(self.base, self.tenants[0])
                     last_scan = time.time()
                     if not CONFIG_TENANT[0]:
