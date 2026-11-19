@@ -57,7 +57,7 @@ from analyse import analyse
 from common import ROOT, ffmpeg
 from link import Link, now, open_link
 
-VERSION = "2.5"
+VERSION = "2.6"
 HOME = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "MerryFarmsWorker"
 CONFIG = HOME / "config.json"
 HEARTBEAT = 20
@@ -685,6 +685,13 @@ def do_build(link: Link, job: dict, cfg: dict, progress) -> str:
     mark = (settings.get("copyright") or {}).get("mark")
     edit.setdefault("copyright", mark if mark is not None else f"© {time.strftime('%Y')} Merry Frames")
     edit["captions"] = captions.options(settings)  # for make_video: which subtitles, burned in where
+    missing = sorted({seg["src"] for k in ("long", "short") for seg in (edit.get(k) or {}).get("segments", [])
+                      if seg.get("src", "").startswith("drive:") and not clips.resolve(seg["src"]).exists()})
+    if missing:  # say it plainly: a clip was moved, renamed or deleted in Google Drive
+        names = ", ".join(m.split("/", 1)[-1] for m in missing[:4]) + (" …" if len(missing) > 4 else "")
+        raise RuntimeError(f"{len(missing)} clip(s) are no longer in the Drive folder ({names}): they were moved, renamed "
+                           "or deleted in Google Drive. Restore them from drive.google.com → Trash (kept 30 days), "
+                           "or take them out of this video and add other clips.")
     local.mkdir(parents=True, exist_ok=True)
     (local / "edit.json").write_text(json.dumps(edit, ensure_ascii=False, indent=1), encoding="utf-8")
     # a quick 720p draft for checking in the app; the full quality (1440p, steadying …) only for final=1
