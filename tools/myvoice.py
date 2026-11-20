@@ -1,21 +1,24 @@
-"""My voice: a voice model trained on your own recordings, so any voice-over (an app voice line, or a family member's
-recording) comes out in your voice. RVC through Applio (MIT; resources/applio at tag 3.7.1, its own Python in
-resources/rvc so the worker's Python is not touched). Pretrained base: Applio's HiFi-GAN 40k (MIT, trained on VCTK,
-CC BY 4.0); speech features: ContentVec (MIT); pitch: FCPE (MIT, the weights bundled with torchfcpe). Nothing is paid
-and nothing leaves the laptop. Applio's terms: only voices you own or have permission for, so the app asks first.
+"""My voice: voice models trained on recordings of the studio's people, so any voice-over (an app voice line, or a
+family member's recording) comes out in the chosen person's voice. Several voices per studio, each with its own
+recordings, consent, training and model; one trains at a time on a laptop. RVC through Applio (MIT;
+resources/applio at tag 3.7.1, its own Python in resources/rvc so the worker's Python is not touched). Pretrained
+base: Applio's HiFi-GAN 40k (MIT, trained on VCTK, CC BY 4.0); speech features: ContentVec (MIT); pitch: FCPE (MIT,
+the weights bundled with torchfcpe). Nothing is paid and nothing leaves the laptop. Applio's terms: only voices you
+own or have permission for, so the app asks for each voice.
 
 Training is slow on a laptop without a graphics card (about 30 minutes per round for 10 minutes of recordings), so it
 runs as its own program at low priority: the worker keeps building videos meanwhile. The model is saved every few
 rounds (it can be tried before training ends), and training continues where it stopped after the laptop was off.
 
-Files, per studio (HOME = the worker's folder for that studio):
-  HOME/myvoice/dataset/*.wav   the recordings, cleaned, 40 kHz mono
-  HOME/myvoice/status.json     {state: preparing|training|done|failed|stopped, round, rounds, pid, message, ...}
-  HOME/myvoice/model.pth|.index|model.json   the latest usable model
-  HOME/myvoice/cache/          lines already turned into your voice
-Applio keeps its own working files in resources/applio/logs/<name>.
+Voices: "main" (the first one, kept where the single voice always was) and others by id. Files per voice
+(HOME = the worker's folder for that studio; folder() below):
+  <folder>/dataset/*.wav   the recordings, cleaned, 40 kHz mono
+  <folder>/status.json     {state: waiting|starting|preparing|training|done|failed|stopped, round, rounds, pid, ...}
+  <folder>/model.pth|.index|model.json   the latest usable model
+  <folder>/cache/          lines already turned into this voice
+In the link: link_prefix(); Applio keeps its working files in resources/applio/logs/<name_for()>.
 
-    python myvoice.py train <home> <rounds> [fresh]   (started by the worker; not by hand)
+    python myvoice.py train <home> <voice> <rounds> [fresh]   (started by the worker; not by hand)
 """
 from __future__ import annotations
 
@@ -39,20 +42,40 @@ NEEDED = [APPLIO / "core.py", APPLIO / "rvc/models/pretraineds/hifi-gan/f0G40k.p
           APPLIO / "rvc/models/predictors/fcpe.pt", VPY]
 SAVE_EVERY = 5  # rounds between saved models
 LOW = getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0) | getattr(subprocess, "CREATE_NO_WINDOW", 0)
+NOWIN = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 MIN_MINUTES = 3  # fewer recordings than this make a poor model
+MAIN = "main"
+BUSY = ("starting", "preparing", "training")
+VOICE_ID = re.compile(r"^[a-z0-9-]{1,40}$")
 
 
 def installed() -> bool:
     return all(p.exists() for p in NEEDED)
 
 
-def folder(home: Path) -> Path:
-    return home / "myvoice"
+def check(voice: str) -> str:
+    voice = voice or MAIN
+    if not VOICE_ID.match(voice):
+        raise ValueError(f"not a voice id: {voice!r}")
+    return voice
 
 
-def name_for(home: Path) -> str:
-    """Applio's model name: one per studio on this laptop."""
-    return "mf-" + hashlib.sha1(str(home.resolve()).lower().encode()).hexdigest()[:8]
+def folder(home: Path, voice: str = MAIN) -> Path:
+    voice = check(voice)
+    return home / "myvoice" if voice == MAIN else home / "myvoice" / "v" / voice
+
+
+def link_prefix(voice: str = MAIN) -> str:
+    """Where a voice's recordings and status are in the link (web/src/lib/voices.ts)."""
+    voice = check(voice)
+    return "myvoice/" if voice == MAIN else f"myvoice/v/{voice}/"
+
+
+def name_for(home: Path, voice: str = MAIN) -> str:
+    """Applio's model name: one per voice per studio on this laptop."""
+    voice = check(voice)
+    base = "mf-" + hashlib.sha1(str(home.resolve()).lower().encode()).hexdigest()[:8]
+    return base if voice == MAIN else f"{base}-{voice}"
 
 
 def read(path: Path, default=None):
@@ -69,17 +92,28 @@ def write(path: Path, data) -> None:
     os.replace(tmp, path)
 
 
-def status(home: Path) -> dict:
-    return read(folder(home) / "status.json", {}) or {}
+def status(home: Path, voice: str = MAIN) -> dict:
+    return read(folder(home, voice) / "status.json", {}) or {}
 
 
-def model(home: Path) -> dict | None:
+def set_status(home: Path, voice: str, st: dict) -> None:
+    write(folder(home, voice) / "status.json", st)
+
+
+def model(home: Path, voice: str = MAIN) -> dict | None:
     """The usable model ({pth, index, hz, rounds, ...}) or None."""
-    f = folder(home)
+    f = folder(home, voice)
     info = read(f / "model.json")
     if info and (f / "model.pth").exists():
         return {**info, "pth": str(f / "model.pth"), "index": str(f / "model.index") if (f / "model.index").exists() else ""}
     return None
+
+
+def local_voices(home: Path) -> list[str]:
+    """The voices with files on this laptop."""
+    out = [MAIN] if (home / "myvoice").exists() else []
+    v = home / "myvoice" / "v"
+    return out + (sorted(p.name for p in v.iterdir() if p.is_dir() and VOICE_ID.match(p.name)) if v.exists() else [])
 
 
 def alive(pid: int | None) -> bool:
@@ -87,26 +121,34 @@ def alive(pid: int | None) -> bool:
         return False
     try:
         out = subprocess.run(["tasklist", "/FI", f"PID eq {pid}", "/NH"], capture_output=True, text=True,
-                             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).stdout
+                             creationflags=NOWIN).stdout
         return str(pid) in out
     except OSError:
         return False
 
 
+def training_now(home: Path) -> str | None:
+    """The voice whose training program is running on this laptop, if any (one at a time: it uses every core)."""
+    for v in local_voices(home):
+        st = status(home, v)
+        if st.get("state") in BUSY and alive(st.get("pid")):
+            return v
+    return None
+
+
 def seconds_of(path: Path) -> float:
     out = subprocess.run([str(FFMPEG.with_name("ffprobe.exe")), "-v", "error", "-show_entries", "format=duration",
-                          "-of", "csv=p=0", str(path)], capture_output=True, text=True,
-                         creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).stdout.strip()
+                          "-of", "csv=p=0", str(path)], capture_output=True, text=True, creationflags=NOWIN).stdout.strip()
     try:
         return float(out)
     except ValueError:
         return 0.0
 
 
-def prepare(recordings: list[Path], home: Path) -> float:
+def prepare(recordings: list[Path], home: Path, voice: str = MAIN) -> float:
     """The recordings as Applio wants them: 40 kHz mono .wav, rumble and steady noise down, silences at the ends
     trimmed (pauses over 0.8 s shortened). Returns the minutes of voice."""
-    ds = folder(home) / "dataset"
+    ds = folder(home, voice) / "dataset"
     if ds.exists():
         shutil.rmtree(ds)
     ds.mkdir(parents=True)
@@ -115,31 +157,46 @@ def prepare(recordings: list[Path], home: Path) -> float:
         dst = ds / f"{i:03}.wav"
         subprocess.run([str(FFMPEG), "-y", "-loglevel", "error", "-i", str(src), "-ac", "1", "-ar", "40000", "-af",
                         "highpass=f=70,afftdn=nf=-30,silenceremove=start_periods=1:start_threshold=-45dB:"
-                        "stop_periods=-1:stop_duration=0.8:stop_threshold=-45dB", str(dst)], check=True,
-                       creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+                        "stop_periods=-1:stop_duration=0.8:stop_threshold=-45dB", str(dst)], check=True, creationflags=NOWIN)
         total += seconds_of(dst)
     return total / 60
 
 
-def start(home: Path, rounds: int, fresh: bool) -> int:
+def start(home: Path, voice: str, rounds: int, fresh: bool) -> int:
     """Start training as its own low-priority program; returns its process id."""
-    f = folder(home)
+    f = folder(home, voice)
     f.mkdir(parents=True, exist_ok=True)
     log = open(f / "train.log", "a", encoding="utf-8")
-    p = subprocess.Popen([sys.executable, str(Path(__file__)), "train", str(home), str(rounds), *(["fresh"] if fresh else [])],
-                         cwd=ROOT, stdout=log, stderr=subprocess.STDOUT, creationflags=LOW)
+    p = subprocess.Popen([sys.executable, str(Path(__file__)), "train", str(home), check(voice), str(rounds),
+                          *(["fresh"] if fresh else [])], cwd=ROOT, stdout=log, stderr=subprocess.STDOUT, creationflags=LOW)
     return p.pid
 
 
-def stop(home: Path) -> bool:
-    st = status(home)
-    pid = st.get("pid")
+def kill(home: Path, voice: str) -> None:
+    pid = status(home, voice).get("pid")
     if pid and alive(pid):
-        subprocess.run(["taskkill", "/PID", str(pid), "/T", "/F"], capture_output=True,
-                       creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
-    write(folder(home) / "status.json", {**st, "state": "stopped", "pid": None, "updated": now(),
-                                         "message": "stopped: Train more continues where it stopped"})
+        subprocess.run(["taskkill", "/PID", str(pid), "/T", "/F"], capture_output=True, creationflags=NOWIN)
+
+
+def stop(home: Path, voice: str = MAIN) -> bool:
+    kill(home, voice)
+    st = status(home, voice)
+    set_status(home, voice, {**st, "state": "stopped", "pid": None, "updated": now(),
+                             "message": "stopped: Train more continues where it stopped"})
     return True
+
+
+def remove(home: Path, voice: str) -> None:
+    """Delete a voice from this laptop: its training, recordings, model and Applio's working files."""
+    kill(home, voice)
+    f = folder(home, voice)
+    if voice == MAIN:  # the other voices live inside its folder (myvoice/v/…): keep them
+        for p in f.iterdir() if f.exists() else []:
+            if p.name != "v":
+                shutil.rmtree(p, ignore_errors=True) if p.is_dir() else p.unlink(missing_ok=True)
+    else:
+        shutil.rmtree(f, ignore_errors=True)
+    shutil.rmtree(APPLIO / "logs" / name_for(home, voice), ignore_errors=True)
 
 
 def now() -> str:
@@ -158,17 +215,17 @@ def _applio(args: list[str], on_line=None) -> None:
         raise RuntimeError("\n".join(tail[-8:]))
 
 
-def train(home: Path, rounds: int, fresh: bool) -> None:
+def train(home: Path, voice: str, rounds: int, fresh: bool) -> None:
     """The training program itself (runs on its own; see start)."""
-    f = folder(home)
-    name = name_for(home)
+    f = folder(home, voice)
+    name = name_for(home, voice)
     logs = APPLIO / "logs" / name
-    st = {**status(home), "state": "preparing", "pid": os.getpid(), "rounds": rounds, "updated": now(), "message": ""}
+    st = {**status(home, voice), "state": "preparing", "pid": os.getpid(), "rounds": rounds, "updated": now(), "message": ""}
     st.setdefault("started", now())
 
     def save(**kw):
         st.update(kw, updated=now())
-        write(f / "status.json", st)
+        set_status(home, voice, st)
 
     save()
     try:
@@ -179,7 +236,7 @@ def train(home: Path, rounds: int, fresh: bool) -> None:
             save(message="getting the recordings ready")
             _applio(["preprocess", "--model-name", name, "--dataset-path", str(f / "dataset"), "--sample-rate", "40000",
                      "--cpu-cores", cores])
-            save(message="learning the sounds of your voice")
+            save(message="learning the sounds of the voice")
             _applio(["extract", "--model-name", name, "--sample-rate", "40000", "--f0-method", "fcpe",
                      "--cpu-cores", cores, "--gpu", "-"])
             _applio(["index", "--model-name", name])
@@ -196,39 +253,39 @@ def train(home: Path, rounds: int, fresh: bool) -> None:
             for w in logs.glob(f"{name}_*e_*s.pth"):  # a model saved: usable at once
                 if w.name not in seen:
                     seen.add(w.name)
-                    publish(home, w, logs)
+                    publish(home, voice, w, logs)
 
         _applio(["train", "--model-name", name, "--sample-rate", "40000", "--total-epoch", str(rounds),
                  "--save-every-epoch", str(SAVE_EVERY), "--save-only-latest", "--save-every-weights",
                  "--batch-size", "4", "--gpu", "-", "--pretrained", "--index-algorithm", "Auto"], on_line)
         last = sorted(logs.glob(f"{name}_*e_*s.pth"), key=lambda p: p.stat().st_mtime)
         if last:
-            publish(home, last[-1], logs)
+            publish(home, voice, last[-1], logs)
         save(state="done", round=rounds, pid=None, message="ready")
     except Exception as e:
         save(state="failed", pid=None, message=str(e)[-500:])
 
 
-def publish(home: Path, weights: Path, logs: Path) -> None:
+def publish(home: Path, voice: str, weights: Path, logs: Path) -> None:
     """Make a saved model the one builds use."""
-    f = folder(home)
+    f = folder(home, voice)
     shutil.copyfile(weights, f / "model.pth.tmp")
     os.replace(f / "model.pth.tmp", f / "model.pth")
     idx = sorted(logs.glob("*.index"))
     if idx:
         shutil.copyfile(idx[-1], f / "model.index")
     m = re.search(r"_(\d+)e_", weights.name)
-    st = status(home)
+    st = status(home, voice)
     old = read(f / "model.json", {}) or {}
     write(f / "model.json", {"trained": now(), "rounds": int(m.group(1)) if m else None, "hz": st.get("hz", old.get("hz", 0)),
                              "minutes": st.get("minutes", old.get("minutes")), "version": int(time.time())})
     shutil.rmtree(f / "cache", ignore_errors=True)  # lines made with the older model
 
 
-def convert_many(home: Path, items: list[tuple[Path, Path]], progress=None, timeout: int = 1800) -> dict[str, str]:
-    """Turn voice files into your voice (one program for all, so the model loads once). Returns {src: dst} of
+def convert_many(home: Path, voice: str, items: list[tuple[Path, Path]], progress=None, timeout: int = 1800) -> dict[str, str]:
+    """Turn voice files into this voice (one program for all, so the model loads once). Returns {src: dst} of
     those that worked; already-converted files (same source, same model) are reused."""
-    m = model(home)
+    m = model(home, voice)
     if not m or not items:
         return {}
     done, todo = {}, []
@@ -239,11 +296,10 @@ def convert_many(home: Path, items: list[tuple[Path, Path]], progress=None, time
             dst.parent.mkdir(parents=True, exist_ok=True)
             todo.append({"src": str(src), "dst": str(dst)})
     if todo:
-        job = folder(home) / "convert-job.json"
+        job = folder(home, voice) / "convert-job.json"
         write(job, {"model": m["pth"], "index": m["index"], "target_hz": m.get("hz") or 0, "items": todo})
         p = subprocess.Popen([str(VPY), str(RUNNER), "convert", str(job)], cwd=ROOT, stdout=subprocess.PIPE,
-                             stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace",
-                             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+                             stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace", creationflags=NOWIN)
         n = 0
         start_t = time.time()
         for line in p.stdout:
@@ -257,7 +313,7 @@ def convert_many(home: Path, items: list[tuple[Path, Path]], progress=None, time
                     src = next(t["src"] for t in todo if t["dst"] == r["done"])
                     done[src] = r["done"]
                 if progress:
-                    progress(f"your voice: {n} of {len(todo)} line(s)")
+                    progress(f"the trained voice: {n} of {len(todo)} line(s)")
             if time.time() - start_t > timeout:
                 p.kill()
                 break
@@ -265,13 +321,17 @@ def convert_many(home: Path, items: list[tuple[Path, Path]], progress=None, time
     return done
 
 
-def cached(home: Path, src: Path) -> Path:
-    """Where the your-voice copy of a voice file is kept (same file + same model → same name)."""
-    m = model(home) or {}
-    h = hashlib.sha1(f"{m.get('version')}|".encode() + src.read_bytes()).hexdigest()[:16]  # by content: the same line in another video is reused
-    return folder(home) / "cache" / f"mine-{h}.wav"
+def cached(home: Path, voice: str, src: Path) -> Path:
+    """Where the trained-voice copy of a voice file is kept (same content + same model → same name)."""
+    m = model(home, voice) or {}
+    if re.fullmatch(r"voice-[0-9a-f]{12}\.mp3", src.name):  # an app voice line: named by voice|speed|text (make_video
+        key = src.name.encode()                            # voice_line), while its bytes differ each time it is made
+    else:
+        key = src.read_bytes()  # a recording: by content
+    h = hashlib.sha1(f"{m.get('version')}|".encode() + key).hexdigest()[:16]  # the same line in another video is reused
+    return folder(home, voice) / "cache" / f"mine-{h}.wav"
 
 
 if __name__ == "__main__":
     if sys.argv[1] == "train":
-        train(Path(sys.argv[2]), int(sys.argv[3]), len(sys.argv) > 4 and sys.argv[4] == "fresh")
+        train(Path(sys.argv[2]), sys.argv[3], int(sys.argv[4]), len(sys.argv) > 5 and sys.argv[5] == "fresh")

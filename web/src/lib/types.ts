@@ -108,7 +108,7 @@ export interface Edit {
   title?: { ta?: string; en?: string }
   /** mine: turn the voice-over into the studio's own trained voice (My voice): "app" the app voice lines, "all" also
    * recordings by others. */
-  voice?: { name?: string; rate?: string; mine?: "app" | "all" }
+  voice?: { name?: string; rate?: string; mine?: "app" | "all"; who?: string }
   long?: { segments: Segment[] }
   short?: { segments: Segment[] }
   thumbnail?: { segment?: number; at?: number; choice?: number }
@@ -259,7 +259,7 @@ export interface FeedbackNote {
 /** The free Tamil voices (samples in the link: voices/<id>.mp3, made by tools/voice_samples.py). */
 /** My voice (myvoice/status.json, written by the laptop): the training and the usable model. */
 export interface MyVoiceStatus {
-  state?: "starting" | "preparing" | "training" | "done" | "failed" | "stopped"
+  state?: "waiting" | "starting" | "preparing" | "training" | "done" | "failed" | "stopped"
   round?: number
   rounds?: number
   minutes?: number

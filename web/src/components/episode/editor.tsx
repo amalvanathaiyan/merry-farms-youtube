@@ -8,7 +8,8 @@ import { useState } from "react"
 import { Button, Card } from "@/components/ui"
 import { useJson, useLink } from "@/lib/app-context"
 import { newJob, type Job } from "@/lib/link"
-import { VOICES, type Analysis, type Edit, type EpisodeInfo, type MyVoiceStatus, type Segment, type Suggestion } from "@/lib/types"
+import { VOICES, type Analysis, type Edit, type EpisodeInfo, type Segment, type Suggestion } from "@/lib/types"
+import { useTrainedVoices } from "@/lib/voices"
 
 const WORDS_PER_SECOND = 1.5 // Pallavi and Valluvar speak about 1.5–1.6 Tamil words a second
 
@@ -19,7 +20,7 @@ export function EditorCard({ id, info, analyses, jobs, onRebuild }: {
   const name = `episodes/${id}/edit.json`
   const [saved, reload] = useJson<Edit>(name)
   const [suggestion] = useJson<Suggestion>(`episodes/${id}/suggestion.json`)
-  const [myVoice] = useJson<MyVoiceStatus>("myvoice/status.json")
+  const trained = useTrainedVoices()
   const [draft, setDraft] = useState<Edit | null>(null) // unsaved changes; without them the saved edit is shown
   const [busy, setBusy] = useState(false)
   const edit = draft ?? saved
@@ -85,8 +86,9 @@ export function EditorCard({ id, info, analyses, jobs, onRebuild }: {
         </label>
       </div>
 
-      {myVoice?.model ? (
-        <label className="mt-3 block rounded-xl border-2 border-leaf/40 bg-green-50 p-3">
+      {trained.length ? (
+        <div className="mt-3 flex flex-col gap-2 rounded-xl border-2 border-leaf/40 bg-green-50 p-3">
+        <label className="block">
           <span className="text-sm font-semibold"><T>{"Sound like me"}</T></span>
           <select value={edit.voice?.mine ?? ""} onChange={(ev) => change((e) => {
             const v = { ...e.voice }
@@ -97,8 +99,22 @@ export function EditorCard({ id, info, analyses, jobs, onRebuild }: {
             <option value="app"><T>{"The app voice lines in my voice"}</T></option>
             <option value="all"><T>{"Everything in my voice (also recordings by others)"}</T></option>
           </select>
-          <span className="text-xs text-muted"><T>{"Uses your trained voice (My voice). Building takes a few minutes longer."}</T></span>
         </label>
+        {edit.voice?.mine && trained.length > 1 && (
+          <label className="block">
+            <span className="text-sm font-semibold"><T>{"Whose voice"}</T></span>
+            <select value={trained.some((v) => v.id === edit.voice?.who) ? edit.voice?.who : trained[0].id}
+              onChange={(ev) => change((e) => { e.voice = { ...e.voice, who: ev.target.value } })}
+              className="mt-1 w-full rounded-xl border border-line bg-white px-3 py-2">
+              {trained.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
+            </select>
+          </label>
+        )}
+        {edit.voice?.who && !trained.some((v) => v.id === edit.voice?.who) && edit.voice?.mine && (
+          <span className="text-xs text-amber-800"><T>{"The voice chosen before was deleted: the first trained voice is used."}</T></span>
+        )}
+        <span className="text-xs text-muted">{trained.length === 1 ? `${trained[0].name} · ` : ""}<T>{"Uses a trained voice (My voice). Building takes a few minutes longer."}</T></span>
+        </div>
       ) : (
         <Link href="/myvoice" className="mt-3 block text-sm font-semibold text-brand"><T>{"Want the voice-over in your own voice? Train My voice →"}</T></Link>
       )}

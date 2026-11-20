@@ -210,7 +210,11 @@ sending of ready videos with a time). Needs `docs/setup-youtube.md` first.
   Measured on Amal-PC: training ≈ 3 min per minute of voice per round (10 min of voice ≈ 30 min a round; 30 rounds
   ≈ 15 h, in the background at low priority, saved every 5 rounds, continued after a restart); converting a video's
   lines adds ≈ 3–4 min to a build. RVC changes a voice, it does not read text: "Sound like me" turns the Edge app
-  voice lines (or recordings by others) into the trained voice. **IndicF5 still on hold** (code has no licence,
+  voice lines (or recordings by others) into the trained voice. Several voices per studio (worker 3.3): More → My
+  voice lists them, Add a voice (a name and that person's consent), one page per voice, Rename, Delete this voice
+  (recordings, status, model and Applio's files removed); one trains at a time per laptop, the next waits its turn;
+  a video's Edit tab has "Whose voice" and the editor's "In my voice" uses it. The first voice stays where the single
+  voice was (myvoice/), others are myvoice/v/<id>/ (web/src/lib/voices.ts, tools/myvoice.py). **IndicF5 still on hold** (code has no licence,
   weights gated with conditions not visible, training data partly non-commercial-unknown): the owner reads the gated
   conditions on huggingface.co/ai4bharat/IndicF5 before it is considered as the text-to-speech step.
 - **Decide:** keep the Edge read-aloud voices (free, terms for published videos unclear) or publish with recorded voices only.

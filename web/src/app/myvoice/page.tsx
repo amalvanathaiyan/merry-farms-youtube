@@ -2,9 +2,12 @@
 /* My voice: record about 10 minutes of yourself reading, the laptop trains a voice model on it (RVC through Applio,
  * free and MIT; tools/myvoice.py), and then any voice-over (the app voice lines, or a family member's recording)
  * can come out in your voice: "Sound like me" in a video's Edit tab. Only your own voice (Applio's terms), so the
- * page asks first. Training runs on the laptop at low priority, about 30 minutes a round for 10 minutes of voice. */
-import { AudioLines, Check, Mic, Play, RotateCcw, ShieldCheck, Square, Trash2 } from "lucide-react"
-import { useRef, useState } from "react"
+ * page asks first. Training runs on the laptop at low priority, about 30 minutes a round for 10 minutes of voice.
+ * Several voices per studio (lib/voices.ts): Add a voice, one page per voice, Delete this voice. */
+import { AudioLines, Check, Mic, Play, Plus, RotateCcw, ShieldCheck, Square, Trash2 } from "lucide-react"
+import Link from "next/link"
+import { useRouter, useSearchParams } from "next/navigation"
+import { Suspense, useRef, useState } from "react"
 import { SectionHeader } from "@/components/section-header"
 import { TamilText } from "@/components/tamil-text"
 import { useToast } from "@/components/toast"
@@ -13,6 +16,7 @@ import { measure, recordType, takeHint } from "@/lib/audio"
 import { T, useT } from "@/lib/i18n"
 import { newJob, now, type Job } from "@/lib/link"
 import { VOICES, type MyVoiceStatus, type VoiceSample } from "@/lib/types"
+import { addVoice, readVoices, saveVoices, useVoices, voicePrefix, type VoiceEntry } from "@/lib/voices"
 
 const GOAL = 10 // minutes of voice for a good model
 const LEAST = 3
@@ -53,49 +57,155 @@ const READ: string[] = [
 ]
 
 export default function MyVoicePage() {
+  return <Suspense><Voices /></Suspense>
+}
+
+/** The list of voices (Add a voice), or one voice (?v=<id>): its recordings, training, a try, rename and delete. */
+function Voices() {
   const { t } = useT()
+  const q = useSearchParams()
+  const router = useRouter()
   const link = useLink()
   const { user, role } = useApp()
-  const [consent, reloadConsent] = useJson<{ own?: boolean; by?: string; at?: string }>("myvoice/consent.json")
-  const [samplesFile, reloadSamples] = useJson<VoiceSample[]>("myvoice/samples.json")
-  const [st] = useJson<MyVoiceStatus>("myvoice/status.json")
-  const samples = samplesFile ?? []
-  const minutes = samples.reduce((a, s) => a + (s.seconds || 0), 0) / 60
+  const [voices, reloadVoices, loading] = useVoices()
   const canEdit = role !== "viewer"
-  const training = st?.state === "starting" || st?.state === "preparing" || st?.state === "training"
+  const open = q.get("v")
+  const voice = voices.find((v) => v.id === open)
+  const [adding, setAdding] = useState(false)
+  const [name, setName] = useState("")
+  const [agreed, setAgreed] = useState(false)
 
-  const agree = async () => {
-    await link.writeJson("myvoice/consent.json", { own: true, by: user ?? "", at: now() })
-    await reloadConsent()
+  const add = async () => {
+    const id = await addVoice(link, name, user ?? "")
+    await reloadVoices()
+    setAdding(false); setName(""); setAgreed(false)
+    router.push(`/myvoice?v=${id}`)
   }
 
+  if (open && voice) return <OneVoice voice={voice} canEdit={canEdit} onChange={reloadVoices} />
+  if (open && !loading && !voice) return (
+    <>
+      <SectionHeader section="myvoice" />
+      <p className="rounded-2xl border border-dashed border-line p-6 text-center text-muted"><T>{"This voice was deleted."}</T></p>
+      <Link href="/myvoice" className="font-semibold text-brand"><T>{"All voices"}</T></Link>
+    </>
+  )
   return (
     <>
       <SectionHeader section="myvoice" />
-
-      {!consent?.own ? (
+      <p className="text-sm"><T>{"Each person records about 10 minutes of reading. The laptop learns that voice, and then any voice-over can come out in it: the app voice lines, or a recording by someone else in the family."}</T></p>
+      {voices.map((v) => <VoiceRow key={v.id} voice={v} />)}
+      {!voices.length && !loading && <p className="rounded-2xl border border-dashed border-line p-6 text-center text-muted"><T>{"No voices yet."}</T></p>}
+      {canEdit && (adding ? (
         <section className="flex flex-col gap-3 rounded-2xl border-2 border-line bg-white p-4">
-          <b className="flex items-center gap-2"><ShieldCheck className="size-5 text-leaf" aria-hidden /> <T>{"Only your own voice"}</T></b>
-          <p className="text-sm"><T>{"You record yourself reading for about 10 minutes. The laptop learns your voice from it, and then any voice-over can come out in your voice: the app voice lines, or a recording by someone in the family."}</T></p>
-          <p className="text-sm text-muted"><T>{"Free: the voice tools (RVC through Applio) are open source under the MIT licence, and your recordings and the voice model stay with your studio and its laptop. Their terms allow only voices you own or have permission to use, and nothing deceptive or harmful."}</T></p>
-          {canEdit && (
-            <button type="button" onClick={agree} className="flex min-h-12 items-center justify-center gap-2 rounded-xl bg-leaf px-4 font-bold text-white">
-              <Check className="size-5" aria-hidden /> <T>{"This is my own voice: start"}</T></button>
-          )}
+          <b className="flex items-center gap-2"><ShieldCheck className="size-5 text-leaf" aria-hidden /> <T>{"Add a voice"}</T></b>
+          <label className="text-sm font-semibold"><T>{"Whose voice?"}</T>
+            <input value={name} onChange={(e) => setName(e.target.value)} placeholder={t("A name, e.g. Amal or Joy")}
+              className="mt-1 w-full rounded-xl border border-line bg-white px-3 py-2 font-normal" /></label>
+          <label className="flex items-start gap-3 rounded-xl bg-cream p-3 text-sm">
+            <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} className="mt-0.5 size-6 shrink-0" />
+            <span><T>{"This is the voice of the person who will record, and they agree to it being used for the studio's videos."}</T></span>
+          </label>
+          <p className="text-xs text-muted"><T>{"Free: the voice tools (RVC through Applio) are open source under the MIT licence, and the recordings and voice models stay with your studio and its laptop. Their terms allow only voices you own or have permission to use, and nothing deceptive or harmful."}</T></p>
+          <div className="flex gap-2">
+            <button type="button" disabled={!agreed || !name.trim()} onClick={add} className="min-h-12 flex-1 rounded-xl bg-leaf px-4 font-bold text-white disabled:opacity-50"><T>{"Add and start recording"}</T></button>
+            <button type="button" onClick={() => setAdding(false)} className="min-h-12 rounded-xl border-2 border-line px-4 font-semibold"><T>{"Cancel"}</T></button>
+          </div>
         </section>
       ) : (
-        <>
-          <Recorder samples={samples} minutes={minutes} onChange={reloadSamples} canEdit={canEdit} />
-          <TrainCard st={st} minutes={minutes} training={training} canEdit={canEdit} />
-          {st?.model && <TryCard />}
-          <p className="text-xs text-muted">{t("Agreed by {by} on {at}.", { by: consent.by || "—", at: (consent.at ?? "").slice(0, 10) })} <T>{"RVC through Applio (MIT); pretrained on the VCTK corpus (CC BY 4.0); ContentVec and FCPE (MIT). YouTube asks you to tick \"altered or synthetic content\" when a realistic voice is made this way."}</T></p>
-        </>
-      )}
+        <button type="button" onClick={() => setAdding(true)} className="flex min-h-12 items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-brand bg-white font-bold text-brand">
+          <Plus className="size-5" aria-hidden /> <T>{"Add a voice"}</T></button>
+      ))}
+      <p className="text-xs text-muted"><T>{"RVC through Applio (MIT); pretrained on the VCTK corpus (CC BY 4.0); ContentVec and FCPE (MIT). YouTube asks you to tick \"altered or synthetic content\" when a realistic voice is made this way: the laptop does it for you."}</T></p>
     </>
   )
 }
 
-function Recorder({ samples, minutes, onChange, canEdit }: { samples: VoiceSample[]; minutes: number; onChange: () => Promise<void>; canEdit: boolean }) {
+function stateLine(st: MyVoiceStatus | null, minutes: number, t: (s: string, v?: Record<string, string | number>) => string): string {
+  if (st?.state === "training") return t("Training: round {r} of {n}", { r: st.round ?? 0, n: st.rounds ?? 0 })
+  if (st?.state === "waiting") return t("Waiting for its turn to train")
+  if (st?.state === "starting" || st?.state === "preparing") return t("Getting ready to train")
+  if (st?.model) return t("Ready: {r} rounds on {m} minutes", { r: st.model.rounds ?? "?", m: st.model.minutes ?? "?" })
+  if (st?.state === "failed") return t("The training stopped")
+  return t("{m} minutes recorded", { m: minutes.toFixed(1) })
+}
+
+function VoiceRow({ voice }: { voice: VoiceEntry }) {
+  const { t } = useT()
+  const p = voicePrefix(voice.id)
+  const [st] = useJson<MyVoiceStatus>(`${p}status.json`)
+  const [samples] = useJson<VoiceSample[]>(`${p}samples.json`)
+  const minutes = (samples ?? []).reduce((a, s) => a + (s.seconds || 0), 0) / 60
+  return (
+    <Link href={`/myvoice?v=${voice.id}`} className="flex items-center gap-3 rounded-2xl border border-line bg-white p-3 shadow-sm hover:border-brand">
+      <span className={`flex size-11 shrink-0 items-center justify-center rounded-full ${st?.model ? "bg-green-100 text-green-800" : "bg-slate-100 text-muted"}`}><AudioLines className="size-5" aria-hidden /></span>
+      <span className="min-w-0 flex-1"><b className="block truncate">{voice.name}</b><span className="text-sm text-muted">{stateLine(st, minutes, t)}</span></span>
+      <span className="text-xl text-muted">›</span>
+    </Link>
+  )
+}
+
+function OneVoice({ voice, canEdit, onChange }: { voice: VoiceEntry; canEdit: boolean; onChange: () => Promise<void> }) {
+  const { t } = useT()
+  const link = useLink()
+  const router = useRouter()
+  const toast = useToast()
+  const p = voicePrefix(voice.id)
+  const [samplesFile, reloadSamples] = useJson<VoiceSample[]>(`${p}samples.json`)
+  const [st] = useJson<MyVoiceStatus>(`${p}status.json`)
+  const samples = samplesFile ?? []
+  const minutes = samples.reduce((a, s) => a + (s.seconds || 0), 0) / 60
+  const training = st?.state === "starting" || st?.state === "preparing" || st?.state === "training" || st?.state === "waiting"
+  const [renaming, setRenaming] = useState<string | null>(null)
+  const [asking, setAsking] = useState(false)
+
+  const rename = async () => {
+    const list = await readVoices(link)
+    await saveVoices(link, list.map((v) => v.id === voice.id ? { ...v, name: renaming?.trim() || v.name } : v))
+    setRenaming(null)
+    await onChange()
+  }
+  const remove = async () => {
+    const list = await readVoices(link)
+    await saveVoices(link, list.filter((v) => v.id !== voice.id))
+    await newJob(link, "_app", "voice_delete", { who: voice.id })
+    await onChange()
+    toast(t("{n} deleted: the laptop removes its recordings and model", { n: voice.name }))
+    router.push("/myvoice")
+  }
+
+  return (
+    <>
+      <SectionHeader section="myvoice" title={voice.name} hint={null} back={{ href: "/myvoice", label: "My voice" }} />
+      {canEdit && (renaming === null ? (
+        <button type="button" onClick={() => setRenaming(voice.name)} className="self-start text-sm font-semibold text-brand"><T>{"Rename"}</T></button>
+      ) : (
+        <div className="flex gap-2">
+          <input value={renaming} onChange={(e) => setRenaming(e.target.value)} className="min-w-0 flex-1 rounded-xl border border-line bg-white px-3 py-2" />
+          <button type="button" onClick={rename} className="rounded-xl bg-brand px-3 py-2 font-semibold text-white"><T>{"Save"}</T></button>
+        </div>
+      ))}
+      <Recorder prefix={p} samples={samples} minutes={minutes} onChange={reloadSamples} canEdit={canEdit} />
+      <TrainCard who={voice.id} st={st} minutes={minutes} training={training} canEdit={canEdit} />
+      {st?.model && <TryCard who={voice.id} prefix={p} />}
+      {canEdit && (!asking ? (
+        <button type="button" onClick={() => setAsking(true)} className="flex items-center justify-center gap-2 rounded-xl border-2 border-red-200 bg-white px-3 py-2 font-semibold text-red-700">
+          <Trash2 className="size-4" aria-hidden /> <T>{"Delete this voice"}</T></button>
+      ) : (
+        <div className="flex flex-col gap-2 rounded-xl bg-red-50 p-3 text-sm text-red-950">
+          <span><T>{"Its recordings, training and voice model are deleted for good. Videos that use it go back to their usual voice when built again; videos already on YouTube stay as they are."}</T></span>
+          <div className="flex gap-2">
+            <button type="button" onClick={remove} className="rounded-lg bg-red-700 px-3 py-2 font-semibold text-white"><T>{"Yes, delete this voice"}</T></button>
+            <button type="button" onClick={() => setAsking(false)} className="rounded-lg border border-line bg-white px-3 py-2 font-semibold"><T>{"No, keep it"}</T></button>
+          </div>
+        </div>
+      ))}
+      <p className="text-xs text-muted">{t("Agreed by {by} on {at}.", { by: voice.consent?.by || "—", at: (voice.consent?.at ?? "").slice(0, 10) })}</p>
+    </>
+  )
+}
+
+function Recorder({ prefix, samples, minutes, onChange, canEdit }: { prefix: string; samples: VoiceSample[]; minutes: number; onChange: () => Promise<void>; canEdit: boolean }) {
   const { t } = useT()
   const link = useLink()
   const toast = useToast()
@@ -148,9 +258,9 @@ function Recorder({ samples, minutes, onChange, canEdit }: { samples: VoiceSampl
     const ext = take.blob.type.includes("mp4") ? "m4a" : "webm"
     const name = `${new Date().toISOString().replace(/[-:T.Z]/g, "").slice(0, 14)}-${Math.random().toString(36).slice(2, 5)}.${ext}`
     try {
-      await link.writeFile(`myvoice/samples/${name}`, take.blob)
-      const list = (await link.readJson<VoiceSample[]>("myvoice/samples.json")) ?? []
-      await link.writeJson("myvoice/samples.json", [...list, { name, seconds: Math.round(take.seconds * 10) / 10, at: now(), text }])
+      await link.writeFile(`${prefix}samples/${name}`, take.blob)
+      const list = (await link.readJson<VoiceSample[]>(`${prefix}samples.json`)) ?? []
+      await link.writeJson(`${prefix}samples.json`, [...list, { name, seconds: Math.round(take.seconds * 10) / 10, at: now(), text }])
       await onChange()
       setTake(null)
       setOwn(null)
@@ -162,8 +272,8 @@ function Recorder({ samples, minutes, onChange, canEdit }: { samples: VoiceSampl
     setState("")
   }
   const remove = async (s: VoiceSample) => {
-    const list = (await link.readJson<VoiceSample[]>("myvoice/samples.json")) ?? []
-    await link.writeJson("myvoice/samples.json", list.filter((x) => x.name !== s.name))
+    const list = (await link.readJson<VoiceSample[]>(`${prefix}samples.json`)) ?? []
+    await link.writeJson(`${prefix}samples.json`, list.filter((x) => x.name !== s.name))
     await onChange()
   }
   const hint = take ? takeHint(take) : ""
@@ -217,7 +327,7 @@ function Recorder({ samples, minutes, onChange, canEdit }: { samples: VoiceSampl
           <ul className="mt-2 flex flex-col gap-1">
             {[...samples].reverse().map((s) => (
               <li key={s.name} className="flex items-center gap-2 rounded-lg border border-line p-2">
-                <button type="button" aria-label={t("Listen")} onClick={async () => new Audio(await link.fileUrl(`myvoice/samples/${s.name}`)).play().catch(() => {})}
+                <button type="button" aria-label={t("Listen")} onClick={async () => new Audio(await link.fileUrl(`${prefix}samples/${s.name}`)).play().catch(() => {})}
                   className="rounded-lg border border-line p-1.5"><Play className="size-4" aria-hidden /></button>
                 <span className="min-w-0 flex-1 truncate">{s.text ?? s.name}</span>
                 <span className="text-muted tabular-nums">{s.seconds.toFixed(0)} s</span>
@@ -231,14 +341,14 @@ function Recorder({ samples, minutes, onChange, canEdit }: { samples: VoiceSampl
   )
 }
 
-function TrainCard({ st, minutes, training, canEdit }: { st: MyVoiceStatus | null; minutes: number; training: boolean; canEdit: boolean }) {
+function TrainCard({ who, st, minutes, training, canEdit }: { who: string; st: MyVoiceStatus | null; minutes: number; training: boolean; canEdit: boolean }) {
   const { t } = useT()
   const link = useLink()
   const toast = useToast()
   const [rounds, setRounds] = useState(30)
   const hours = (r: number) => Math.max(1, Math.round((r * ROUND_MIN_PER_VOICE_MIN * minutes + minutes) / 60))
   const train = async (more: boolean) => {
-    await newJob(link, "_app", "voice_train", { rounds: String(rounds), ...(more ? {} : { fresh: "1" }) })
+    await newJob(link, "_app", "voice_train", { who, rounds: String(rounds), ...(more ? {} : { fresh: "1" }) })
     toast(t("Sent to the laptop: training starts in a minute"), "info")
   }
   const enough = minutes >= LEAST
@@ -249,11 +359,11 @@ function TrainCard({ st, minutes, training, canEdit }: { st: MyVoiceStatus | nul
       {training ? (
         <>
           <div className="h-3 overflow-hidden rounded-full bg-slate-200"><div className="h-full bg-brand" style={{ width: `${pct}%` }} /></div>
-          <span className="text-sm">{st?.state === "training"
+          <span className="text-sm">{st?.state === "waiting" ? t("Waiting for its turn: {m}", { m: st.message ?? "" }) : st?.state === "training"
             ? t("Training on {l}: round {r} of {n}, about {h} hour(s) left. The laptop keeps making videos meanwhile; it can be turned off, training continues later.", { l: st.laptop ?? "", r: st.round ?? 0, n: st.rounds ?? 0, h: st.hours_left ?? "?" })
             : t("Getting your recordings ready on {l}…", { l: st?.laptop ?? "" })}</span>
           {st?.model && <span className="text-sm text-green-800"><T>{"A first version is saved already: try it below while it keeps learning."}</T></span>}
-          {canEdit && <button type="button" onClick={async () => { await newJob(link, "_app", "voice_stop"); toast(t("Stopping the training"), "info") }}
+          {canEdit && <button type="button" onClick={async () => { await newJob(link, "_app", "voice_stop", { who }); toast(t("Stopping the training"), "info") }}
             className="self-start rounded-xl border-2 border-red-200 px-3 py-2 font-semibold text-red-700"><T>{"Stop"}</T></button>}
         </>
       ) : (
@@ -286,18 +396,19 @@ function TrainCard({ st, minutes, training, canEdit }: { st: MyVoiceStatus | nul
   )
 }
 
-function TryCard() {
+function TryCard({ who, prefix }: { who: string; prefix: string }) {
   const { t } = useT()
   const link = useLink()
   const toast = useToast()
   const [text, setText] = useState("வணக்கம்! இன்று எங்கள் பண்ணையில் புதிய குஞ்சுகள் பொரித்திருக்கின்றன.")
   const [voice, setVoice] = useState("pallavi")
   const [busy, setBusy] = useState("")
+  void prefix // tries land in <prefix>try/ (written by the laptop)
   const [url, setUrl] = useState("")
   const run = async (params: Record<string, string>) => {
     setBusy(t("The laptop is turning it into your voice (about a minute)…"))
     setUrl("")
-    const jobId = await newJob(link, "_app", "voice_try", params)
+    const jobId = await newJob(link, "_app", "voice_try", { who, ...params })
     for (let i = 0; i < 100; i++) {
       await new Promise((r) => setTimeout(r, 3000))
       const j = await link.readJson<Job & { file?: string }>(`episodes/_app/jobs/${jobId}.json`)
