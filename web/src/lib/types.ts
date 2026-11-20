@@ -165,7 +165,7 @@ export interface EpisodeInfo {
   score?: number
   moment_at?: number
   /** What is on YouTube, per channel and kind (written by the laptop's publish job). */
-  uploads?: Record<string, Record<string, { id: string; url: string; at: string; publish_at?: string | null; privacy?: string; warnings?: string[] }>>
+  uploads?: Record<string, Record<string, { id: string; url: string; at: string; publish_at?: string | null; privacy?: string; warnings?: string[]; synthetic?: boolean }>>
 }
 
 export interface Analysis {
@@ -196,6 +196,8 @@ export interface Final {
   files: string[]
   sizes?: Record<string, number>
   from_version?: number
+  /** Videos (long / short) whose voice-over is the trained voice (My voice): marked on YouTube as altered or synthetic. */
+  synthetic?: string[]
 }
 
 export interface ClaudeRequest {

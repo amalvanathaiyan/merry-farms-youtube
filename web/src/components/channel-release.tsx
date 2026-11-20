@@ -191,6 +191,9 @@ export function ChannelRelease({ row, channel, all, onChange }: { row: VideoRow;
           className="rounded-xl border-2 border-line px-3 py-2 font-semibold text-muted"><T>{"Take back approval"}</T></button>
       </div>
       <p className="text-xs text-muted">{scheduled ? t("A laptop uploads it by itself; it stays private on YouTube until this time.") : t("Set a time, or upload now.")}</p>
+      {!!row.final?.synthetic?.length && (
+        <p className="rounded-lg bg-violet-50 p-2 text-xs text-violet-900"><T>{"Made with your trained voice (Sound like me): it is marked on YouTube as \"altered or synthetic content\", as YouTube asks."}</T></p>
+      )}
     </div>
   )
 }

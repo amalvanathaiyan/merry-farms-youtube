@@ -58,7 +58,7 @@ from analyse import analyse
 from common import ROOT, ffmpeg
 from link import Link, now, open_link
 
-VERSION = "3.0"
+VERSION = "3.1"
 HOME = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "MerryFarmsWorker"
 CONFIG = HOME / "config.json"
 HEARTBEAT = 20
@@ -440,11 +440,14 @@ def do_publish(link: Link, job: dict, cfg: dict, progress) -> str:
                        "tags": edit.get("tags") or [], "categoryId": settings.get("category", "15"),
                        "defaultLanguage": "ta", "defaultAudioLanguage": "ta"}
             status = {"privacyStatus": "private" if later else "public", "selfDeclaredMadeForKids": False}
+            synthetic = is_synthetic(final, edit, kind)
+            if synthetic:  # YouTube's "altered or synthetic content": the voice-over is the trained voice
+                status["containsSyntheticMedia"] = True
             if later:
                 status["publishAt"] = at.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.000Z")
             vid = yt.upload_video(video, snippet, status, progress)
             rec = {"id": vid, "url": f"https://youtu.be/{vid}", "at": now(), "publish_at": status.get("publishAt"),
-                   "laptop": cfg["name"], "warnings": []}
+                   "laptop": cfg["name"], "warnings": [], **({"synthetic": True} if synthetic else {})}
             thumb = out / f"{ch}-thumbnail.png"
             if kind == "long" and thumb.exists():
                 try:
@@ -783,6 +786,20 @@ def sync_voice(link: Link, cfg: dict) -> None:
         link.write_json("myvoice/status.json", out)
 
 
+def synthetic_kinds(edit: dict) -> list[str]:
+    """The videos (long / short) whose voice-over was made with the trained voice: YouTube asks for those to be
+    marked as altered or synthetic content (a real person's voice made by a computer)."""
+    return [k for k in ("long", "short") if any(s.get("mine_path") for s in (edit.get(k) or {}).get("segments", []))]
+
+
+def is_synthetic(final: dict, edit: dict, kind: str) -> bool:
+    """Marked at upload: from the full-quality build; for one built before this was recorded, from the edit's
+    "Sound like me" choice (to be safe)."""
+    if "synthetic" in final:
+        return kind in (final.get("synthetic") or [])
+    return (edit.get("voice") or {}).get("mine") in ("app", "all")
+
+
 def apply_my_voice(edit: dict, ep: str, progress) -> None:
     """edit.voice.mine = "app" (the app voice lines) or "all" (also recordings by others): those voices are turned
     into the studio's own voice before the build (tools/myvoice.py); make_video uses seg["mine_path"]."""
@@ -873,6 +890,7 @@ def do_build(link: Link, job: dict, cfg: dict, progress) -> str:
     except Exception as e:  # never stops a build: the voices stay as they are
         log("my voice skipped:", e)
         progress("your voice could not be used this time; the voice-over stays as it is")
+    synthetic = synthetic_kinds(edit)
     music = edit.get("music") or {}
     if music.get("track"):  # the chosen music, fetched from the shared library once per laptop
         path = MUSIC / music["track"]
@@ -917,7 +935,7 @@ def do_build(link: Link, job: dict, cfg: dict, progress) -> str:
         files = sorted(p.name for p in out.iterdir() if p.suffix == ".mp4" and "-preview" not in p.name)
         link.write_json(f"episodes/{ep}/final.json", {
             "built": now(), "laptop": cfg["name"], "folder": str(out), "files": files, "from_version": old.get("version"),
-            "sizes": {f: (out / f).stat().st_size for f in files}})
+            "sizes": {f: (out / f).stat().st_size for f in files}, "synthetic": synthetic})
         return f"full quality ready on {cfg['name']} ({len(files)} videos){gone}"
     progress("sending the draft to the app")
     shared = sorted(p for p in out.iterdir()
@@ -928,7 +946,8 @@ def do_build(link: Link, job: dict, cfg: dict, progress) -> str:
     link.write_json(f"episodes/{ep}/chapters.json",
                     json.loads(chapters.read_text(encoding="utf-8")) if chapters.exists() else [])
     build = {"version": old.get("version", 0) + 1, "built": now(), "laptop": cfg["name"], "job": job["id"],
-             "files": [p.name for p in shared], "draft": True, **({"missing": missing} if missing else {})}
+             "files": [p.name for p in shared], "draft": True, **({"missing": missing} if missing else {}),
+             **({"synthetic": synthetic} if synthetic else {})}
     link.write_json(f"episodes/{ep}/build.json", build)
     link.delete(f"episodes/{ep}/final.json")  # an older full-quality version no longer matches this edit
     try:

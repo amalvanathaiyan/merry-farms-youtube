@@ -995,4 +995,5 @@ export const TA: Record<string, string> = {
   "To use it in a video: open the video → Edit → Sound like me.": "வீடியோவில் பயன்படுத்த: வீடியோவைத் திறந்து → திருத்து → என் குரல் போல.",
   "The laptop is turning it into your voice (about a minute)…": "லேப்டாப் அதை உங்கள் குரலாக மாற்றுகிறது (சுமார் ஒரு நிமிடம்)…",
   "A first version is saved already: try it below while it keeps learning.": "முதல் பதிப்பு ஏற்கனவே சேமிக்கப்பட்டது: அது தொடர்ந்து கற்கும்போதே கீழே முயற்சி செய்யுங்கள்.",
+  "Made with your trained voice (Sound like me): it is marked on YouTube as \"altered or synthetic content\", as YouTube asks.": "உங்கள் பயிற்றுவித்த குரலில் உருவானது (என் குரல் போல): யூடியூப் கேட்பதுபோல் இது \"மாற்றப்பட்ட அல்லது செயற்கை உள்ளடக்கம்\" என்று குறிக்கப்படுகிறது.",
 }
