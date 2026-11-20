@@ -7,7 +7,7 @@ import { useJson, useLink } from "@/lib/app-context"
 
 /** plan.json: the shooting plan, day by day (written from the 30-day plan; shots are ticked as they are filmed). */
 interface PlanShot { n: number; ta: string; en?: string; short?: boolean }
-interface PlanDay { day: number; date: string; title_ta: string; title_en?: string; shots: PlanShot[]; tips?: string[]; lines?: string[]; folder?: string }
+interface PlanDay { day: number; date: string; title_ta: string; title_en?: string; shots?: PlanShot[]; tips?: string[]; lines?: string[]; folder?: string }
 interface Plan { batch?: string; days: PlanDay[]; every_day?: string[] }
 
 export default function PlanPage() {
@@ -38,7 +38,7 @@ export default function PlanPage() {
       ) : null}
       {days.map((d) => {
         const isOpen = d.date === shown
-        const done = d.shots.filter((s) => ticks?.[`${d.day}-${s.n}`]).length
+        const done = (d.shots ?? []).filter((s) => ticks?.[`${d.day}-${s.n}`]).length
         return (
           <Card key={d.date} title={
             <button onClick={() => setOpen(d.date)} className="text-left">
@@ -46,10 +46,10 @@ export default function PlanPage() {
               {d.date === today && <span className="ml-2 rounded-full bg-leaf px-2 py-0.5 text-xs text-white">today</span>}
               <div className="text-base font-semibold" lang="ta">{d.title_ta}</div>
             </button>
-          } right={<span className="text-sm text-muted">{done}/{d.shots.length}</span>}>
+          } right={<span className="text-sm text-muted">{done}/{(d.shots ?? []).length}</span>}>
             {isOpen && (
               <ul className="space-y-2">
-                {d.shots.map((s) => {
+                {(d.shots ?? []).map((s) => {
                   const key = `${d.day}-${s.n}`
                   return (
                     <li key={key}>

@@ -5,6 +5,7 @@
 import { Lightbulb, RefreshCw } from "lucide-react"
 import Link from "next/link"
 import { useState } from "react"
+import { FilmNext } from "@/components/film-next"
 import { SectionHeader } from "@/components/section-header"
 import { useLaptops } from "@/components/shell"
 import { useToast } from "@/components/toast"
@@ -82,6 +83,8 @@ export default function InsightsPage() {
           </section>
         </>
       )}
+
+      {lib && <FilmNext channel={ch} name={channels.find((c) => c.id === ch)?.name ?? ""} lib={lib} ins={i} />}
 
       {recent.length > 0 && (
         <section className="flex flex-col gap-2 rounded-2xl border-2 border-line bg-white p-4 text-sm">

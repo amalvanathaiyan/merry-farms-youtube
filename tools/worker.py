@@ -58,7 +58,7 @@ from analyse import analyse
 from common import ROOT, ffmpeg
 from link import Link, now, open_link
 
-VERSION = "3.5"
+VERSION = "3.6"
 HOME = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "MerryFarmsWorker"
 CONFIG = HOME / "config.json"
 HEARTBEAT = 20
@@ -2156,6 +2156,56 @@ def do_translate(link: Link, job: dict, cfg: dict, progress) -> str:
     return f"translated ({answer.count(chr(10)) + 1} lines); check them in the app"
 
 
+IDEAS_SYSTEM = ("You help a Tamil family plan their farm YouTube channel. You get the channel's own numbers and plan. "
+                "Answer only with the JSON asked for: no other text.")
+
+
+def parse_ideas(answer: str) -> list[dict]:
+    """Claude's ideas: the JSON list in the answer (with or without a code fence), cleaned to the fields the app
+    shows; [] when there is none."""
+    a, b = answer.find("["), answer.rfind("]")
+    if a < 0 or b <= a:
+        return []
+    try:
+        raw = json.loads(answer[a:b + 1])
+    except ValueError:
+        return []
+    out = []
+    for x in raw if isinstance(raw, list) else []:
+        if not isinstance(x, dict) or not (x.get("title_ta") or x.get("title_en")):
+            continue
+        shots = [str(sh).strip() for sh in (x.get("shots") or []) if str(sh).strip()][:8]
+        out.append({"title_ta": str(x.get("title_ta") or "").strip(), "title_en": str(x.get("title_en") or "").strip(),
+                    "kind": "short" if str(x.get("kind", "")).lower().startswith("short") else "long",
+                    "shots": shots, "why": str(x.get("why") or "").strip()})
+    return out[:8]
+
+
+def do_ideas(link: Link, job: dict, cfg: dict, progress) -> str:
+    """ideas channel=<id> request=<…>: Claude Code on this laptop (the family's subscription) suggests what to film
+    next from the channel's own numbers (the request is built in the app: web/src/components/film-next.tsx); the
+    ideas go to ideas/<channel>.json. The copy-paste way (claude.ai) needs no laptop."""
+    import tempfile
+    p = job.get("params", {})
+    st = studio(link)
+    if st is not None and not (st.get("plan") or {}).get("claude"):
+        raise RuntimeError("this studio's plan does not include Claude on the laptop: use the copy-paste way")
+    request, ch = p.get("request", ""), p.get("channel", "")
+    if not request.strip() or not ch:
+        raise RuntimeError("nothing to ask")
+    model = ((link.read_json("settings.json", {}) or {}).get("claude") or {}).get("model", "sonnet")
+    progress("asking Claude what to film next")
+    with tempfile.TemporaryDirectory() as tmp:
+        answer, usage = suggest.run_automatic(Path(tmp), request, model, system=IDEAS_SYSTEM, sheet=False)
+    suggest.record_usage(link, "_app", {"request": job["id"], "for": "ideas", "mode": "automatic", "at": now(),
+                                        "laptop": cfg["name"], **usage})
+    ideas = parse_ideas(answer)
+    if not ideas:
+        raise RuntimeError("Claude's answer had no ideas in it; try again")
+    link.write_json(f"ideas/{ch}.json", {"at": now(), "by": "claude", "mode": "automatic", "laptop": cfg["name"], "ideas": ideas})
+    return f"{len(ideas)} idea(s) from Claude"
+
+
 def do_music(link: Link, job: dict, cfg: dict, progress) -> str:
     """music remove=<file>: take a track out of the shared library (videos already made keep their sound).
     music fetch=<url> name=<file> credit=<text>: download a free track found in the app (Openverse: CC0 or CC BY)
@@ -2191,7 +2241,7 @@ HANDLERS = {"scan": lambda link, job, cfg, progress: do_scan(link, job, cfg), "b
             "analyse": do_analyse, "suggest": do_suggest, "answer": do_answer, "storage": do_storage, "clear": do_clear,
             "archive": do_archive, "voice": do_voice,
             "publish": do_publish, "unpublish": do_unpublish, "remove": do_remove, "music": do_music, "review": do_review, "youtube": do_youtube, "art": do_art, "transcribe": do_transcribe, "move_files": do_move_files,
-            "backup": do_backup, "make_short": do_make_short, "make_shorts": do_make_shorts, "yt_library": do_yt_library, "yt_video": do_yt_video, "translate": do_translate, "purge": do_purge, "clip_purge": do_clip_purge,
+            "backup": do_backup, "make_short": do_make_short, "make_shorts": do_make_shorts, "yt_library": do_yt_library, "yt_video": do_yt_video, "translate": do_translate, "ideas": do_ideas, "purge": do_purge, "clip_purge": do_clip_purge,
             "voice_train": do_voice_train, "voice_stop": do_voice_stop, "voice_try": do_voice_try,
             "voice_delete": do_voice_delete,
             "captions": do_captions, "usage": do_usage,
