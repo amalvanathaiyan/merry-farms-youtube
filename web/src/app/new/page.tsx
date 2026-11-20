@@ -14,6 +14,7 @@ import type { Studio } from "@/lib/tenant"
 import { createEpisode } from "@/lib/episodes"
 import { newJob } from "@/lib/link"
 import type { ClipInfo, ClipsFile } from "@/lib/types"
+import { useClipBin } from "@/lib/clipbin"
 
 export default function NewVideoPage() {
   return <Suspense><NewVideo /></Suspense>
@@ -39,6 +40,7 @@ function NewVideo() {
   const link = useLink()
   const router = useRouter()
   const [clips] = useJson<ClipsFile>("clips.json")
+  const [clipBin] = useClipBin() // deleted clips are not offered
   const [picked, setPicked] = useState<string[]>(() => q.get("clips")?.split("|").filter(Boolean) ?? [])
   const [step, setStep] = useState<1 | 2>(1)
   const [name, setName] = useState("")
@@ -51,7 +53,7 @@ function NewVideo() {
   const hasShort = chosen.some((c) => c.orientation === "portrait")
   const hasLong = chosen.some((c) => c.orientation !== "portrait")
   const [busy, setBusy] = useState(false)
-  const days = Object.entries(clips?.days ?? {})
+  const days = Object.entries(clips?.days ?? {}).map(([d, items]) => [d, items.filter((c) => !clipBin[c.src])] as [string, ClipInfo[]]).filter(([, items]) => items.length)
   const toggle = (src: string) => setPicked((p) => (p.includes(src) ? p.filter((x) => x !== src) : [...p, src]))
 
   const build = async () => {

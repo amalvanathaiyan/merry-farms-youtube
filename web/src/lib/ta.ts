@@ -1032,4 +1032,13 @@ export const TA: Record<string, string> = {
   "{n} line(s) not in {name}'s voice yet: make them on the laptop": "{n} வரி(கள்) இன்னும் {name} குரலில் இல்லை: லேப்டாப்பில் உருவாக்குங்கள்",
   "Sound like me: {name}'s voice": "என் குரல் போல: {name} குரல்",
   "lines not made yet play in the app voice": "இன்னும் உருவாக்காத வரிகள் ஆப் குரலில் ஒலிக்கும்",
+  "{n} clip(s) moved to the Bin: restore them within {d} days": "{n} கிளிப்(புகள்) குப்பைத் தொட்டிக்குச் சென்றன: {d} நாட்களுக்குள் மீட்கலாம்",
+  "{n} clip(s) go to the Bin for {d} days, then are deleted from Google Drive (into Drive's own Trash). Videos already on YouTube are not touched.": "{n} கிளிப்(புகள்) {d} நாட்கள் குப்பைத் தொட்டியில் இருக்கும், பிறகு Google Drive-இலிருந்து நீக்கப்படும் (டிரைவின் சொந்தக் குப்பைக்கு). யூடியூபில் உள்ள வீடியோக்கள் பாதிக்கப்படாது.",
+  "Delete": "நீக்கு",
+  "Deleted clips stay here for {d} days, then the laptop deletes them from Google Drive (they wait 30 more days in Drive's own Trash). A clip that a video still being worked on uses is never deleted.": "நீக்கிய கிளிப்புகள் {d} நாட்கள் இங்கே இருக்கும், பிறகு லேப்டாப் அவற்றை Google Drive-இலிருந்து நீக்கும் (டிரைவின் குப்பையில் மேலும் 30 நாட்கள் இருக்கும்). இன்னும் வேலை நடக்கும் வீடியோ பயன்படுத்தும் கிளிப் ஒருபோதும் நீக்கப்படாது.",
+  "Deleted for good on {d}": "{d} அன்று நிரந்தரமாக நீக்கப்படும்",
+  "Restored: it is back in Clips": "மீட்கப்பட்டது: மீண்டும் கிளிப்புகளில் உள்ளது",
+  "The file is deleted from Google Drive (into Drive's own Trash for 30 days).": "கோப்பு Google Drive-இலிருந்து நீக்கப்படும் (டிரைவின் குப்பையில் 30 நாட்கள்).",
+  "All {n} are deleted from Google Drive (into Drive's own Trash for 30 days).": "{n} அனைத்தும் Google Drive-இலிருந்து நீக்கப்படும் (டிரைவின் குப்பையில் 30 நாட்கள்).",
+  "The laptop is deleting them": "லேப்டாப் அவற்றை நீக்குகிறது",
 }

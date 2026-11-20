@@ -58,7 +58,7 @@ from analyse import analyse
 from common import ROOT, ffmpeg
 from link import Link, now, open_link
 
-VERSION = "3.4"
+VERSION = "3.5"
 HOME = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "MerryFarmsWorker"
 CONFIG = HOME / "config.json"
 HEARTBEAT = 20
@@ -487,7 +487,7 @@ def may_publish(link: Link) -> str:
             "paused": "this studio is paused", "ended": "this studio has ended"}.get(s.get("status", ""), "this studio is not active")
 
 
-REVIEW_JOBS = {"scan", "storage", "usage", "yt_library", "purge"}  # what a studio under review may ask the laptop for
+REVIEW_JOBS = {"scan", "storage", "usage", "yt_library", "purge", "clip_purge"}  # what a studio under review may ask the laptop for
 REVIEW_YOUTUBE = {"test", "connect", "exchange", "disconnect"}  # connecting the channel is part of the review
 
 
@@ -1519,6 +1519,77 @@ def empty_bin(link: Link) -> None:
         log(f"bin: {e.get('name', e['id'])} deleted for good after {BIN_DAYS} days")
 
 
+CLIP_BIN_DAYS = 30
+
+
+def clip_users(link: Link, src: str) -> list[str]:
+    """Videos still being worked on (not in the bin, not yet on YouTube) that use this clip."""
+    out = []
+    for e in episodes(link):
+        if e.get("status") == "uploaded":
+            continue
+        edit = link.read_json(f"episodes/{e['id']}/edit.json", {}) or {}
+        used = set(e.get("clips", [])) | {seg.get("src") for k in ("long", "short") for seg in (edit.get(k) or {}).get("segments", [])}
+        if src in used:
+            out.append(e.get("name", e["id"]))
+    return out
+
+
+def purge_clip(link: Link, src: str) -> str:
+    """A clip gone for good: the file (Drive for desktop moves it to Google Drive's Trash, kept there 30 more days),
+    its picture and small copy in the link, and its place in the clip list. "" when done, else why it was kept."""
+    users = clip_users(link, src)
+    if users:
+        return f"kept: used by {', '.join(users[:3])}"
+    try:
+        f = clips.resolve(src)
+        if f.exists():
+            f.unlink()
+    except Exception as e:
+        return f"kept: {e}"
+    data = link.read_json("clips.json", {}) or {}
+    for day, items in list((data.get("days") or {}).items()):
+        for c in [c for c in items if c.get("src") == src]:
+            for name in (c.get("thumb"), c.get("proxy")):
+                if name:
+                    link.delete(name)
+            items.remove(c)
+        if not items:
+            data["days"].pop(day)
+    link.write_json("clips.json", data)
+    return ""
+
+
+def do_clip_purge(link: Link, job: dict, cfg: dict, progress) -> str:
+    """clip_purge srcs=<a|b|…>: clips in the bin deleted for good now (none: those in the bin over 30 days)."""
+    want = [x for x in (job.get("params", {}).get("srcs") or "").split("|") if x]
+    bin_ = link.read_json("clipbin.json", {}) or {}
+    old = lambda v: time.time() - datetime_ts((v or {}).get("at", "")) > CLIP_BIN_DAYS * 86400
+    due = [src for src, v in bin_.items() if (src in want if want else old(v))]
+    gone, kept = [], []
+    for src in due:
+        progress(f"deleting {src.split('/')[-1]} for good")
+        why = purge_clip(link, src)
+        if why:
+            kept.append(f"{src.split('/')[-1]} ({why})")
+        else:
+            gone.append(src)
+    if gone:
+        latest = link.read_json("clipbin.json", {}) or {}  # the app may have changed it meanwhile
+        for src in gone:
+            latest.pop(src, None)
+        link.write_json("clipbin.json", latest)
+    return (f"{len(gone)} clip(s) deleted for good (in Google Drive's Trash for 30 days)" +
+            (f"; {len(kept)} kept: {', '.join(kept[:3])}" if kept else ""))
+
+
+def empty_clip_bin(link: Link) -> None:
+    """Every so often: clips in the bin for over 30 days are deleted for good."""
+    bin_ = link.read_json("clipbin.json", {}) or {}
+    if any(time.time() - datetime_ts((v or {}).get("at", "")) > CLIP_BIN_DAYS * 86400 for v in bin_.values()):
+        log("clip bin:", do_clip_purge(link, {"params": {}}, {}, lambda m: None))
+
+
 def in_bin(link: Link, job: dict) -> str:
     """A job for a video that is in the bin waits for nothing: it is not done (restore the video to use it)."""
     if job.get("episode", "_app") == "_app" or job.get("type") == "purge":
@@ -2120,7 +2191,7 @@ HANDLERS = {"scan": lambda link, job, cfg, progress: do_scan(link, job, cfg), "b
             "analyse": do_analyse, "suggest": do_suggest, "answer": do_answer, "storage": do_storage, "clear": do_clear,
             "archive": do_archive, "voice": do_voice,
             "publish": do_publish, "unpublish": do_unpublish, "remove": do_remove, "music": do_music, "review": do_review, "youtube": do_youtube, "art": do_art, "transcribe": do_transcribe, "move_files": do_move_files,
-            "backup": do_backup, "make_short": do_make_short, "make_shorts": do_make_shorts, "yt_library": do_yt_library, "yt_video": do_yt_video, "translate": do_translate, "purge": do_purge,
+            "backup": do_backup, "make_short": do_make_short, "make_shorts": do_make_shorts, "yt_library": do_yt_library, "yt_video": do_yt_video, "translate": do_translate, "purge": do_purge, "clip_purge": do_clip_purge,
             "voice_train": do_voice_train, "voice_stop": do_voice_stop, "voice_try": do_voice_try,
             "voice_delete": do_voice_delete,
             "captions": do_captions, "usage": do_usage,
@@ -2337,6 +2408,7 @@ class Worker:
                             log("daily channel read failed:", e)
                         try:
                             empty_bin(self.link)
+                            empty_clip_bin(self.link)
                         except Exception as e:
                             log("emptying the bin failed:", e)
                         try:
