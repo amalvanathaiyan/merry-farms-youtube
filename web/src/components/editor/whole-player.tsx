@@ -15,24 +15,52 @@ import { T, useT } from "@/lib/i18n"
 import { newJob, type Job } from "@/lib/link"
 import type { ClipInfo, Edit, Segment } from "@/lib/types"
 import { voiceFileName } from "@/lib/voice-files"
+import { useTrainedVoices } from "@/lib/voices"
 
-export interface Voices { seconds: Record<number, number>; urls: Record<number, string>; missing: number; reload: () => void }
+export interface Voices {
+  seconds: Record<number, number>; urls: Record<number, string>; missing: number; reload: () => void
+  /** Sound like me: the trained voice used, and how many lines are not in it yet (those play in their usual voice). */
+  mine?: { name: string; missing: number }
+}
 
-/** For each piece: its voice's address and length when known (recordings: from the file; app voice: once voiced). */
+type MineIndex = Record<string, { trained?: string; files?: Record<string, { file: string; seconds: number }> }>
+
+/** For each piece: its voice's address and length when known (recordings: from the file; app voice: once voiced;
+ * with Sound like me on, the trained voice's copy once the laptop has made it: episodes/<id>/voice/mine.json). */
 export function useVoices(id: string, edit: Edit | null | undefined, segs: Segment[]): Voices {
   const link = useLink()
-  const [found, setFound] = useState<{ key: string; seconds: Record<number, number>; urls: Record<number, string>; missing: number }>({ key: "", seconds: {}, urls: {}, missing: 0 })
+  const trained = useTrainedVoices()
+  const mineOn = edit?.voice?.mine
+  const who = mineOn ? trained.find((v) => v.id === edit?.voice?.who) ?? trained[0] : undefined
+  const [found, setFound] = useState<{ key: string; seconds: Record<number, number>; urls: Record<number, string>; missing: number; mineMissing: number }>({ key: "", seconds: {}, urls: {}, missing: 0, mineMissing: 0 })
   const [round, setRound] = useState(0)
-  const key = JSON.stringify([segs.map((s) => [s.rec, s.line, s.voice_src]), edit?.voice, round])
+  const key = JSON.stringify([segs.map((s) => [s.rec, s.line, s.voice_src]), edit?.voice, round, who?.id, who?.model.trained])
   useEffect(() => {
     let gone = false
     ;(async () => {
       const index = (await link.readJson<Record<string, number>>(`episodes/${id}/voice/index.json`)) ?? {}
+      const mineAll = who ? (await link.readJson<MineIndex>(`episodes/${id}/voice/mine.json`)) ?? {} : {}
+      const mineFiles = who && mineAll[who.id]?.trained === who.model.trained ? mineAll[who.id]?.files ?? {} : {}
       const seconds: Record<number, number> = {}
       const urls: Record<number, string> = {}
-      let missing = 0
+      let missing = 0, mineMissing = 0
+      /** The trained voice's copy of this line or recording, when Sound like me is on and the laptop has made it. */
+      const mine = async (k: string, i: number): Promise<boolean> => {
+        const m = mineFiles[k]
+        if (!m) { mineMissing++; return false }
+        const url = await link.fileUrl(m.file).catch(() => "")
+        if (!url) { mineMissing++; return false }
+        urls[i] = url
+        seconds[i] = m.seconds
+        return true
+      }
       await Promise.all(segs.map(async (s, i) => {
         const use = voiceUse(s)
+        if (use === "recorded" && s.rec && who && mineOn === "all" && await mine(s.rec, i)) return
+        if (use === "app" && who) {
+          const file = await voiceFileName(s.line ?? "", edit?.voice)
+          if (await mine(file, i)) return
+        }
         if (use === "recorded" && s.rec) {
           const url = await link.fileUrl(`episodes/${id}/${s.rec}`).catch(() => "")
           if (!url) return
@@ -53,12 +81,13 @@ export function useVoices(id: string, edit: Edit | null | undefined, segs: Segme
           } else missing++
         }
       }))
-      if (!gone) setFound({ key, seconds, urls, missing })
+      if (!gone) setFound({ key, seconds, urls, missing, mineMissing })
     })()
     return () => { gone = true }
   }, [key, id, link]) // eslint-disable-line react-hooks/exhaustive-deps
   const reload = useCallback(() => setRound((r) => r + 1), [])
-  return { seconds: found.seconds, urls: found.urls, missing: found.missing, reload }
+  return { seconds: found.seconds, urls: found.urls, missing: found.missing, reload,
+    ...(who ? { mine: { name: who.name, missing: found.mineMissing } } : {}) }
 }
 
 const clamp = (x: number, a: number, b: number) => Math.max(a, Math.min(b, x))
@@ -249,7 +278,7 @@ export function WholePlayer({ id, edit, kind, lay, clipBySrc, voices, time, onTi
   const voiceAll = async () => {
     setVoicing(true)
     const jobId = await newJob(link, id, "voice_all")
-    for (let n = 0; n < 200; n++) {
+    for (let n = 0; n < 400; n++) { // the trained voice takes a few minutes for a whole video
       await new Promise((r) => setTimeout(r, 2500))
       const j = await link.readJson<Job>(`episodes/${id}/jobs/${jobId}.json`)
       if (j?.state === "done") { setVoicing(false); voices.reload(); toast(j.message ?? t("Done")); return }
@@ -341,12 +370,15 @@ export function WholePlayer({ id, edit, kind, lay, clipBySrc, voices, time, onTi
         </button>
         <span className="w-24 shrink-0 text-right text-sm tabular-nums">{mmss(T0)} / {mmss(lay.total)}</span>
       </div>
-      {voices.missing > 0 && (
+      {(voices.missing > 0 || (voices.mine?.missing ?? 0) > 0) && (
         <button type="button" disabled={voicing} onClick={voiceAll}
           className="flex min-h-10 items-center justify-center gap-2 rounded-xl border border-white/30 text-sm font-semibold disabled:opacity-60">
-          <Wand2 className="size-4" aria-hidden /> {voicing ? t("The laptop is voicing the lines…") : t("{n} line(s) not voiced yet: voice them on the laptop", { n: voices.missing })}
+          <Wand2 className="size-4" aria-hidden /> {voicing ? t(voices.mine ? "The laptop is making the lines in {name}'s voice (a few minutes)…" : "The laptop is voicing the lines…", { name: voices.mine?.name ?? "" })
+            : voices.missing > 0 ? t("{n} line(s) not voiced yet: voice them on the laptop", { n: voices.missing })
+            : t("{n} line(s) not in {name}'s voice yet: make them on the laptop", { n: voices.mine!.missing, name: voices.mine!.name })}
         </button>
       )}
+      {voices.mine && <p className="text-center text-xs text-white/80">{t("Sound like me: {name}'s voice", { name: voices.mine.name })}{voices.mine.missing ? ` · ${t("lines not made yet play in the app voice")}` : ""}</p>}
       <p className="text-center text-xs text-white/70"><T>{"A quick preview from the small copies. The draft is the exact result (steadying, colour, sound levels)."}</T></p>
     </section>
   )

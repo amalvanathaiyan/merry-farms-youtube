@@ -1028,4 +1028,8 @@ export const TA: Record<string, string> = {
   "The voice chosen before was deleted: the first trained voice is used.": "முன்பு தேர்ந்தெடுத்த குரல் நீக்கப்பட்டது: பயிற்றுவித்த முதல் குரல் பயன்படுத்தப்படும்.",
   "Uses a trained voice (My voice). Building takes a few minutes longer.": "பயிற்றுவித்த குரலைப் பயன்படுத்துகிறது (என் குரல்). உருவாக்க சில நிமிடங்கள் கூடுதலாகும்.",
   "RVC through Applio (MIT); pretrained on the VCTK corpus (CC BY 4.0); ContentVec and FCPE (MIT). YouTube asks you to tick \"altered or synthetic content\" when a realistic voice is made this way: the laptop does it for you.": "Applio வழியாக RVC (MIT); VCTK தொகுப்பில் முன்பயிற்சி (CC BY 4.0); ContentVec, FCPE (MIT). இப்படி உருவாக்கிய இயல்பான குரலுக்கு யூடியூப் \"மாற்றப்பட்ட அல்லது செயற்கை உள்ளடக்கம்\" என்று குறிக்கச் சொல்கிறது: லேப்டாப் அதைத் தானே செய்யும்.",
+  "The laptop is making the lines in {name}'s voice (a few minutes)…": "லேப்டாப் வரிகளை {name} குரலில் உருவாக்குகிறது (சில நிமிடங்கள்)…",
+  "{n} line(s) not in {name}'s voice yet: make them on the laptop": "{n} வரி(கள்) இன்னும் {name} குரலில் இல்லை: லேப்டாப்பில் உருவாக்குங்கள்",
+  "Sound like me: {name}'s voice": "என் குரல் போல: {name} குரல்",
+  "lines not made yet play in the app voice": "இன்னும் உருவாக்காத வரிகள் ஆப் குரலில் ஒலிக்கும்",
 }

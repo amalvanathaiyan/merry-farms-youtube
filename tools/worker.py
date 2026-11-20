@@ -58,7 +58,7 @@ from analyse import analyse
 from common import ROOT, ffmpeg
 from link import Link, now, open_link
 
-VERSION = "3.3"
+VERSION = "3.4"
 HOME = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "MerryFarmsWorker"
 CONFIG = HOME / "config.json"
 HEARTBEAT = 20
@@ -303,15 +303,13 @@ def voice_preview_mine(link: Link, job: dict, params: dict, text: str, work: Pat
     done = myvoice.convert_many(HOME, who, [(src, dst)], progress)
     if not done:
         raise RuntimeError("it could not be turned into the trained voice")
-    m4a = work / f"{who}-{dst.stem}.m4a"
-    if not m4a.exists():
-        subprocess.run([str(myvoice.FFMPEG), "-y", "-loglevel", "error", "-i", done[str(src)], "-af", "highpass=f=70,dynaudnorm=f=200:g=11",
-                        "-c:a", "aac", "-b:a", "128k", str(m4a)], check=True, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    m4a = mine_m4a(done[str(src)], work / f"{who}-{dst.stem}.m4a")
     name = f"episodes/{ep}/voice/{m4a.name}"
     link.put_file(m4a, name)
     job["voice_file"] = name
     secs = make_video.duration(m4a)
     job["voice_seconds"] = round(secs, 2)
+    remember_mine(link, ep, who, {(params["rec"] if params.get("rec") else src.name): {"file": name, "seconds": round(secs, 2)}})
     return f"{secs:.1f} s in the trained voice"
 
 
@@ -348,7 +346,88 @@ def do_voice_all(link: Link, job: dict, cfg: dict, progress) -> str:
         made[mp3.name] = round(secs, 2)
     if made:
         remember_voices(link, ep, made)
-    return f"{len(made)} line(s) voiced, {len(lines) - len(made)} already were"
+    mine = ""
+    if voice.get("mine") in ("app", "all"):
+        try:
+            mine = "; " + mine_previews(link, ep, edit, progress)
+        except Exception as e:  # the app voice lines are there anyway
+            log("trained-voice previews failed:", e)
+            mine = "; the trained voice could not be made this time"
+    return f"{len(made)} line(s) voiced, {len(lines) - len(made)} already were" + mine
+
+
+def remember_mine(link: Link, ep: str, who: str, add: dict) -> None:
+    """episodes/<id>/voice/mine.json: per voice, the trained-voice copy of each line (key: the app voice file name)
+    or recording (key: rec/<file>), with the model it was made with, for the editor's whole-video preview."""
+    import myvoice
+    m = myvoice.model(HOME, who) or {}
+    index = link.read_json(f"episodes/{ep}/voice/mine.json", {}) or {}
+    entry = index.get(who) or {}
+    if entry.get("trained") != m.get("trained"):  # retrained since: the old copies no longer match
+        entry = {"trained": m.get("trained"), "files": {}}
+    entry.setdefault("files", {}).update(add)
+    index[who] = entry
+    link.write_json(f"episodes/{ep}/voice/mine.json", index)
+
+
+def mine_m4a(src: str, out: Path) -> Path:
+    import myvoice
+    if not out.exists():
+        subprocess.run([str(myvoice.FFMPEG), "-y", "-loglevel", "error", "-i", src, "-af", "highpass=f=70,dynaudnorm=f=200:g=11",
+                        "-c:a", "aac", "-b:a", "128k", str(out)], check=True, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    return out
+
+
+def mine_previews(link: Link, ep: str, edit: dict, progress) -> str:
+    """Every app voice line (and, with "all", every recording) of the video in the chosen trained voice, in one go
+    (the model loads once), for the editor's whole-video preview; the build reuses the same copies."""
+    import make_video
+    import myvoice
+    v = edit.get("voice") or {}
+    who = v.get("who")
+    if not who or not myvoice.model(HOME, who):
+        who = pick_voice(link)
+    if not who or not myvoice.model(HOME, who):
+        return "no trained voice on this laptop yet"
+    have = ((link.read_json(f"episodes/{ep}/voice/mine.json", {}) or {}).get(who) or {})
+    if have.get("trained") != (myvoice.model(HOME, who) or {}).get("trained"):
+        have = {}
+    work = HOME / "voices-lines"
+    work.mkdir(parents=True, exist_ok=True)
+    todo = {}  # key → source file
+    for kind in ("long", "short"):
+        for seg in (edit.get(kind) or {}).get("segments", []):
+            if seg.get("voice_src") == "none":
+                continue
+            if seg.get("rec") and (seg.get("voice_src") in (None, "recorded")):
+                if v.get("mine") != "all":
+                    continue
+                key = seg["rec"]
+                src = HOME / "episodes" / ep / "rec" / Path(seg["rec"]).name
+                if not (src.exists() or link.get_file(f"episodes/{ep}/{seg['rec']}", src)):
+                    continue
+            elif (seg.get("line") or "").strip():
+                src, _ = make_video.voice_line(seg["line"].strip(), v, work)
+                key = src.name
+            else:
+                continue
+            if key not in (have.get("files") or {}):
+                todo[key] = src
+    if not todo:
+        return "every line is in the trained voice already"
+    pairs = [(src, myvoice.cached(HOME, who, src)) for src in todo.values()]
+    progress(f"turning {len(pairs)} line(s) into the trained voice")
+    done = myvoice.convert_many(HOME, who, pairs, progress)
+    add = {}
+    for key, src in todo.items():
+        if str(src) in done:
+            out = mine_m4a(done[str(src)], work / f"{who}-{Path(done[str(src)]).stem}.m4a")
+            name = f"episodes/{ep}/voice/{out.name}"
+            link.put_file(out, name)
+            add[key] = {"file": name, "seconds": round(make_video.duration(out), 2)}
+    if add:
+        remember_mine(link, ep, who, add)
+    return f"{len(add)} line(s) in the trained voice" + (f", {len(todo) - len(add)} could not be made" if len(add) < len(todo) else "")
 
 
 FOOTER = "© {year} Merry Frames. All rights reserved. Please do not re-upload."
