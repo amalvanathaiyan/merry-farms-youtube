@@ -254,6 +254,8 @@ def build_segment(i: int, seg: dict, kind: str, voice: dict, work: Path, crisp: 
         clean_voice = (",highpass=f=80,lowpass=f=12000,afftdn=nf=-25,"
                        "silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.1,deesser,dynaudnorm=f=200:g=11")
         line = line or " "  # mixed like a voice line; its subtitles come from the written line, if any
+        seg["_voice_file"] = str(rec)
+        seg["_voice_clean"] = clean_voice.lstrip(",")  # word timing listens to it as it will sound (start trimmed)
     elif line:
         if seg.get("mine_path") and Path(seg["mine_path"]).exists():  # the app voice line turned into your voice
             mp3 = Path(seg["mine_path"])
@@ -261,6 +263,7 @@ def build_segment(i: int, seg: dict, kind: str, voice: dict, work: Path, crisp: 
             clean_voice = ",highpass=f=70,dynaudnorm=f=200:g=11"
         else:
             mp3, vlen = voice_line(line, voice, work)
+        seg["_voice_file"] = str(mp3)
         length = max(shown, vd + vlen + VOICE_TAIL)
         inputs += ["-i", str(mp3)]
     freeze = max(0.0, min(10.0, float(seg.get("freeze", 0) or 0)))  # the last picture held a little longer
@@ -531,7 +534,8 @@ def animate_captions(ass: Path, cues: list[tuple[float, float, str]], kind: str)
         if not rows:
             continue
         clean = lambda x: x.replace("{", "(").replace("}", ")")
-        timed = word_times(clean(rows[0]), a, b)
+        heard = WORDS.get((a, b, text))
+        timed = [(s_, e_, clean(w_)) for s_, e_, w_ in heard] if heard else word_times(clean(rows[0]), a, b)
         groups, cur = [], []
         for wt in timed:
             if cur and (len(cur) >= most_words or sum(len(x[2]) + 1 for x in cur) + len(wt[2]) > most_chars):
@@ -596,6 +600,9 @@ def build_body(kind: str, part: dict, voice: dict, out_dir: Path, work: Path, ma
     files, cues, t, starts, captions = [], [], 0.0, [], []
     spoken: list[tuple[float, float, str]] = []  # every stretch of voice (written or recorded), for the music dip
     segs = part["segments"]
+    style = subs.get("style", "shorts")  # word by word: "shorts" (default), "both", or "plain"
+    word_by_word = (subs["burn"] == "both" or (subs["burn"] == "shorts" and kind == "short")) and (
+        style == "both" or (style == "shorts" and kind == "short"))
     # transitions (a piece's "transition": how it starts after the one before): cut (default), fade (crossfade),
     # black (dip through black), slide. With any of them, every boundary is blended (a cut becomes one frame).
     blended = any((s.get("transition") or "cut") != "cut" for s in segs[1:])
@@ -619,7 +626,11 @@ def build_body(kind: str, part: dict, voice: dict, out_dir: Path, work: Path, ma
         if vlen:
             spoken.append((t + vd, t + vd + vlen, ""))
         if vlen and (seg.get("line") or "").strip():
-            spread(cues, seg["line"], t + vd, t + vd + vlen, limit)
+            timed = spoken_words(seg, work, i, kind) if word_by_word else []
+            if timed:
+                spread_words(cues, seg["line"], [(t + vd + a, t + vd + b, w_) for a, b, w_ in timed], limit)
+            else:
+                spread(cues, seg["line"], t + vd, t + vd + vlen, limit)
             if subs["english"] and (seg.get("line_en") or "").strip():
                 spread(en_cues, seg["line_en"], t + vd, t + vd + vlen, limit + 8)
         if subs["spoken"] and seg.get("said"):
@@ -694,6 +705,43 @@ def build_body(kind: str, part: dict, voice: dict, out_dir: Path, work: Path, ma
     else:
         ffmpeg("-i", rel(joined), "-vf", vf, "-af", level, *ENC_FINAL, *ENC_A, rel(body))
     return body, cues, en_cues, starts
+
+
+WORDS: dict[tuple[float, float, str], list[tuple[float, float, str]]] = {}  # a cue's words with their heard times
+
+
+def spoken_words(seg: dict, work: Path, i: int, kind: str) -> list[tuple[float, float, str]]:
+    """The piece's written words with the times they are said in its voice (tools/wordtime.py), seconds from the
+    voice's start; [] when not known (the caller shares the time out by length)."""
+    path = seg.get("_voice_file")
+    if not path or not Path(path).exists():
+        return []
+    try:
+        import wordtime
+        src = Path(path)
+        if seg.get("_voice_clean"):  # a recording: listen to it as it will sound (the start trimmed by the clean-up)
+            src = work / f"{kind}-voice{i:02}-clean.wav"
+            ffmpeg("-i", str(path), "-af", seg["_voice_clean"], "-ac", "1", "-ar", "16000", rel(src))
+        return wordtime.align(seg["line"].strip(), wordtime.heard(src))
+    except Exception as e:  # never stops a build
+        print("  word timing skipped:", e)
+        return []
+
+
+def spread_words(out: list, text: str, timed: list[tuple[float, float, str]], limit: int) -> None:
+    """A line as subtitles in screen-sized pieces, each on screen from its first word to its last word (as said);
+    the words' times are kept for the word-by-word captions (WORDS)."""
+    pieces = chunks(text.strip(), limit)
+    k = 0
+    for n, p in enumerate(pieces):
+        ws = timed[k:k + len(p.split())]
+        k += len(p.split())
+        if not ws:
+            continue
+        nxt = timed[k][0] if k < len(timed) else ws[-1][1]
+        cue = (ws[0][0], max(ws[-1][1], min(nxt, ws[-1][1] + 0.4)), p)
+        out.append(cue)
+        WORDS[cue] = ws
 
 
 def spread(out: list, text: str, a: float, b: float, limit: int) -> None:
