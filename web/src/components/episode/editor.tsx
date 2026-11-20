@@ -8,7 +8,7 @@ import { useState } from "react"
 import { Button, Card } from "@/components/ui"
 import { useJson, useLink } from "@/lib/app-context"
 import { newJob, type Job } from "@/lib/link"
-import { VOICES, type Analysis, type Edit, type EpisodeInfo, type Segment, type Suggestion } from "@/lib/types"
+import { VOICES, type Analysis, type Edit, type EpisodeInfo, type MyVoiceStatus, type Segment, type Suggestion } from "@/lib/types"
 
 const WORDS_PER_SECOND = 1.5 // Pallavi and Valluvar speak about 1.5–1.6 Tamil words a second
 
@@ -19,6 +19,7 @@ export function EditorCard({ id, info, analyses, jobs, onRebuild }: {
   const name = `episodes/${id}/edit.json`
   const [saved, reload] = useJson<Edit>(name)
   const [suggestion] = useJson<Suggestion>(`episodes/${id}/suggestion.json`)
+  const [myVoice] = useJson<MyVoiceStatus>("myvoice/status.json")
   const [draft, setDraft] = useState<Edit | null>(null) // unsaved changes; without them the saved edit is shown
   const [busy, setBusy] = useState(false)
   const edit = draft ?? saved
@@ -83,6 +84,24 @@ export function EditorCard({ id, info, analyses, jobs, onRebuild }: {
           </select>
         </label>
       </div>
+
+      {myVoice?.model ? (
+        <label className="mt-3 block rounded-xl border-2 border-leaf/40 bg-green-50 p-3">
+          <span className="text-sm font-semibold"><T>{"Sound like me"}</T></span>
+          <select value={edit.voice?.mine ?? ""} onChange={(ev) => change((e) => {
+            const v = { ...e.voice }
+            if (ev.target.value) v.mine = ev.target.value as "app" | "all"; else delete v.mine
+            e.voice = v
+          })} className="mt-1 w-full rounded-xl border border-line bg-white px-3 py-2">
+            <option value=""><T>{"Off: voices as they are"}</T></option>
+            <option value="app"><T>{"The app voice lines in my voice"}</T></option>
+            <option value="all"><T>{"Everything in my voice (also recordings by others)"}</T></option>
+          </select>
+          <span className="text-xs text-muted"><T>{"Uses your trained voice (My voice). Building takes a few minutes longer."}</T></span>
+        </label>
+      ) : (
+        <Link href="/myvoice" className="mt-3 block text-sm font-semibold text-brand"><T>{"Want the voice-over in your own voice? Train My voice →"}</T></Link>
+      )}
 
       <label className="mt-4 flex cursor-pointer items-start gap-3 rounded-xl bg-cream p-3">
         <input type="checkbox" checked={edit.crisp !== false} onChange={(ev) => change((e) => { e.crisp = ev.target.checked })} className="mt-1 size-6 shrink-0" />

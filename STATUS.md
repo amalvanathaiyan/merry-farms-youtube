@@ -202,7 +202,16 @@ sending of ready videos with a time). Needs `docs/setup-youtube.md` first.
   install PyTorch (~1 GB). Then: "Translate to Tamil / English" on every line box, and English captions translated
   from the written lines instead of listened. Until then translation goes through Claude (Edit tab → Translate the
   lines: the subscription on a laptop with Claude Code, or copy-paste into claude.ai).
-- **Voice cloning: stopped** (IndicF5 gated, commercial use unclear; rule: free and clearly licensed only). The
-  family's own recorded voice is the way (Edit tab → Record the voice-over).
+- **Voice cloning (20 Nov 2026): My voice is built with RVC** (More → My voice; worker 3.0, tools/myvoice.py and
+  tools/rvc_runner.py). Licences checked: Applio 3.7.1 (MIT, terms: own voice or with permission, commercial use
+  allowed), its HiFi-GAN 40k base (MIT tag, trained on VCTK, CC BY 4.0: credited on the page), ContentVec (MIT), FCPE
+  pitch (MIT, weights bundled with torchfcpe; RMVPE and crepe not used). Installed outside git: resources/applio
+  (tag 3.7.1) and resources/rvc (its own Python: torch 2.11 CPU, Applio's engine requirements without the GPU parts).
+  Measured on Amal-PC: training ≈ 3 min per minute of voice per round (10 min of voice ≈ 30 min a round; 30 rounds
+  ≈ 15 h, in the background at low priority, saved every 5 rounds, continued after a restart); converting a video's
+  lines adds ≈ 3–4 min to a build. RVC changes a voice, it does not read text: "Sound like me" turns the Edge app
+  voice lines (or recordings by others) into the trained voice. **IndicF5 still on hold** (code has no licence,
+  weights gated with conditions not visible, training data partly non-commercial-unknown): the owner reads the gated
+  conditions on huggingface.co/ai4bharat/IndicF5 before it is considered as the text-to-speech step.
 - **Decide:** keep the Edge read-aloud voices (free, terms for published videos unclear) or publish with recorded voices only.
 - Clip delete with a bin; exact word timing for the animated captions; English versions; thumbnail cut-out.

@@ -39,6 +39,7 @@ clips its edit.json uses.
 """
 import quiet  # noqa: F401  (first: no console windows for ffmpeg, python, node)
 import argparse
+import hashlib
 import json
 import os
 import platform
@@ -57,7 +58,7 @@ from analyse import analyse
 from common import ROOT, ffmpeg
 from link import Link, now, open_link
 
-VERSION = "2.9"
+VERSION = "3.0"
 HOME = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "MerryFarmsWorker"
 CONFIG = HOME / "config.json"
 HEARTBEAT = 20
@@ -652,6 +653,172 @@ def leave_out_missing(link: Link, edit: dict, cfg: dict, progress) -> tuple[dict
     return edit, missing
 
 
+VOICE_FILES = ("webm", "m4a", "wav", "mp3", "ogg", "mp4")
+
+
+def round_minutes(minutes: float) -> float:
+    """Measured on this kind of laptop (i5, no graphics card): about 3 minutes of training per minute of voice."""
+    return max(1.0, 3.0 * minutes)
+
+
+def do_voice_train(link: Link, job: dict, cfg: dict, progress) -> str:
+    """voice_train [rounds=20] [fresh=1]: train (or train more) the studio's voice model on the recordings in
+    myvoice/samples/ (tools/myvoice.py). Starts the training as its own low-priority program and returns at once."""
+    import myvoice
+    if not myvoice.installed():
+        raise RuntimeError(f"My voice is not set up on {cfg['name']} yet (the voice tools in resources/applio and "
+                           "resources/rvc); ask the portal to set it up")
+    if (link.read_json("myvoice/consent.json", {}) or {}).get("own") is not True:
+        raise RuntimeError("first tick 'This is my own voice' on the My voice page")
+    st = myvoice.status(HOME)
+    if st.get("state") in ("starting", "preparing", "training") and myvoice.alive(st.get("pid")):
+        return f"already training (round {st.get('round', 0)} of {st.get('rounds')})"
+    p = job.get("params", {})
+    listed = link.read_json("myvoice/samples.json")  # the app's list (takes removed there are left out)
+    names = sorted(f"myvoice/samples/{x['name']}" for x in listed if x.get("name")) if isinstance(listed, list) else         sorted(n for n in link.list("myvoice/samples/") if n.rsplit(".", 1)[-1].lower() in VOICE_FILES)
+    sig = hashlib.sha1("|".join(names).encode()).hexdigest()[:12]
+    add = max(1, min(400, int(p.get("rounds") or 20)))
+    fresh = p.get("fresh") == "1" or sig != st.get("samples") or not myvoice.model(HOME)
+    if fresh:
+        recs_dir = myvoice.folder(HOME) / "recordings"
+        recs_dir.mkdir(parents=True, exist_ok=True)
+        keep = set()
+        for i, n in enumerate(names):
+            local = recs_dir / Path(n).name
+            keep.add(local.name)
+            if not local.exists() and not link.get_file(n, local):
+                continue
+            progress(f"fetching recording {i + 1} of {len(names)}")
+        for old in recs_dir.iterdir():
+            if old.name not in keep:
+                old.unlink()
+        progress("cleaning the recordings")
+        minutes = myvoice.prepare(sorted(recs_dir.iterdir()), HOME)
+        if minutes < myvoice.MIN_MINUTES:
+            raise RuntimeError(f"only {minutes:.1f} minutes of voice so far: record at least {myvoice.MIN_MINUTES} "
+                               "(about 10 is best)")
+        total = add
+        myvoice.write(myvoice.folder(HOME) / "status.json", {"state": "starting", "samples": sig, "minutes": round(minutes, 1),
+                                                            "rounds": total, "round": 0, "started": now(), "updated": now(),
+                                                            "laptop": cfg["name"]})
+    else:
+        minutes = float(st.get("minutes") or 0)
+        total = int((myvoice.model(HOME) or {}).get("rounds") or st.get("round") or 0) + add
+        myvoice.write(myvoice.folder(HOME) / "status.json", {**st, "state": "starting", "rounds": total, "updated": now(),
+                                                            "laptop": cfg["name"], "message": ""})
+    pid = myvoice.start(HOME, total, fresh)
+    st = myvoice.status(HOME)
+    myvoice.write(myvoice.folder(HOME) / "status.json", {**st, "pid": pid})
+    sync_voice(link, cfg)
+    hours = (add * round_minutes(minutes) + (minutes * 1.0 if fresh else 0)) / 60
+    return (f"training started on {cfg['name']}: {add} round(s) on {minutes:.1f} minutes of voice, about "
+            f"{hours:.0f} hour(s); the laptop keeps making videos meanwhile")
+
+
+def do_voice_stop(link: Link, job: dict, cfg: dict, progress) -> str:
+    import myvoice
+    myvoice.stop(HOME)
+    sync_voice(link, cfg)
+    return "training stopped; Train more continues where it stopped"
+
+
+def do_voice_try(link: Link, job: dict, cfg: dict, progress) -> str:
+    """voice_try text=<line> [voice=pallavi] | rec=<myvoice/try-in/…>: the line (app voice) or the recording, in
+    your voice; the result goes to myvoice/try/<job>.m4a and into the job ("file")."""
+    import myvoice
+    if not myvoice.model(HOME):
+        raise RuntimeError("there is no voice model on this laptop yet: train it first")
+    p = job.get("params", {})
+    work = myvoice.folder(HOME) / "try"
+    work.mkdir(parents=True, exist_ok=True)
+    if p.get("rec"):
+        src = work / Path(p["rec"]).name
+        if not (src.exists() or link.get_file(p["rec"], src)):
+            raise RuntimeError("the recording was not found")
+    else:
+        text = (p.get("text") or "").strip()
+        if not text:
+            raise RuntimeError("write a line to hear")
+        import make_video
+        progress("making the line with the app voice")
+        src, _ = make_video.voice_line(text, {"name": p.get("voice") or "pallavi"}, work)
+    progress("turning it into your voice (the model loads first: about half a minute)")
+    done = myvoice.convert_many(HOME, [(src, work / f"{job['id']}.wav")], progress)
+    if not done:
+        raise RuntimeError("it could not be turned into your voice")
+    out = work / f"{job['id']}.m4a"
+    subprocess.run([str(myvoice.FFMPEG), "-y", "-loglevel", "error", "-i", done[str(src)], "-c:a", "aac", "-b:a", "128k",
+                    str(out)], check=True, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    name = f"myvoice/try/{job['id']}.m4a"
+    link.put_file(out, name)
+    link.update_job(job, file=name)
+    return "ready: listen in the app"
+
+
+def sync_voice(link: Link, cfg: dict) -> None:
+    """The training's progress to the app (myvoice/status.json). A training stopped by the laptop being turned off
+    or restarted is continued (a few times at most)."""
+    import myvoice
+    if not myvoice.folder(HOME).exists():
+        return
+    st = myvoice.status(HOME)
+    if st.get("state") in ("starting", "preparing", "training") and not myvoice.alive(st.get("pid")):
+        if myvoice.installed() and int(st.get("resumes") or 0) < 6:
+            pid = myvoice.start(HOME, int(st.get("rounds") or 20), st.get("state") != "training")
+            st = {**st, "pid": pid, "resumes": int(st.get("resumes") or 0) + 1, "updated": now(),
+                  "message": "continuing where it stopped"}
+            log(f"my voice: training continued (round {st.get('round', 0)} of {st.get('rounds')})")
+        else:
+            st = {**st, "state": "failed", "pid": None, "message": "the training stopped several times: Train more to try again"}
+        myvoice.write(myvoice.folder(HOME) / "status.json", st)
+    m = myvoice.model(HOME)
+    out = {k: st.get(k) for k in ("state", "round", "rounds", "minutes", "message", "started", "updated")}
+    out["laptop"] = st.get("laptop") or cfg["name"]
+    if st.get("state") in ("training", "starting", "preparing") and st.get("minutes"):
+        left = max(0, int(st.get("rounds") or 0) - int(st.get("round") or 0))
+        out["hours_left"] = round(left * round_minutes(float(st["minutes"])) / 60, 1)
+    if m:
+        out["model"] = {"trained": m.get("trained"), "rounds": m.get("rounds"), "minutes": m.get("minutes")}
+    if out != (link.read_json("myvoice/status.json", {}) or {}):
+        link.write_json("myvoice/status.json", out)
+
+
+def apply_my_voice(edit: dict, ep: str, progress) -> None:
+    """edit.voice.mine = "app" (the app voice lines) or "all" (also recordings by others): those voices are turned
+    into the studio's own voice before the build (tools/myvoice.py); make_video uses seg["mine_path"]."""
+    import make_video
+    import myvoice
+    mine = (edit.get("voice") or {}).get("mine")
+    if mine not in ("app", "all"):
+        return
+    if not myvoice.model(HOME):
+        progress("no voice model on this laptop yet: the voice-over stays as it is")
+        return
+    work = HOME / "episodes" / ep / "mine-src"
+    work.mkdir(parents=True, exist_ok=True)
+    pairs, where = [], []
+    for kind in ("long", "short"):
+        for seg in (edit.get(kind) or {}).get("segments", []):
+            use = make_video.voice_source(seg)
+            if use == "app":
+                src, _ = make_video.voice_line((seg.get("line") or "").strip(), edit.get("voice") or {}, work)
+            elif use == "recorded" and mine == "all":
+                src = Path(seg["rec_path"])
+            else:
+                continue
+            pairs.append((src, myvoice.cached(HOME, src)))
+            where.append((seg, src))
+    if not pairs:
+        return
+    progress(f"turning {len(pairs)} line(s) into your voice")
+    done = myvoice.convert_many(HOME, pairs, progress)
+    for seg, src in where:
+        if str(src) in done:
+            seg["mine_path"] = done[str(src)]
+    if len(done) < len(where):
+        progress(f"{len(where) - len(done)} line(s) kept their voice (could not be turned into yours)")
+
+
 def do_build(link: Link, job: dict, cfg: dict, progress) -> str:
     ep = job["episode"]
     local = HOME / "episodes" / ep
@@ -701,6 +868,11 @@ def do_build(link: Link, job: dict, cfg: dict, progress) -> str:
                     seg["rec_path"] = str(path)
                 else:
                     progress(f"the recorded voice {seg['rec']} was not found; using the written line")
+    try:
+        apply_my_voice(edit, ep, progress)
+    except Exception as e:  # never stops a build: the voices stay as they are
+        log("my voice skipped:", e)
+        progress("your voice could not be used this time; the voice-over stays as it is")
     music = edit.get("music") or {}
     if music.get("track"):  # the chosen music, fetched from the shared library once per laptop
         path = MUSIC / music["track"]
@@ -1736,6 +1908,7 @@ HANDLERS = {"scan": lambda link, job, cfg, progress: do_scan(link, job, cfg), "b
             "archive": do_archive, "voice": do_voice,
             "publish": do_publish, "unpublish": do_unpublish, "remove": do_remove, "music": do_music, "review": do_review, "youtube": do_youtube, "art": do_art, "transcribe": do_transcribe, "move_files": do_move_files,
             "backup": do_backup, "make_short": do_make_short, "make_shorts": do_make_shorts, "yt_library": do_yt_library, "yt_video": do_yt_video, "translate": do_translate, "purge": do_purge,
+            "voice_train": do_voice_train, "voice_stop": do_voice_stop, "voice_try": do_voice_try,
             "captions": do_captions, "usage": do_usage,
             "voice_all": do_voice_all}
 
@@ -1952,6 +2125,10 @@ class Worker:
                             empty_bin(self.link)
                         except Exception as e:
                             log("emptying the bin failed:", e)
+                        try:
+                            sync_voice(self.link, self.cfg)
+                        except Exception as e:
+                            log("my voice status failed:", e)
                     self.link = enter_tenant(self.base, self.tenants[0])
                     last_scan = time.time()
                     if not CONFIG_TENANT[0]:

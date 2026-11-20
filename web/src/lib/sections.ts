@@ -1,11 +1,11 @@
 /* Every place in the app, in one list: its address, picture, name and one line of help. The menu, the More page and
  * each page's header all read from here (the Farm For You pattern), so names and pictures never disagree. */
 import {
-  Bot, Building2, Gauge, ListChecks, CalendarDays, KeyRound, CircleHelp, CloudUpload, Music, Settings2, Sparkles, Tv, Clapperboard, FolderOpen, HardDrive, LayoutGrid, Laptop, Palette, PlusCircle, Sun, TrendingUp, Upload, Youtube, type LucideIcon,
+  AudioLines, Bot, Building2, Gauge, ListChecks, CalendarDays, KeyRound, CircleHelp, CloudUpload, Music, Settings2, Sparkles, Tv, Clapperboard, FolderOpen, HardDrive, LayoutGrid, Laptop, Palette, PlusCircle, Sun, TrendingUp, Upload, Youtube, type LucideIcon,
 } from "lucide-react"
 
 export type SectionKey =
-  | "today" | "drive" | "videos" | "new" | "upload" | "more" | "plan" | "storage" | "laptops" | "claude" | "display" | "help" | "channels" | "music" | "add" | "settings" | "brand" | "tenants" | "usage" | "setup" | "account" | "youtube" | "insights"
+  | "today" | "drive" | "videos" | "new" | "upload" | "more" | "plan" | "storage" | "laptops" | "claude" | "display" | "help" | "channels" | "music" | "add" | "settings" | "brand" | "tenants" | "usage" | "setup" | "account" | "youtube" | "insights" | "myvoice"
 
 export interface Section {
   href: string
@@ -37,6 +37,7 @@ export const SECTIONS: Record<SectionKey, Section> = {
   settings: { href: "/settings", title: "Settings", hint: "Every choice the app and laptops use", icon: Settings2 },
   brand: { href: "/brand", title: "Art studio", hint: "Logos and animations, refined with Claude", icon: Sparkles },
   music: { href: "/music", title: "Music", hint: "Free background music for the videos", icon: Music },
+  myvoice: { href: "/myvoice", title: "My voice", hint: "Train a voice model on your recordings: any voice-over in your voice", icon: AudioLines },
   help: { href: "/help", title: "Help", hint: "How to use Merry Frames, step by step", icon: CircleHelp },
 }
 
@@ -44,7 +45,7 @@ export const SECTIONS: Record<SectionKey, Section> = {
 export const MAIN_MENU: SectionKey[] = ["today", "drive", "videos", "upload", "more"]
 
 /** The big tiles on More. */
-export const MORE_TILES: SectionKey[] = ["youtube", "insights", "help", "account", "settings", "channels", "music", "brand", "plan", "storage", "laptops", "claude", "display"]
+export const MORE_TILES: SectionKey[] = ["youtube", "insights", "myvoice", "help", "account", "settings", "channels", "music", "brand", "plan", "storage", "laptops", "claude", "display"]
 
 /** Which main-menu item a page belongs to. */
 export function menuOf(path: string): SectionKey {

@@ -106,7 +106,9 @@ export interface Mix { original?: number; voice?: number; recorded?: number; mus
 
 export interface Edit {
   title?: { ta?: string; en?: string }
-  voice?: { name?: string; rate?: string }
+  /** mine: turn the voice-over into the studio's own trained voice (My voice): "app" the app voice lines, "all" also
+   * recordings by others. */
+  voice?: { name?: string; rate?: string; mine?: "app" | "all" }
   long?: { segments: Segment[] }
   short?: { segments: Segment[] }
   thumbnail?: { segment?: number; at?: number; choice?: number }
@@ -253,6 +255,23 @@ export interface FeedbackNote {
 }
 
 /** The free Tamil voices (samples in the link: voices/<id>.mp3, made by tools/voice_samples.py). */
+/** My voice (myvoice/status.json, written by the laptop): the training and the usable model. */
+export interface MyVoiceStatus {
+  state?: "starting" | "preparing" | "training" | "done" | "failed" | "stopped"
+  round?: number
+  rounds?: number
+  minutes?: number
+  message?: string
+  started?: string
+  updated?: string
+  laptop?: string
+  hours_left?: number
+  model?: { trained?: string; rounds?: number; minutes?: number }
+}
+
+/** The recordings for My voice (myvoice/samples.json); the files are myvoice/samples/<name>. */
+export interface VoiceSample { name: string; seconds: number; at: string; text?: string }
+
 export const VOICES: { id: string; label: string; note: string }[] = [
   { id: "pallavi", label: "Pallavi", note: "woman, India" },
   { id: "valluvar", label: "Valluvar", note: "man, India" },

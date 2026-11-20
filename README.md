@@ -51,6 +51,8 @@ One step (installs everything free, sets up the worker, starts it at every sign-
 2. `python -m venv resources/python`, then `resources/python/Scripts/python -m pip install faster-whisper edge-tts`.
 3. Speech models download into `resources/models/` on first use.
 4. `cd resources/node`, `npm init -y`, `npm install puppeteer-core@23.11.1` (drives Chrome for the animations).
+5. Optional, My voice (about 3 GB): `resources/python/Scripts/python tools/setup_myvoice.py` (Applio 3.7.1 and its own
+   Python in `resources/rvc`; licences in `tools/myvoice.py`).
 
 ## Notes
 

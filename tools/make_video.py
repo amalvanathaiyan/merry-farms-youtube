@@ -244,7 +244,7 @@ def build_segment(i: int, seg: dict, kind: str, voice: dict, work: Path, crisp: 
     clean_voice = ""
     vd = voice_at(seg)
     if use == "recorded":
-        rec = Path(seg["rec_path"])
+        rec = Path(seg.get("mine_path") or seg["rec_path"])  # mine_path: the recording turned into your voice
         vlen = duration(rec)
         length = max(shown, vd + vlen + VOICE_TAIL)
         inputs += ["-i", str(rec)]
@@ -255,7 +255,12 @@ def build_segment(i: int, seg: dict, kind: str, voice: dict, work: Path, crisp: 
                        "silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.1,deesser,dynaudnorm=f=200:g=11")
         line = line or " "  # mixed like a voice line; its subtitles come from the written line, if any
     elif line:
-        mp3, vlen = voice_line(line, voice, work)
+        if seg.get("mine_path") and Path(seg["mine_path"]).exists():  # the app voice line turned into your voice
+            mp3 = Path(seg["mine_path"])
+            vlen = duration(mp3)
+            clean_voice = ",highpass=f=70,dynaudnorm=f=200:g=11"
+        else:
+            mp3, vlen = voice_line(line, voice, work)
         length = max(shown, vd + vlen + VOICE_TAIL)
         inputs += ["-i", str(mp3)]
     freeze = max(0.0, min(10.0, float(seg.get("freeze", 0) or 0)))  # the last picture held a little longer
