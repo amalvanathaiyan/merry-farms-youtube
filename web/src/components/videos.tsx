@@ -61,6 +61,7 @@ export function VideoCard({ row, picked, onPick, note }: { row: VideoRow; picked
       </div>
       <div className="min-w-0 flex-1">
         <div className="truncate text-base font-bold text-ink">{row.info.name}</div>
+        {row.info.lang === "en" && <span className="mr-1 inline-block rounded-full bg-sky-100 px-2 py-0.5 text-xs font-semibold text-sky-800">English</span>}
         {row.info.parent && <span className="mr-1 inline-block rounded-full bg-violet-100 px-2 py-0.5 text-xs font-semibold text-violet-800">Short{row.info.score != null ? ` · ${row.info.score}` : ""}</span>}
         <span className={`mt-1 inline-block rounded-full px-2 py-0.5 text-xs font-semibold ${STAGE_STYLE[row.status.stage]}`}>
           {t(row.status.label)}

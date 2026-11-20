@@ -218,4 +218,4 @@ sending of ready videos with a time). Needs `docs/setup-youtube.md` first.
   weights gated with conditions not visible, training data partly non-commercial-unknown): the owner reads the gated
   conditions on huggingface.co/ai4bharat/IndicF5 before it is considered as the text-to-speech step.
 - **Decide:** keep the Edge read-aloud voices (free, terms for published videos unclear) or publish with recorded voices only.
-- Done 20 Nov 2026: clip bin (Clips → pick → Delete; Bin tab, 30 days, then Drive's Trash; never a clip a video still being worked on uses) and exact word timing (tools/wordtime.py). Still to do: English versions; thumbnail cut-out.
+- Done 20 Nov 2026: clip bin (Clips → pick → Delete; Bin tab, 30 days, then Drive's Trash; never a clip a video still being worked on uses) and exact word timing (tools/wordtime.py). English versions done too (Details → English version: a copy with the English lines, an English voice Neerja or Prabhat or a trained voice, English title and subtitles, marked English on YouTube). Still to do: thumbnail cut-out.

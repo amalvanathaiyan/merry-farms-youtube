@@ -58,7 +58,7 @@ from analyse import analyse
 from common import ROOT, ffmpeg
 from link import Link, now, open_link
 
-VERSION = "3.6"
+VERSION = "3.7"
 HOME = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "MerryFarmsWorker"
 CONFIG = HOME / "config.json"
 HEARTBEAT = 20
@@ -454,10 +454,11 @@ def yt_title(edit: dict, info: dict, kind: str, ch: str = "") -> str:
     one)."""
     import make_video
     t = make_video.title_for(edit, ch) if ch else (edit.get("title") or {})
-    parts = [x for x in ((t.get("ta") or "").strip(), (t.get("en") or info.get("name", "")).strip()) if x]
+    english = edit.get("lang") == "en"  # an English version: its title is in "ta" (shown big), no Tamil
+    parts = [x for x in ((t.get("ta") or "").strip(), "" if english else (t.get("en") or info.get("name", "")).strip()) if x]
     title = " | ".join(parts) or info.get("name", "Merry Farms")
     if edit.get("day"):
-        title += f" · நாள் {edit['day']}"
+        title += f" · Day {edit['day']}" if english else f" · நாள் {edit['day']}"
     if kind == "short" and len(title) + 8 <= 100:
         title += " #Shorts"
     return title[:100]
@@ -525,6 +526,7 @@ def do_publish(link: Link, job: dict, cfg: dict, progress) -> str:
         final = link.read_json(f"episodes/{ep}/final.json")
     out = Path(final["folder"])
     schedule = info.get("schedule") or {}
+    lang = "en" if edit.get("lang") == "en" else "ta"  # an English version is marked English on YouTube
     only = job.get("params", {}).get("channel")
     ready = youtube.connected()
     uploads = info.get("uploads") or {}
@@ -557,7 +559,7 @@ def do_publish(link: Link, job: dict, cfg: dict, progress) -> str:
             progress(f"{youtube.CHANNELS[ch]}: sending the {'Short' if kind == 'short' else 'video'}")
             snippet = {"title": yt_title(edit, info, kind, ch), "description": yt_description(edit, info, ch),
                        "tags": edit.get("tags") or [], "categoryId": settings.get("category", "15"),
-                       "defaultLanguage": "ta", "defaultAudioLanguage": "ta"}
+                       "defaultLanguage": lang, "defaultAudioLanguage": lang}
             status = {"privacyStatus": "private" if later else "public", "selfDeclaredMadeForKids": False}
             synthetic = is_synthetic(final, edit, kind)
             if synthetic:  # YouTube's "altered or synthetic content": the voice-over is the trained voice
@@ -573,12 +575,14 @@ def do_publish(link: Link, job: dict, cfg: dict, progress) -> str:
                     yt.set_thumbnail(vid, thumb)
                 except Exception as e:  # custom thumbnails need a phone-verified channel
                     rec["warnings"].append(f"thumbnail: {e}")
-            for srt, lang, label in ((out / f"{kind}.srt", "ta", "தமிழ்"), (out / f"{kind}.en.srt", "en", "English")):
+            subs = ((out / f"{kind}.srt", "en", "English"),) if lang == "en" else \
+                ((out / f"{kind}.srt", "ta", "தமிழ்"), (out / f"{kind}.en.srt", "en", "English"))
+            for srt, s_lang, label in subs:
                 if srt.exists() and srt.stat().st_size > 10:
                     try:
-                        yt.add_captions(vid, srt, lang, label)
+                        yt.add_captions(vid, srt, s_lang, label)
                     except Exception as e:
-                        rec["warnings"].append(f"captions ({lang}): {e}")
+                        rec["warnings"].append(f"captions ({s_lang}): {e}")
             try:
                 chinfo = next((c for c in sync_channels(link) if c["id"] == ch), {})
                 yt.add_to_playlist(yt.playlist(chinfo.get("playlist") or f"{chinfo.get('name', ch)} videos"), vid)

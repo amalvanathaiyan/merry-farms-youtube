@@ -59,7 +59,9 @@ from render import render
 VOICES = {"pallavi": "ta-IN-PallaviNeural", "valluvar": "ta-IN-ValluvarNeural",
           "saranya": "ta-LK-SaranyaNeural", "kumar": "ta-LK-KumarNeural",
           "kani": "ta-MY-KaniNeural", "surya": "ta-MY-SuryaNeural",
-          "venba": "ta-SG-VenbaNeural", "anbu": "ta-SG-AnbuNeural"}
+          "venba": "ta-SG-VenbaNeural", "anbu": "ta-SG-AnbuNeural",
+          "neerja": "en-IN-NeerjaNeural", "prabhat": "en-IN-PrabhatNeural"}  # English, for English versions
+LANG = "ta"  # the video's language (edit["lang"]: "en" for an English version), set in main()
 
 
 def load_channels(only: list[str] | None = None) -> dict[str, dict]:
@@ -722,7 +724,7 @@ def spoken_words(seg: dict, work: Path, i: int, kind: str) -> list[tuple[float, 
         if seg.get("_voice_clean"):  # a recording: listen to it as it will sound (the start trimmed by the clean-up)
             src = work / f"{kind}-voice{i:02}-clean.wav"
             ffmpeg("-i", str(path), "-af", seg["_voice_clean"], "-ac", "1", "-ar", "16000", rel(src))
-        return wordtime.align(seg["line"].strip(), wordtime.heard(src))
+        return wordtime.align(seg["line"].strip(), wordtime.heard(src, LANG))
     except Exception as e:  # never stops a build
         print("  word timing skipped:", e)
         return []
@@ -943,6 +945,8 @@ def main() -> None:
     if a.draft:
         draft_mode()
     edit = json.loads(a.edit.read_text(encoding="utf-8"))
+    global LANG
+    LANG = "en" if edit.get("lang") == "en" else "ta"
     CHANNELS.update(load_channels(edit.get("channels")))
     MIX.update({k: max(0.0, min(2.0, float(v))) for k, v in (edit.get("mix") or {}).items() if k in MIX})
     if not CHANNELS:
@@ -957,7 +961,8 @@ def main() -> None:
             continue
         crisp = edit.get("crisp", True)
         day = edit.get("day")
-        strap = edit.get("strap") or " · ".join(x for x in (f"நாள் {day}" if day else "", (edit.get("title") or {}).get("ta", "")) if x)
+        strap = edit.get("strap") or " · ".join(x for x in ((f"Day {day}" if LANG == "en" else f"நாள் {day}") if day else "",
+                                                             (edit.get("title") or {}).get("ta", "")) if x)
         music = edit.get("music") or {}
         music = music.get(kind, music) if isinstance(music.get(kind), dict) else music  # one track for both, or per kind
         body, cues, en_cues, starts = build_body(kind, edit[kind], voice, out_dir, work, edit.get("copyright", ""), crisp,

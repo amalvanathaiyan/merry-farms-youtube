@@ -6,7 +6,7 @@ import type { Edit } from "./types"
 /** The Tamil voices' full names (as tools/make_video.py VOICES). */
 export const VOICE_NAMES: Record<string, string> = {
   pallavi: "ta-IN-PallaviNeural", valluvar: "ta-IN-ValluvarNeural", saranya: "ta-LK-SaranyaNeural", kumar: "ta-LK-KumarNeural",
-  kani: "ta-MY-KaniNeural", surya: "ta-MY-SuryaNeural", venba: "ta-SG-VenbaNeural", anbu: "ta-SG-AnbuNeural",
+  kani: "ta-MY-KaniNeural", surya: "ta-MY-SuryaNeural", neerja: "en-IN-NeerjaNeural", prabhat: "en-IN-PrabhatNeural", venba: "ta-SG-VenbaNeural", anbu: "ta-SG-AnbuNeural",
 }
 
 export async function voiceFileName(text: string, voice: Edit["voice"]): Promise<string> {

@@ -106,6 +106,8 @@ export interface Mix { original?: number; voice?: number; recorded?: number; mus
 
 export interface Edit {
   title?: { ta?: string; en?: string }
+  /** "en": an English version (lib/english.ts); its title is in title.ta, its lines are English. */
+  lang?: "en"
   /** mine: turn the voice-over into the studio's own trained voice (My voice): "app" the app voice lines, "all" also
    * recordings by others. */
   voice?: { name?: string; rate?: string; mine?: "app" | "all"; who?: string }
@@ -162,6 +164,9 @@ export interface EpisodeInfo {
   approved?: Record<string, { at: string; by?: string }>
   /** A Short made from another video (Shorts from this video): that video's id, the moment's score and start. */
   parent?: string
+  /** An English version of that video (lib/english.ts). */
+  english_of?: string
+  lang?: "en"
   score?: number
   moment_at?: number
   /** What is on YouTube, per channel and kind (written by the laptop's publish job). */
@@ -283,4 +288,6 @@ export const VOICES: { id: string; label: string; note: string }[] = [
   { id: "surya", label: "Surya", note: "man, Malaysia" },
   { id: "venba", label: "Venba", note: "woman, Singapore" },
   { id: "anbu", label: "Anbu", note: "man, Singapore" },
+  { id: "neerja", label: "Neerja", note: "woman, India, English" },
+  { id: "prabhat", label: "Prabhat", note: "man, India, English" },
 ]

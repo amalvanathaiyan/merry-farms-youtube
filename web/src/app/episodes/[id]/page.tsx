@@ -9,6 +9,7 @@ import { EditorCard } from "@/components/episode/editor"
 import { AiBadge } from "@/components/episode/ai-badge"
 import { MissingClips } from "@/components/episode/missing-clips"
 import { DeleteVideo, InBin } from "@/components/episode/delete-video"
+import { EnglishCard } from "@/components/episode/english"
 import { MoreShortsCard } from "@/components/episode/more-shorts"
 import { PreviewCard } from "@/components/episode/preview"
 import { TranslateCard } from "@/components/episode/translate"
@@ -124,7 +125,7 @@ function Video() {
           <ClaudeCard id={id} jobs={jobs} />
         </>
       )}
-      {tab === "details" && <><DetailsCard id={id} /><div className="flex justify-end"><DeleteVideo info={info} /></div></>}
+      {tab === "details" && <><DetailsCard id={id} /><EnglishCard id={id} /><div className="flex justify-end"><DeleteVideo info={info} /></div></>}
 
       {!info.deleted && <div className="fixed inset-x-0 bottom-[76px] z-10 border-t border-line bg-cream/95 backdrop-blur lg:bottom-0">
         <div className="mx-auto flex max-w-3xl items-center justify-end gap-2 px-4 py-3">
