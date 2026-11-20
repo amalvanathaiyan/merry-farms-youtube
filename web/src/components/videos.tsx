@@ -39,15 +39,20 @@ export function useVideos(): [VideoRow[], boolean] {
   return [rows.map((r) => ({ ...r, thumb: thumbs[r.info.clips[0]] })), loading]
 }
 
-export function VideoCard({ row }: { row: VideoRow }) {
+/** One video in a list; with onPick it is a tick box for picking several (Videos → Select) instead of a link. */
+export function VideoCard({ row, picked, onPick, note }: { row: VideoRow; picked?: boolean; onPick?: () => void; note?: string }) {
   const { t } = useT()
   const link = useLink()
   const [url, setUrl] = useState("")
   useEffect(() => {
     if (row.thumb) link.fileUrl(row.thumb).then(setUrl)
   }, [row.thumb, link])
-  return (
-    <Link href={`/episodes/${row.info.id}`} className="flex gap-3 rounded-2xl border border-line bg-white p-3 shadow-sm transition hover:border-brand">
+  const body = (
+    <>
+      {onPick && (
+        <span aria-hidden className={`flex size-6 shrink-0 items-center justify-center self-center rounded-md border-2 text-sm font-bold ${picked ? "border-red-700 bg-red-700 text-white" : "border-line bg-white"}`}>
+          {picked ? "✓" : ""}</span>
+      )}
       <div className="h-20 w-20 shrink-0 overflow-hidden rounded-xl bg-slate-200">
         {url && (
           // eslint-disable-next-line @next/next/no-img-element
@@ -61,8 +66,16 @@ export function VideoCard({ row }: { row: VideoRow }) {
           {t(row.status.label)}
         </span>
         <div className="mt-1 truncate text-sm text-muted">{t(row.status.hint)}</div>
+        {note && <div className="mt-1 text-sm font-semibold text-amber-800">{note}</div>}
       </div>
-      <span className="self-center text-xl text-muted">›</span>
-    </Link>
+      {!onPick && <span className="self-center text-xl text-muted">›</span>}
+    </>
+  )
+  if (onPick) return (
+    <button type="button" role="checkbox" aria-checked={!!picked} onClick={onPick}
+      className={`flex gap-3 rounded-2xl border-2 bg-white p-3 text-left shadow-sm transition ${picked ? "border-red-700" : "border-line"}`}>{body}</button>
+  )
+  return (
+    <Link href={`/episodes/${row.info.id}`} className="flex gap-3 rounded-2xl border border-line bg-white p-3 shadow-sm transition hover:border-brand">{body}</Link>
   )
 }

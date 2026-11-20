@@ -9,8 +9,9 @@ import { useJson, useLink } from "@/lib/app-context"
 import { useT } from "@/lib/i18n"
 import { newJob } from "@/lib/link"
 import type { ClipsFile, Edit, EpisodeInfo } from "@/lib/types"
+import { DeleteVideo } from "./delete-video"
 
-export function MissingClips({ id }: { id: string }) {
+export function MissingClips({ id, info }: { id: string; info: EpisodeInfo }) {
   const { t } = useT()
   const link = useLink()
   const toast = useToast()
@@ -18,7 +19,7 @@ export function MissingClips({ id }: { id: string }) {
   const [edit, reloadEdit] = useJson<Edit>(`${base}/edit.json`)
   const [clips] = useJson<ClipsFile>("clips.json")
   const [busy, setBusy] = useState(false)
-  if (!edit || !clips) return null
+  if (!edit || !clips || info.deleted) return null
   const known = new Set(Object.values(clips.days ?? {}).flat().map((c) => c.src))
   const used = [...(edit.long?.segments ?? []), ...(edit.short?.segments ?? [])].map((s) => s.src)
   const missing = [...new Set(used.filter((s) => s.startsWith("drive:") && !known.has(s)))]
@@ -51,7 +52,10 @@ export function MissingClips({ id }: { id: string }) {
         : "They were moved, renamed or deleted in Drive. Builds leave those pieces out; the rest of the video is made as usual.")}</span>
       <div className="flex flex-wrap gap-2">
         {all ? (
-          <Link href={`/episodes/${id}/editor`} className="rounded-xl bg-amber-700 px-3 py-2 font-semibold text-white">{t("Add other clips")}</Link>
+          <>
+            <Link href={`/episodes/${id}/editor`} className="rounded-xl bg-amber-700 px-3 py-2 font-semibold text-white">{t("Add other clips")}</Link>
+            <DeleteVideo info={info} strong />
+          </>
         ) : (
           <button type="button" disabled={busy} onClick={takeOut} className="rounded-xl bg-amber-700 px-3 py-2 font-semibold text-white disabled:opacity-60">{t("Take them out of this video")}</button>
         )}

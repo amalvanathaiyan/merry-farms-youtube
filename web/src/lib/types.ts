@@ -150,6 +150,8 @@ export interface EpisodeInfo {
   target?: { short?: number; long?: number }
   ready_at?: string
   archived?: { at: string; laptop: string; folder: string }
+  /** In the bin (deleted in the app): hidden everywhere, kept 30 days, then the laptop deletes it for good. */
+  deleted?: { at: string; by?: string }
   /** Planned publish time per channel, in UTC ("2026-11-20T12:30:00.000Z"). */
   schedule?: Record<string, string | undefined> // per channel id
   /** The channels this video is for (empty: all). */

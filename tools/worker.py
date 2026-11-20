@@ -57,7 +57,7 @@ from analyse import analyse
 from common import ROOT, ffmpeg
 from link import Link, now, open_link
 
-VERSION = "2.8"
+VERSION = "2.9"
 HOME = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "MerryFarmsWorker"
 CONFIG = HOME / "config.json"
 HEARTBEAT = 20
@@ -367,7 +367,7 @@ def may_publish(link: Link) -> str:
             "paused": "this studio is paused", "ended": "this studio has ended"}.get(s.get("status", ""), "this studio is not active")
 
 
-REVIEW_JOBS = {"scan", "storage", "usage", "yt_library"}  # what a studio under review may ask the laptop for
+REVIEW_JOBS = {"scan", "storage", "usage", "yt_library", "purge"}  # what a studio under review may ask the laptop for
 REVIEW_YOUTUBE = {"test", "connect", "exchange", "disconnect"}  # connecting the channel is part of the review
 
 
@@ -1087,8 +1087,59 @@ def do_storage(link: Link, job: dict | None, cfg: dict, progress=None) -> str:
     return f"Drive {drive.get('clips', 0) / 1e6:.0f} MB of clips, link {sum(sizes.values()) / 1e6:.0f} MB, laptop {sum(full.values()) / 1e6:.0f} MB of videos"
 
 
-def episodes(link: Link) -> list[dict]:
-    return [e for e in (link.read_json(n) for n in link.list("episodes/") if n.endswith("/episode.json")) if e]
+def episodes(link: Link, binned: bool = False) -> list[dict]:
+    """The studio's videos; those in the bin (deleted in the app, kept 30 days) only with binned=True."""
+    return [e for e in (link.read_json(n) for n in link.list("episodes/") if n.endswith("/episode.json"))
+            if e and (binned or not e.get("deleted"))]
+
+
+BIN_DAYS = 30
+
+
+def purge_episode(link: Link, eid: str) -> int:
+    """A video gone for good: its files in the link (edit, previews, jobs, voice recordings) and on this laptop.
+    The clips in Google Drive and anything on YouTube are not touched."""
+    names = link.list(f"episodes/{eid}/")
+    for n in names:
+        if not n.endswith("/episode.json"):
+            link.delete(n)
+    link.delete(f"episodes/{eid}/episode.json")  # last, so a half-done purge still shows in the bin
+    local = HOME / "episodes" / eid
+    if local.exists():
+        shutil.rmtree(local, ignore_errors=True)
+    return len(names)
+
+
+def do_purge(link: Link, job: dict, cfg: dict, progress) -> str:
+    """Empty the bin: params episodes = ids (comma-separated) deleted for good now, or none = those past 30 days."""
+    want = [x for x in (job.get("params", {}).get("episodes") or "").split(",") if x]
+    gone = []
+    for e in episodes(link, binned=True):
+        d = e.get("deleted")
+        if not d:
+            continue
+        if (e["id"] in want) if want else (time.time() - datetime_ts(d.get("at", "")) > BIN_DAYS * 86400):
+            progress(f"deleting {e.get('name', e['id'])} for good")
+            purge_episode(link, e["id"])
+            gone.append(e.get("name", e["id"]))
+    return f"{len(gone)} video(s) deleted for good" + (": " + ", ".join(gone[:5]) if gone else "")
+
+
+def empty_bin(link: Link) -> None:
+    """Every so often: videos in the bin for more than 30 days are deleted for good."""
+    old = [e for e in episodes(link, binned=True) if e.get("deleted")
+           and time.time() - datetime_ts(e["deleted"].get("at", "")) > BIN_DAYS * 86400]
+    for e in old:
+        purge_episode(link, e["id"])
+        log(f"bin: {e.get('name', e['id'])} deleted for good after {BIN_DAYS} days")
+
+
+def in_bin(link: Link, job: dict) -> str:
+    """A job for a video that is in the bin waits for nothing: it is not done (restore the video to use it)."""
+    if job.get("episode", "_app") == "_app" or job.get("type") == "purge":
+        return ""
+    info = link.read_json(f"episodes/{job['episode']}/episode.json") or {}
+    return "this video is in the bin (deleted in the app): restore it from Videos → Bin to work on it" if info.get("deleted") else ""
 
 
 def archive_episode(link: Link, ep: dict, cfg: dict, progress) -> str:
@@ -1117,7 +1168,7 @@ def archive_episode(link: Link, ep: dict, cfg: dict, progress) -> str:
         data = link.read_json(f"episodes/{eid}/{name}")
         if data:
             (dest / name).write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
-    live = [e for e in episodes(link) if e["id"] != eid and not e.get("archived")]
+    live = [e for e in episodes(link, binned=True) if e["id"] != eid and not e.get("archived")]
     freed = 0
     for src, p in copied:
         if not any(src in e.get("clips", []) for e in live) and clips.clips_dir() and str(p).startswith(str(clips.clips_dir())):
@@ -1684,7 +1735,7 @@ HANDLERS = {"scan": lambda link, job, cfg, progress: do_scan(link, job, cfg), "b
             "analyse": do_analyse, "suggest": do_suggest, "answer": do_answer, "storage": do_storage, "clear": do_clear,
             "archive": do_archive, "voice": do_voice,
             "publish": do_publish, "unpublish": do_unpublish, "remove": do_remove, "music": do_music, "review": do_review, "youtube": do_youtube, "art": do_art, "transcribe": do_transcribe, "move_files": do_move_files,
-            "backup": do_backup, "make_short": do_make_short, "make_shorts": do_make_shorts, "yt_library": do_yt_library, "yt_video": do_yt_video, "translate": do_translate,
+            "backup": do_backup, "make_short": do_make_short, "make_shorts": do_make_shorts, "yt_library": do_yt_library, "yt_video": do_yt_video, "translate": do_translate, "purge": do_purge,
             "captions": do_captions, "usage": do_usage,
             "voice_all": do_voice_all}
 
@@ -1805,7 +1856,7 @@ class Worker:
                 raise RuntimeError(f"this worker (version {VERSION}) cannot do '{job['type']}' jobs yet")
             if job["_tenant"] != "merryframes":
                 log(f"  for tenant {job['_tenant']}")
-            why = waiting_for_review(self.link, job)
+            why = in_bin(self.link, job) or waiting_for_review(self.link, job)
             if why:
                 raise RuntimeError(why)
             sync_channels(self.link)
@@ -1897,6 +1948,10 @@ class Worker:
                             daily_library(self.link)
                         except Exception as e:
                             log("daily channel read failed:", e)
+                        try:
+                            empty_bin(self.link)
+                        except Exception as e:
+                            log("emptying the bin failed:", e)
                     self.link = enter_tenant(self.base, self.tenants[0])
                     last_scan = time.time()
                     if not CONFIG_TENANT[0]:

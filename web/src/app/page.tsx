@@ -13,7 +13,7 @@ import { useT } from "@/lib/i18n"
 import { allJobs } from "@/lib/link"
 import type { ClipsFile } from "@/lib/types"
 
-interface PlanDay { day: number; date: string; title_ta: string; shots: { n: number }[] }
+interface PlanDay { day: number; date: string; title_ta: string; shots?: { n: number }[] }
 
 export default function TodayPage() {
   const { t, lang } = useT()
@@ -77,7 +77,7 @@ export default function TodayPage() {
         <Tile href="/laptops" icon={<Laptop className="size-6" aria-hidden />} title={t(on ? "Laptop on" : "Laptop off")}
           note={t(on ? "Videos are made straight away" : "New videos wait until a laptop is on")} warn={!on && busy.length > 0} />
         <Tile href="/plan" icon={<CalendarDays className="size-6" aria-hidden />}
-          title={todayPlan ? t("Day {d}: {n} shots", { d: todayPlan.day, n: todayPlan.shots.length }) : t("Shooting plan")}
+          title={todayPlan ? (todayPlan.shots?.length ? t("Day {d}: {n} shots", { d: todayPlan.day, n: todayPlan.shots.length }) : t("Day {d}", { d: todayPlan.day })) : t("Shooting plan")}
           note={todayPlan ? todayPlan.title_ta : t("What to film each day")} />
       </div>
     </>

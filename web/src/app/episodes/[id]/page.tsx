@@ -8,6 +8,7 @@ import { DetailsCard } from "@/components/episode/details"
 import { EditorCard } from "@/components/episode/editor"
 import { AiBadge } from "@/components/episode/ai-badge"
 import { MissingClips } from "@/components/episode/missing-clips"
+import { DeleteVideo, InBin } from "@/components/episode/delete-video"
 import { MoreShortsCard } from "@/components/episode/more-shorts"
 import { PreviewCard } from "@/components/episode/preview"
 import { TranslateCard } from "@/components/episode/translate"
@@ -113,7 +114,8 @@ function Video() {
         </ol>
       </SectionHeader>
 
-      <MissingClips id={id} />
+      <InBin info={info} onRestored={reloadInfo} />
+      <MissingClips id={id} info={info} />
       {tab === "watch" && <><PreviewCard id={id} status={status} /><ReviewCard id={id} />{hasLong && <MoreShortsCard id={id} jobs={jobs} />}</>}
       {tab === "edit" && (
         <>
@@ -122,9 +124,9 @@ function Video() {
           <ClaudeCard id={id} jobs={jobs} />
         </>
       )}
-      {tab === "details" && <DetailsCard id={id} />}
+      {tab === "details" && <><DetailsCard id={id} /><div className="flex justify-end"><DeleteVideo info={info} /></div></>}
 
-      <div className="fixed inset-x-0 bottom-[76px] z-10 border-t border-line bg-cream/95 backdrop-blur lg:bottom-0">
+      {!info.deleted && <div className="fixed inset-x-0 bottom-[76px] z-10 border-t border-line bg-cream/95 backdrop-blur lg:bottom-0">
         <div className="mx-auto flex max-w-3xl items-center justify-end gap-2 px-4 py-3">
           {(status.stage === "new" || status.stage === "problem") && (
             <Button disabled={busy} onClick={rebuild}><T>{status.stage === "problem" ? "Try again" : "Build video"}</T></Button>
@@ -145,7 +147,7 @@ function Video() {
             </>
           )}
         </div>
-      </div>
+      </div>}
     </>
   )
 }
