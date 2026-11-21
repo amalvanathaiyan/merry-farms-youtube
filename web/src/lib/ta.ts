@@ -1347,4 +1347,11 @@ export const TA: Record<string, string> = {
   "Opening at the start of the Short (3 s, with its sound)": "Short-இன் தொடக்கத்தில் தொடக்க அனிமேஷன் (3 வினாடி, அதன் ஒலியுடன்)",
   "Ending at the end of the Short (with its sound)": "Short-இன் முடிவில் முடிவு அனிமேஷன் (அதன் ஒலியுடன்)",
   "On a Short the channel's opening and ending are shown whole over a blurred copy, upright. They make the Short longer: the ending adds about 10 s.": "Short-இல் சேனலின் தொடக்கமும் முடிவும் மங்கலான நகலின் மேல் முழுமையாக, நிமிர்ந்த வடிவில் காட்டப்படும். அவை Short-ஐ நீளமாக்கும்: முடிவு சுமார் 10 வினாடி சேர்க்கும்.",
+  "Chosen for this video; a laptop adds it to your music in a moment": "இந்த வீடியோவுக்குத் தேர்ந்தெடுக்கப்பட்டது; சிறிது நேரத்தில் லேப்டாப் அதை உங்கள் இசையில் சேர்க்கும்",
+  "No music yet: find free music below, or add tracks in More → Music.": "இன்னும் இசை இல்லை: கீழே இலவச இசையைத் தேடுங்கள், அல்லது மேலும் → இசையில் சேருங்கள்.",
+  "Claude suggests": "Claude பரிந்துரைக்கிறது",
+  "search below": "கீழே தேடுங்கள்",
+  "Find free music for this video (CC0 and CC BY only)": "இந்த வீடியோவுக்கு இலவச இசையைத் தேடு (CC0, CC BY மட்டும்)",
+  "Both videos run: the best moment, the opening, the video, the ending. On a Short the opening and ending are shown whole over a blurred copy, upright; the ending adds about 10 s, so switch it off for a very short Short.": "இரண்டு வீடியோக்களும் இப்படி ஓடும்: சிறந்த தருணம், தொடக்கம், வீடியோ, முடிவு. Short-இல் தொடக்கமும் முடிவும் மங்கலான நகலின் மேல் முழுமையாக, நிமிர்ந்த வடிவில் காட்டப்படும்; முடிவு சுமார் 10 வினாடி சேர்க்கும், எனவே மிகச் சிறிய Short-க்கு அதை அணைத்துவிடுங்கள்.",
+  "2.5 seconds of the liveliest piece before the opening, so viewers stay.": "பார்வையாளர்கள் தொடர்ந்து பார்க்க, தொடக்கத்துக்கு முன் மிக உயிரோட்டமான பகுதியின் 2.5 வினாடி.",
 }

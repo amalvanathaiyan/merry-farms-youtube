@@ -853,12 +853,12 @@ def with_logo(body: Path, ch: dict, key: str, kind: str, crisp: bool, work: Path
 
 
 def build_short(body: Path, ch: dict, out: Path, crisp: bool = True, work: Path | None = None,
-                badge_on: bool = True, opening: bool = False, ending: bool = False) -> None:
-    """[The channel's opening] + body + [its ending, with its sound] + [its 1 s badge], each when it exists and is
-    switched on (opening and ending are off on Shorts unless chosen), joined by copying."""
+                badge_on: bool = True, opening: bool = True, ending: bool = True, hook: Path | None = None) -> None:
+    """The same order as a long video: [the best moment] + [the channel's opening] + body + [its ending, with its
+    sound] + [its 1 s badge], each when it exists and is switched on, joined by copying."""
     anim = ch["dir"] / "animations"
     w, h = final_size("short", crisp)
-    parts = ([cached(ch["dir"], "opening", w, h, fit=True)] if opening and (anim / "opening.mp4").exists() else []) + [body] + \
+    parts = ([hook] if hook else []) + ([cached(ch["dir"], "opening", w, h, fit=True)] if opening and (anim / "opening.mp4").exists() else []) + [body] + \
         ([cached(ch["dir"], "ending", w, h, True, fit=True)] if ending and (anim / "ending.mp4").exists() else []) + \
         ([cached(ch["dir"], "short-badge", w, h)] if badge_on and (anim / "short-badge.mp4").exists() else [])
     join(parts, out, work or out.parent)
@@ -894,11 +894,17 @@ def title_for(edit: dict, ch: str) -> dict:
 
 
 def bumper_on(edit: dict, which: str) -> bool:
-    """The channel's opening, ending or Shorts badge in this video (edit["bumpers"]): on unless switched off, except
-    the opening and ending of a Short (short_opening, short_ending), off unless chosen."""
-    if which.startswith("short_"):
-        return (edit.get("bumpers") or {}).get(which) is True
+    """The channel's opening, ending or Shorts badge in this video (edit["bumpers"]: opening, ending, short_opening,
+    short_ending, badge): each on unless switched off."""
     return (edit.get("bumpers") or {}).get(which, True) is not False
+
+
+def wants_hook(edit: dict, kind: str, pieces: int) -> bool:
+    """The best moment before the opening (edit["hook"], on unless switched off): a long video with two or more
+    pieces; a Short whenever its opening is on (one piece is enough: its middle is shown first)."""
+    if edit.get("hook", True) is False:
+        return False
+    return pieces >= 2 if kind == "long" else (pieces >= 1 and bumper_on(edit, "short_opening"))
 
 
 def thumb_moments(edit: dict) -> list[tuple[Path, float]]:
@@ -1054,7 +1060,7 @@ def main() -> None:
     for kind in ("long", "short"):  # how many steps in all: each piece, the join, the hook, each channel, thumbnails
         if kind in edit and not (a.only and a.only != kind):
             n = len(edit[kind]["segments"])
-            STEPS[1] += n + 1 + len(CHANNELS) + ((1 + (n >= 2 and edit.get("hook", True))) if kind == "long" else 0)
+            STEPS[1] += n + 1 + len(CHANNELS) + (1 if kind == "long" else 0) + (1 if wants_hook(edit, kind, n) else 0)
     for kind in ("long", "short"):
         if kind not in edit or (a.only and a.only != kind):
             continue
@@ -1068,15 +1074,15 @@ def main() -> None:
                                                  strap, music, edit.get("captions"))
         hook = None
         segs = edit[kind]["segments"]
-        if kind == "long" and edit.get("hook", True) and len(segs) >= 2:
+        if wants_hook(edit, kind, len(segs)):
             # the best moment first: the middle of the longest piece, 2.5 s, with its own sound
             best = max(segs, key=lambda s: float(s.get("out", 0)) - float(s.get("in", 0)))
             mid = (float(best.get("in", 0)) + float(best.get("out", 0))) / 2
             hook_seg = {"src": best["src"], "in": max(0.0, mid - 1.25), "out": mid + 1.25, "line": "", "clip_volume": 1,
                         "fix": best.get("fix", {})}
-            raw_hook, _, _ = build_segment(99, hook_seg, "long", voice, work, crisp)
-            hook = finished(raw_hook, work / "long-hook.mp4", *final_size("long", crisp))
-            step("long video: opening moment made")
+            raw_hook, _, _ = build_segment(99, hook_seg, kind, voice, work, crisp)
+            hook = finished(raw_hook, work / f"{kind}-hook.mp4", *final_size(kind, crisp))
+            step(f"{KIND_NAME[kind]}: best moment made")
         if kind == "long":
             first_ch = next(iter(CHANNELS.values()))
             op = first_ch["dir"] / "animations" / "opening.mp4"
@@ -1085,9 +1091,9 @@ def main() -> None:
             (out_dir / "chapters.json").write_text(json.dumps(marks, ensure_ascii=False, indent=1), encoding="utf-8")
             written.append(out_dir / "chapters.json")
         # the caption files for YouTube, timed to the whole video (the long one starts with the hook and opening)
-        if kind == "short":  # the Short's own opening, when chosen, comes before the body
+        if kind == "short":  # the best moment and the Short's opening come before the body
             op = next(iter(CHANNELS.values()))["dir"] / "animations" / "opening.mp4"
-            lead = duration(op) if op.exists() and bumper_on(edit, "short_opening") else 0.0
+            lead = (duration(hook) if hook else 0) + (duration(op) if op.exists() and bumper_on(edit, "short_opening") else 0.0)
         by = lead
         srt = out_dir / f"{kind}.srt"
         write_srt(shifted(cues, by), srt)
@@ -1106,7 +1112,7 @@ def main() -> None:
                 build_long(mine, ch, out, crisp, hook, work, bumper_on(edit, "opening"), bumper_on(edit, "ending"))
             else:
                 build_short(mine, ch, out, crisp, work, bumper_on(edit, "badge"), bumper_on(edit, "short_opening"),
-                            bumper_on(edit, "short_ending"))
+                            bumper_on(edit, "short_ending"), hook)
             written.append(out)
             step(f"{KIND_NAME[kind]} for {ch.get('name', key)} finished")
             if a.preview and not DRAFT:

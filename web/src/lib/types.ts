@@ -132,6 +132,8 @@ export interface Edit {
   tags?: string[]
   /** Claude's notes on the clips (what works, what is weak, what to check), from its first look. */
   claude_review?: string[]
+  /** Claude's idea for the music (its first look): the mood and words to search free music with. */
+  music_idea?: { mood?: string; search?: string }
   /** Background music from the shared library (link music/<track>), quieter under the voice. */
   music?: { track?: string; volume?: number }
   mix?: Mix
@@ -141,6 +143,7 @@ export interface Edit {
 
 export interface Suggestion extends Edit {
   review?: string[]
+  music?: { track?: string; volume?: number; mood?: string; search?: string }
   made: string
   mode: "automatic" | "manual"
   request: string

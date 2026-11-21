@@ -59,7 +59,7 @@ from analyse import analyse
 from common import ROOT, ffmpeg
 from link import Link, now, open_link
 
-VERSION = "3.10"
+VERSION = "3.11"
 HOME = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "MerryFarmsWorker"
 CONFIG = HOME / "config.json"
 HEARTBEAT = 20
@@ -1359,7 +1359,8 @@ def save_suggestion(link: Link, job: dict, analyses: list[dict], answer: str, us
                     request: str) -> str:
     entry = {"request": request, "for": "suggest edit", "mode": mode, "at": now(), "laptop": cfg["name"], **usage}
     suggest.record_usage(link, job["episode"], entry)
-    s = suggest.parse_answer(answer, {a["src"] for a in analyses}, {a["src"]: a["seconds"] for a in analyses})
+    s = suggest.parse_answer(answer, {a["src"] for a in analyses}, {a["src"]: a["seconds"] for a in analyses},
+                             music_library(link))
     s.update(made=now(), mode=mode, request=request)
     ep = job["episode"]
     link.write_json(f"episodes/{ep}/suggestion.json", s)
@@ -1368,6 +1369,11 @@ def save_suggestion(link: Link, job: dict, analyses: list[dict], answer: str, us
         link.new_job(ep, "build")
         return f"Claude's edit is in use ({', '.join(parts)}); building it now"
     return f"suggestion ready ({', '.join(parts)}); check it in the app"
+
+
+def music_library(link: Link) -> list[str]:
+    """The shared music library's track names (link music/<file>): free tracks only."""
+    return sorted({n.split("/", 1)[1] for n in link.list("music/") if "/" in n})
 
 
 def apply_suggestion(link: Link, ep: str, s: dict) -> bool:
@@ -1394,6 +1400,11 @@ def apply_suggestion(link: Link, ep: str, s: dict) -> bool:
             edit[k] = s[k]
     if s.get("review"):
         edit["claude_review"] = s["review"]
+    music = s.get("music") or {}
+    if music.get("track") and not (edit.get("music") or {}).get("track"):  # Claude's pick from the free library
+        edit["music"] = {"track": music["track"], "volume": 0.14}
+    if music.get("mood") or music.get("search"):
+        edit["music_idea"] = {k: music[k] for k in ("mood", "search") if music.get(k)}
     edit["request"] = s["request"]
     edit["lines_from"] = {"by": "claude", "mode": s.get("mode")}
     link.write_json(f"episodes/{ep}/edit.json", edit)
@@ -1411,7 +1422,7 @@ def do_suggest(link: Link, job: dict, cfg: dict, progress) -> str:
     analyses, pics, context = load_analyses(link, job, progress)
     request = job.get("params", {}).get("request") or job["id"]
     req_dir = HOME / "claude" / ep / request
-    prompt = suggest.build_request(analyses, pics, req_dir, context)
+    prompt = suggest.build_request(analyses, pics, req_dir, context, music_library(link))
     if mode == "automatic" and not shutil.which("claude"):
         mode = "manual"
         progress("Claude Code is not on this laptop: preparing a manual request")

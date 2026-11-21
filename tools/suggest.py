@@ -27,6 +27,7 @@ PROMPT = """Two channels get this video: "Merry Farms" (our farm journey, from t
 added by an AI voice, so write it as warm, simple spoken Tamil.
 
 {context}
+{library}
 The clips, in recording order. Times are seconds. "pictures" are numbered on the picture sheet {sheet_hint}.
 {clips}
 
@@ -41,6 +42,9 @@ Make a first edit. Rules:
 - Never invent numbers, breeds, names or who did what: use only what you can see and what the notes above say. Put anything the family must fill in square brackets, e.g.
   [எத்தனை] குஞ்சுகள்.
 - Titles: Tamil and English, short (Tamil up to 30 characters).
+- "music": background music that suits the mood. "track": one file name from the music library below that fits,
+  or "" if none does; "mood": a few words (e.g. "calm, warm, morning"); "search": 2–3 simple English words to find
+  free music for it (e.g. "calm acoustic guitar").
 - "review": 2–5 short notes in English for the family about the clips: what works, what is weak (dark, shaky, too
   long, nothing happening), what to check in the lines, and one idea for the next filming.
 
@@ -51,6 +55,7 @@ Answer with exactly this JSON shape:
  "description": {{"merryfarms": "Tamil then English, 2–4 lines", "nivajoynithin": "Tamil then English, 2–4 lines"}},
  "tags": ["...", "..."],
  "thumbnail": {{"segment": 0, "at": 0}},
+ "music": {{"track": "", "mood": "...", "search": "..."}},
  "review": ["...", "..."]}}
 """
 
@@ -77,8 +82,10 @@ def picture_sheet(pictures: list[Path], out: Path) -> None:
     ffmpeg(*args, "-filter_complex", graph, "-map", "[s]", "-frames:v", "1", "-q:v", "3", str(out))
 
 
-def build_request(analyses: list[dict], pictures_dir: Path, req_dir: Path, context: str) -> str:
-    """Write sheet.jpg and prompt.txt into req_dir; return the prompt."""
+def build_request(analyses: list[dict], pictures_dir: Path, req_dir: Path, context: str,
+                  library: list[str] | None = None) -> str:
+    """Write sheet.jpg and prompt.txt into req_dir; return the prompt. library: the music library's file names (free
+    tracks), for Claude to choose background music from."""
     req_dir.mkdir(parents=True, exist_ok=True)
     files, lines, n = [], [], 0
     for a in analyses:
@@ -92,7 +99,9 @@ def build_request(analyses: list[dict], pictures_dir: Path, req_dir: Path, conte
                 "people_speaking": a["speech"], "pictures": nums}
         lines.append(json.dumps(clip, ensure_ascii=False))
     picture_sheet(files, req_dir / "sheet.jpg")
-    prompt = PROMPT.format(context=context.strip() + "\n" if context.strip() else "",
+    lib = "Music library (free tracks; the file names say what they are): " + "; ".join(library) if library else \
+        "Music library: empty (leave \"track\" empty; the search words still help)."
+    prompt = PROMPT.format(context=context.strip() + "\n" if context.strip() else "", library=lib,
                            sheet_hint="(sheet.jpg)", clips="\n".join(lines))
     (req_dir / "prompt.txt").write_text(prompt, encoding="utf-8")
     return prompt
@@ -134,7 +143,7 @@ class Resting(Exception):
     """Claude's usage limit was reached; try again later."""
 
 
-def parse_answer(text: str, known_srcs: set[str], durations: dict[str, float]) -> dict:
+def parse_answer(text: str, known_srcs: set[str], durations: dict[str, float], library: list[str] | None = None) -> dict:
     """The JSON object in Claude's answer, checked against the real clips."""
     m = re.search(r"\{.*\}", text, re.S)
     if not m:
@@ -157,6 +166,10 @@ def parse_answer(text: str, known_srcs: set[str], durations: dict[str, float]) -
             s[kind] = {"segments": good}
         else:
             s.pop(kind, None)
+    m = s.get("music") if isinstance(s.get("music"), dict) else {}
+    s["music"] = {k: str(m.get(k) or "").strip()[:120] for k in ("track", "mood", "search")}
+    if s["music"]["track"] not in (library or []):  # only a track that is really in the library
+        s["music"]["track"] = ""
     s["review"] = [str(x).strip() for x in (s.get("review") or []) if str(x).strip()][:6] if isinstance(s.get("review"), list) else []
     if not s.get("long") and not s.get("short"):
         raise ValueError("the answer has no usable segments")

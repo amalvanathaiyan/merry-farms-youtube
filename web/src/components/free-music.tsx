@@ -33,7 +33,9 @@ const MOODS: { q: string; label: string }[] = [
 const minutes = (ms?: number) => (ms ? `${Math.floor(ms / 60000)}:${String(Math.round((ms % 60000) / 1000)).padStart(2, "0")}` : "")
 const fileName = (f: Found) => `${f.title}${f.creator ? ` - ${f.creator}` : ""}`.replace(/[\\/:*?"<>|#%]+/g, "_").slice(0, 80) + ".mp3"
 
-export function FreeMusic({ have }: { have: string[] }) {
+/** suggested: Claude's search words for this video, shown first; onAdded: a track added from here is chosen for the
+ * video at once (the laptop downloads it in a moment). */
+export function FreeMusic({ have, suggested, onAdded }: { have: string[]; suggested?: { label: string; q: string }; onAdded?: (file: string) => void }) {
   const link = useLink()
   const toast = useToast()
   const { t } = useT()
@@ -78,7 +80,8 @@ export function FreeMusic({ have }: { have: string[] }) {
       fetch: f.url, name: fileName(f), credit, license: `${f.license} ${f.license_version ?? ""}`.trim(), page: f.foreign_landing_url ?? "",
     })
     setAdded([...added, f.id])
-    toast(t("A laptop adds it to your music in a moment"))
+    onAdded?.(fileName(f))
+    toast(t(onAdded ? "Chosen for this video; a laptop adds it to your music in a moment" : "A laptop adds it to your music in a moment"))
   }
 
   return (
@@ -92,6 +95,10 @@ export function FreeMusic({ have }: { have: string[] }) {
           <Search className="size-5" aria-hidden /></button>
       </form>
       <div className="flex flex-wrap gap-1.5">
+        {suggested && (
+          <button type="button" onClick={() => { setQ(suggested.q); search(suggested.q) }}
+            className={`min-h-9 rounded-full border-2 px-3 text-sm font-semibold ${shown === suggested.q ? "border-violet-600 bg-violet-600 text-white" : "border-violet-300 bg-violet-50 text-violet-900"}`}>✨ {suggested.label}</button>
+        )}
         {MOODS.map((m) => (
           <button key={m.q} type="button" onClick={() => { setQ(m.q); search(m.q) }}
             className={`min-h-9 rounded-full border-2 px-3 text-sm font-semibold ${shown === m.q ? "border-brand bg-brand text-white" : "border-line"}`}>{t(m.label)}</button>

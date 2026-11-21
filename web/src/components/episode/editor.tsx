@@ -35,7 +35,7 @@ export function EditorCard({ id, info, analyses, jobs, onRebuild }: {
     if (!draft) return
     const latest = (await link.readJson<Edit>(name)) ?? {} // keep what the Details tab saved meanwhile
     await link.writeJson(name, { ...latest, voice: draft.voice, long: draft.long, short: draft.short, request: draft.request, crisp: draft.crisp,
-      ...(draft.request !== latest.request ? { lines_from: draft.lines_from, title: draft.title, description: draft.description, tags: draft.tags, claude_review: draft.claude_review } : {}) })
+      ...(draft.request !== latest.request ? { lines_from: draft.lines_from, title: draft.title, description: draft.description, tags: draft.tags, claude_review: draft.claude_review, music: draft.music, music_idea: draft.music_idea } : {}) })
     await reload()
     setDraft(null)
   }
@@ -63,7 +63,9 @@ export function EditorCard({ id, info, analyses, jobs, onRebuild }: {
           <T>{"Claude wrote a version with voice-over lines."}</T>
           <Button small kind="secondary" onClick={() => setDraft({ ...edit, long: suggestion.long, short: suggestion.short, request: suggestion.request, lines_from: { by: "claude", mode: suggestion.mode },
             ...(suggestion.title ? { title: suggestion.title } : {}), ...(suggestion.description ? { description: suggestion.description } : {}),
-            ...(suggestion.tags ? { tags: suggestion.tags } : {}), ...(suggestion.review ? { claude_review: suggestion.review } : {}) })}>
+            ...(suggestion.tags ? { tags: suggestion.tags } : {}), ...(suggestion.review ? { claude_review: suggestion.review } : {}),
+            ...(suggestion.music?.track && !edit.music?.track ? { music: { track: suggestion.music.track, volume: 0.14 } } : {}),
+            ...(suggestion.music?.mood || suggestion.music?.search ? { music_idea: { mood: suggestion.music.mood, search: suggestion.music.search } } : {}) })}>
             <T>{"Use it"}</T>
           </Button>
         </div>

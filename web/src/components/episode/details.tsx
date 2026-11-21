@@ -12,13 +12,14 @@ import { useJson, useLink } from "@/lib/app-context"
 import { useT } from "@/lib/i18n"
 import { useChannels } from "@/lib/channels"
 import { trackName, useMusic } from "@/lib/music"
+import { FreeMusic } from "@/components/free-music"
 import { describe, footer, tagsFor, type Chapter } from "@/lib/packaging"
 import { newJob } from "@/lib/link"
 import { TamilText } from "@/components/tamil-text"
 import type { Build, Edit, EpisodeInfo } from "@/lib/types"
 
-type Fields = Pick<Edit, "title" | "description" | "tags" | "day" | "hook" | "strap" | "thumbnail" | "music" | "channel" | "bumpers">
-const KEYS: (keyof Fields)[] = ["title", "description", "tags", "day", "hook", "strap", "thumbnail", "music", "channel", "bumpers"]
+type Fields = Pick<Edit, "title" | "description" | "tags" | "day" | "hook" | "strap" | "thumbnail" | "music" | "channel" | "bumpers" | "music_idea">
+const KEYS: (keyof Fields)[] = ["title", "description", "tags", "day", "hook", "strap", "thumbnail", "music", "channel", "bumpers", "music_idea"]
 interface Art { channels: Record<string, Record<string, { file: string }>> }
 
 export function DetailsCard({ id }: { id: string }) {
@@ -100,9 +101,14 @@ export function DetailsCard({ id }: { id: string }) {
 
       <Card title="Opening and ending">
         <p className="text-sm text-muted"><T>{"Each channel's own, from its art (More → Art studio). Switch off for this video if it does not fit."}</T></p>
+        <label className="mt-2 flex cursor-pointer items-start gap-3">
+          <input type="checkbox" checked={d.hook !== false} onChange={(e) => set({ hook: e.target.checked })} className="mt-1 size-6 shrink-0" />
+          <span><span className="font-semibold"><T>{"Start with the best moment"}</T></span><br />
+            <span className="text-sm text-muted"><T>{"2.5 seconds of the liveliest piece before the opening, so viewers stay."}</T></span></span>
+        </label>
         {([["opening", "Opening (long video, after the best moment)", true], ["ending", "Ending (long video)", true],
-          ["short_opening", "Opening at the start of the Short (3 s, with its sound)", false],
-          ["short_ending", "Ending at the end of the Short (with its sound)", false],
+          ["short_opening", "Opening at the start of the Short (3 s, with its sound)", true],
+          ["short_ending", "Ending at the end of the Short (with its sound)", true],
           ["badge", "Badge at the end of the Short", true]] as const).map(([k, label, byDefault]) => (
           <label key={k} className="mt-2 flex min-h-10 cursor-pointer items-center gap-3">
             <input type="checkbox" checked={byDefault ? d.bumpers?.[k] !== false : d.bumpers?.[k] === true}
@@ -110,7 +116,7 @@ export function DetailsCard({ id }: { id: string }) {
             <span className="font-semibold">{t(label)}</span>
           </label>
         ))}
-        <p className="mt-1 text-xs text-muted"><T>{"On a Short the channel's opening and ending are shown whole over a blurred copy, upright. They make the Short longer: the ending adds about 10 s."}</T></p>
+        <p className="mt-1 text-xs text-muted"><T>{"Both videos run: the best moment, the opening, the video, the ending. On a Short the opening and ending are shown whole over a blurred copy, upright; the ending adds about 10 s, so switch it off for a very short Short."}</T></p>
         <div className="mt-3 grid gap-3 sm:grid-cols-2">
           {mine.map((c) => <Bumpers key={c.id} name={c.name} files={art?.channels?.[c.folder ?? ""] ?? null} />)}
         </div>
@@ -118,11 +124,6 @@ export function DetailsCard({ id }: { id: string }) {
 
       {!isShortOnly && (
         <Card title="Start of the long video">
-          <label className="flex cursor-pointer items-start gap-3">
-            <input type="checkbox" checked={d.hook !== false} onChange={(e) => set({ hook: e.target.checked })} className="mt-1 size-6 shrink-0" />
-            <span><span className="font-semibold"><T>{"Start with the best moment"}</T></span><br />
-              <span className="text-sm text-muted">2.5 seconds of the liveliest piece before the opening, so viewers stay.</span></span>
-          </label>
           <Field label="Name strap for the first 3 seconds (empty: the day and the Tamil title)" value={d.strap ?? ""} onChange={(v) => set({ strap: v || undefined })} />
           {chapters && chapters.length >= 3 && (
             <p className="mt-2 text-sm text-muted">Chapters (added to the description): {chapters.map((c) => c.label).join(" · ")}</p>
@@ -148,8 +149,19 @@ export function DetailsCard({ id }: { id: string }) {
         )}
         <p className="mt-2 text-sm text-muted">
           {tracks.length ? <T>{"Quiet under the clips, and quieter still while the voice speaks."}</T>
-            : <T>{"No music yet: add free tracks in More → Music."}</T>}
+            : <T>{"No music yet: find free music below, or add tracks in More → Music."}</T>}
         </p>
+        {d.music_idea?.mood && (
+          <p className="mt-2 rounded-xl bg-violet-50 px-3 py-2 text-sm text-violet-900">✨ <b>{t("Claude suggests")}</b>: {d.music_idea.mood}
+            {d.music?.track ? "" : ` · ${t("search below")}`}</p>
+        )}
+        <details className="mt-3" open={!d.music?.track && !!d.music_idea?.search}>
+          <summary className="cursor-pointer text-sm font-semibold text-brand"><T>{"Find free music for this video (CC0 and CC BY only)"}</T></summary>
+          <div className="mt-2">
+            <FreeMusic have={tracks} suggested={d.music_idea?.search ? { label: d.music_idea.search, q: d.music_idea.search } : undefined}
+              onAdded={(file) => set({ music: { ...d.music, track: file } })} />
+          </div>
+        </details>
       </Card>
 
       <Card title="Descriptions and tags" right={<Button small kind="secondary" onClick={fill}><span className="flex items-center gap-1"><Wand2 className="size-4" aria-hidden /> <T>{"Fill in automatically"}</T></span></Button>}>
