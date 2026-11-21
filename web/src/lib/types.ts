@@ -113,7 +113,8 @@ export interface Edit {
   voice?: { name?: string; rate?: string; mine?: "app" | "all"; who?: string }
   long?: { segments: Segment[] }
   short?: { segments: Segment[] }
-  thumbnail?: { segment?: number; at?: number; choice?: number }
+  /** cut: lift out the subject tapped at x, y (shares of the picture) on thumbnail choice `choice` (SAM 2). */
+  thumbnail?: { segment?: number; at?: number; choice?: number; cut?: { choice: number; x: number; y: number } }
   day?: number
   hook?: boolean
   strap?: string

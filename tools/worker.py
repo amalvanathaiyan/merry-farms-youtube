@@ -58,7 +58,7 @@ from analyse import analyse
 from common import ROOT, ffmpeg
 from link import Link, now, open_link
 
-VERSION = "3.7"
+VERSION = "3.8"
 HOME = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "MerryFarmsWorker"
 CONFIG = HOME / "config.json"
 HEARTBEAT = 20
@@ -1137,7 +1137,7 @@ def do_build(link: Link, job: dict, cfg: dict, progress) -> str:
         return f"full quality ready on {cfg['name']} ({len(files)} videos){gone}"
     progress("sending the draft to the app")
     shared = sorted(p for p in out.iterdir()
-                    if p.name.endswith("-preview.mp4") or p.suffix in (".srt", ".png"))
+                    if p.name.endswith("-preview.mp4") or p.suffix in (".srt", ".png") or p.name.startswith("thumb-frame-"))
     for p in shared:
         link.put_file(p, f"episodes/{ep}/out/{p.name}")
     chapters = out / "chapters.json"  # JSON goes in as data (every link), not as a file

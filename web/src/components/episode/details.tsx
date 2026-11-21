@@ -2,6 +2,7 @@
 /* What YouTube will show, and how the long video opens: titles, the batch day, a thumbnail chosen from three, the
  * hook and the name strap, a description and tags per channel ("Fill in automatically" from templates, no AI).
  * Saved into the edit (edit.json); a rebuild draws titles and day on the thumbnails. */
+import { CutoutCard } from "@/components/episode/cutout"
 import { Wand2 } from "lucide-react"
 import { T } from "@/lib/i18n"
 import { useEffect, useState } from "react"
@@ -88,6 +89,14 @@ export function DetailsCard({ id }: { id: string }) {
           </Card>
         )
       })}
+
+      {!isShortOnly && (
+        <CutoutCard id={id} build={build} cut={d.thumbnail?.cut} onChange={(cut) => {
+          const th = { ...d.thumbnail }
+          if (cut) th.cut = cut; else delete th.cut
+          set({ thumbnail: th })
+        }} />
+      )}
 
       <Card title="Opening and ending">
         <p className="text-sm text-muted"><T>{"Each channel's own, from its art (More → Art studio). Switch off for this video if it does not fit."}</T></p>

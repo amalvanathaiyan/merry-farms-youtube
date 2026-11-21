@@ -843,9 +843,12 @@ html, body {{ margin: 0; width: 1280px; height: 720px; overflow: hidden; font-fa
 .day {{ position: absolute; right: 36px; top: 30px; background: #fff; color: {title_bg}; border: 6px solid {title_bg};
        border-radius: 22px; padding: 2px 18px 6px; font-size: 44px; font-weight: 800; line-height: 1.1; text-align: center; }}
 .day small {{ display: block; font-size: 24px; color: {en_fg}; }}
+.cut {{ position: absolute; right: 70px; bottom: 140px; height: {cut_h}px; max-width: 600px; object-fit: contain; z-index: 2;
+       object-position: right bottom; filter: drop-shadow(6px 0 0 #fff) drop-shadow(-6px 0 0 #fff) drop-shadow(0 6px 0 #fff)
+       drop-shadow(0 -6px 0 #fff) drop-shadow(0 14px 26px rgba(0,0,0,.55)); }}
 </style></head><body>
-<img class="bg" src="{bg}"><img class="frame" src="{frame}">
-<div class="text"><span class="ta">{ta}</span><br><span class="en">{en}</span></div>
+<img class="bg" src="{bg}"><img class="frame" src="{frame}">{cut}
+<div class="text" style="max-width: {text_w}px"><span class="ta">{ta}</span><br><span class="en">{en}</span></div>
 {day}
 </body></html>"""
 
@@ -888,15 +891,70 @@ def thumb_moments(edit: dict) -> list[tuple[Path, float]]:
     return unique[:3]
 
 
+SAM_PY = ROOT / "resources" / "rvc" / "Scripts" / "python.exe"
+SAM_CKPT = ROOT / "resources" / "sam2" / "checkpoints" / "sam2.1_hiera_tiny.pt"
+
+
+def cut_subject(src: Path, at: float, x: float, y: float, work: Path, n: int) -> tuple[Path, tuple[int, int]] | None:
+    """The subject the person tapped (x, y: shares of the 1280x720 thumbnail picture) cut out of the full-size frame
+    with SAM 2 (tools/sam_runner.py, Apache 2.0); None when SAM 2 is not set up or nothing sensible was found."""
+    if not (SAM_PY.exists() and SAM_CKPT.exists()):
+        print("  cut-out skipped: SAM 2 is not set up on this laptop")
+        return None
+    out = work / f"thumb-cut-{n}-{x:.3f}-{y:.3f}.png"
+    full = work / f"thumb-full-{n}.png"
+    ffmpeg("-ss", f"{at:.3f}", "-i", str(src), "-frames:v", "1", rel(full))
+    w, h = video_size(full)
+    scale = max(1280 / w, 720 / h)  # the thumbnail picture is the frame scaled to cover 1280x720, then centred
+    fx = (x * 1280 + (w * scale - 1280) / 2) / (w * scale)
+    fy = (y * 720 + (h * scale - 720) / 2) / (h * scale)
+    job = work / f"thumb-cut-{n}.json"
+    job.write_text(json.dumps({"items": [{"frame": str(full), "x": fx, "y": fy, "out": str(out), "crop": True}]}),
+                   encoding="utf-8")
+    try:
+        r = subprocess.run([str(SAM_PY), str(ROOT / "tools" / "sam_runner.py"), "cut", str(job)], capture_output=True,
+                           text=True, encoding="utf-8", errors="replace", timeout=600)
+        for line in r.stdout.splitlines():
+            if line.startswith("{"):
+                d = json.loads(line)
+                if d.get("done") and out.exists():
+                    return out, tuple(d.get("size") or (0, 0))
+                print("  cut-out skipped:", d.get("error", "nothing found"))
+    except Exception as e:  # never stops a build: the usual thumbnail
+        print("  cut-out skipped:", e)
+    return None
+
+
 def build_thumbnail(moment: tuple[Path, float], title: dict, ch_key: str, out_dir: Path, work: Path, n: int = 1,
-                    day: int | None = None) -> Path:
-    """One thumbnail choice: the frame at that moment (lifted a little), the channel frame, the titles, a day badge."""
+                    day: int | None = None, cut: dict | None = None) -> Path:
+    """One thumbnail choice: the frame at that moment (lifted a little), the channel frame, the titles, a day badge.
+    cut {x, y}: the subject tapped there is lifted out (SAM 2), big with a white outline over the blurred picture."""
     src, at = moment
     bg = work / f"thumb-bg-{n}.png"
-    if ch_key == next(iter(CHANNELS)) or not bg.exists():  # one frame grab serves both channels
+    first = ch_key == next(iter(CHANNELS))
+    if first or not bg.exists():  # one frame grab serves both channels
         ffmpeg("-ss", f"{at:.3f}", "-i", str(src), "-frames:v", "1",
                "-vf", "scale=1280:720:force_original_aspect_ratio=increase:flags=lanczos,crop=1280:720,"
                       "eq=brightness=0.03:contrast=1.08:saturation=1.15,cas=0.4", rel(bg))
+        ffmpeg("-i", rel(bg), "-q:v", "4", rel(out_dir / f"thumb-frame-{n}.jpg"))  # the plain picture, to tap in the app
+    cut_html, cut_h, text_w = "", 560, 880
+    if cut:
+        made = work / f"thumb-cutmade-{n}.json"
+        if not first and made.exists():  # cut once, for both channels
+            d = json.loads(made.read_text(encoding="utf-8"))
+            got = (Path(d["png"]), tuple(d["size"])) if d.get("png") else None
+        else:
+            got = cut_subject(src, at, float(cut.get("x", 0.5)), float(cut.get("y", 0.5)), work, n)
+            made.write_text(json.dumps({"png": str(got[0]), "size": list(got[1])} if got else {}), encoding="utf-8")
+        if got:
+            png, (cw, chh) = got
+            blur = work / f"thumb-blur-{n}.png"
+            if first or not blur.exists():
+                ffmpeg("-i", rel(bg), "-vf", "gblur=sigma=16,eq=brightness=-0.06:saturation=1.2", rel(blur))
+            bg = blur
+            cut_h = max(220, min(440, (chh or 440) * 4))  # big (above the channel badge), never over 4x its size: it would go soft
+            cut_html = f'<img class="cut" src="{png.resolve().as_uri()}">'
+            text_w = 620
     ch = CHANNELS[ch_key]
     badge = f'<div class="day">நாள் {day}<small>Day {day}</small></div>' if day else ""
     page = work / f"{ch_key}-thumbnail-{n}.html"
@@ -904,7 +962,8 @@ def build_thumbnail(moment: tuple[Path, float], title: dict, ch_key: str, out_di
         font=(FONTS / "BalooThambi2.ttf").as_uri(), bg=bg.resolve().as_uri(),
         frame=(ch["dir"] / "thumbnails" / "thumbnail-frame.png").resolve().as_uri()
               if (ch["dir"] / "thumbnails" / "thumbnail-frame.png").exists() else "data:,",
-        ta=html.escape(title.get("ta", "")), en=html.escape(title.get("en", "")), day=badge,
+        ta=html.escape(title.get("ta", "")), en=html.escape(title.get("en", "")), day=badge, cut=cut_html, cut_h=cut_h,
+        text_w=text_w,
         title_bg=ch["title_bg"], en_fg=ch["en_fg"], en_bg=ch["en_bg"]), encoding="utf-8")
     png = out_dir / f"{ch_key}-thumbnail-{n}.png"
     render(page, png, 1280, 720)
@@ -1010,9 +1069,11 @@ def main() -> None:
                 written.append(p)
         if kind == "long":
             shared_choice = int((edit.get("thumbnail") or {}).get("choice", 1))
+            cut = (edit.get("thumbnail") or {}).get("cut") or {}
             for n, moment in enumerate(thumb_moments(edit), 1):
                 for key in CHANNELS:
-                    png = build_thumbnail(moment, title_for(edit, key), key, out_dir, work, n, day)
+                    png = build_thumbnail(moment, title_for(edit, key), key, out_dir, work, n, day,
+                                          cut if cut.get("choice") == n else None)
                     written.append(png)
                     choice = int(((edit.get("channel") or {}).get(key) or {}).get("thumbnail") or shared_choice)
                     if n == choice:  # the chosen one is also saved as <channel>-thumbnail.png for uploading
