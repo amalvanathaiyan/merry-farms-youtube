@@ -86,11 +86,52 @@ def file_into_library(src: Path, day: str | None = None, move: bool = True) -> P
     return target
 
 
+def sniff(f: Path) -> str:
+    """The right extension for a video or photo whose name lost it (e.g. "20261119-Magogani", shared from a phone
+    app), read from the file's first bytes; "" when it is not one."""
+    try:
+        with open(f, "rb") as fh:
+            head = fh.read(16)
+    except OSError:
+        return ""
+    if head[4:8] == b"ftyp":
+        return ".mov" if head[8:12] == b"qt  " else ".mp4"
+    if head[:4] == b"\x1aE\xdf\xa3":
+        return ".mkv"
+    if head[:3] == b"\xff\xd8\xff":
+        return ".jpg"
+    if head[:8] == b"\x89PNG\r\n\x1a\n":
+        return ".png"
+    if head[:4] == b"RIFF" and head[8:12] == b"WEBP":
+        return ".webp"
+    return ""
+
+
+def named_right(f: Path) -> Path:
+    """A video or photo without its extension gets it added (so it is found and every tool reads it); else f."""
+    if f.suffix.lower() in VIDEO | PHOTO or not f.is_file():
+        return f
+    ext = sniff(f)
+    if not ext:
+        return f
+    target = f.with_name(f.name + ext)
+    n = 1
+    while target.exists():
+        target = f.with_name(f"{f.name}-{n}{ext}")
+        n += 1
+    try:
+        f.rename(target)
+    except OSError:  # still being copied in: next time
+        return f
+    return target
+
+
 def take_inbox() -> list[Path]:
     """Videos dropped in this laptop's Inbox folder (Videos\\Merry Frames Inbox) go into the library."""
     INBOX.mkdir(parents=True, exist_ok=True)
     moved = []
     for f in sorted(INBOX.iterdir()):
+        f = named_right(f)
         if f.is_file() and f.suffix.lower() in VIDEO | PHOTO:
             try:
                 with open(f, "rb"):
@@ -185,7 +226,7 @@ def scan(cache: dict | None = None) -> dict:
     days = {}
     for day in sorted((d for d in base.iterdir() if d.is_dir() and d.name.isdigit() and len(d.name) == 8), reverse=True):
         items = []
-        for f in sorted(day.iterdir()):
+        for f in sorted(named_right(f) for f in day.iterdir()):
             if f.suffix.lower() not in VIDEO | PHOTO:
                 continue
             src = f"drive:{day.name}/{f.name}"
