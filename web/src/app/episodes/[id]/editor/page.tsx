@@ -28,6 +28,7 @@ import { EditBar, type SavedStyle } from "@/components/editor/edit-bar"
 import { PRESETS } from "@/components/editor/look-editor"
 import type { ClipInfo, ClipsFile, Edit, EpisodeInfo, Mix, Said, Segment } from "@/lib/types"
 import { useTrainedVoices } from "@/lib/voices"
+import { useVoiceAsk, VoiceAskStatus } from "@/components/editor/voice-ask"
 
 type Kind = "long" | "short"
 const WORDS_PER_SECOND = 1.5
@@ -530,38 +531,18 @@ function Player({ seg, clip, k, onIn, onOut, onSplit }: {
 }
 
 function LineEditor({ id, seg, voice, onPatch }: { id: string; seg: Segment; voice?: Edit["voice"]; onPatch: (p: Partial<Segment>) => void }) {
-  const link = useLink()
-  const toast = useToast()
   const { t } = useT()
-  const [state, setState] = useState<"" | "asking" | "playing">("")
-  const [mineState, setMineState] = useState<"" | "asking" | "playing">("")
+  const app = useVoiceAsk(id, 120)
+  const mineAsk = useVoiceAsk(id, 300)
   const trained = useTrainedVoices()
   const who = trained.find((v) => v.id === voice?.who) ?? trained[0]
   const secs = (seg.out - seg.in) / (seg.speed || 1)
   const need = words(seg.line) / WORDS_PER_SECOND
   const using = seg.voice_src ?? (seg.rec ? "recorded" : seg.line?.trim() ? "app" : "none")
-  /** Ask the laptop to voice it (the app voice, or mine: the trained voice, about half a minute) and play it. */
-  const ask = async (params: Record<string, string>, set: (s: "" | "asking" | "playing") => void, tries: number) => {
-    set("asking")
-    const jobId = await newJob(link, id, "voice", { voice: voice?.name ?? "pallavi", rate: voice?.rate ?? "+0%", ...params })
-    for (let i = 0; i < tries; i++) { // the laptop answers in a few seconds when it is on
-      await new Promise((r) => setTimeout(r, 1500))
-      const j = await link.readJson<Job & { voice_file?: string }>(`episodes/${id}/jobs/${jobId}.json`)
-      if (j?.state === "done" && j.voice_file) {
-        const a = new Audio(await link.fileUrl(j.voice_file))
-        set("playing")
-        a.onended = a.onerror = () => set("")
-        a.play().catch(() => set(""))
-        return
-      }
-      if (j?.state === "failed") { set(""); toast(j.message ?? t("It did not work"), "problem"); return }
-    }
-    set("")
-    toast(t("The laptop did not answer: is it on?"), "problem")
-  }
-  const hear = () => { const text = (seg.line ?? "").trim(); if (text) ask({ text }, setState, 60) }
+  const base = { voice: voice?.name ?? "pallavi", rate: voice?.rate ?? "+0%" }
+  const hear = () => { const text = (seg.line ?? "").trim(); if (text) { mineAsk.reset(); app.ask({ ...base, text }) } }
   const recInMine = using === "recorded" && !!seg.rec
-  const hearMine = () => ask({ mine: "1", who: who?.id ?? "", ...(recInMine ? { rec: seg.rec! } : { text: (seg.line ?? "").trim() }) }, setMineState, 120)
+  const hearMine = () => { app.reset(); mineAsk.ask({ ...base, mine: "1", who: who?.id ?? "", ...(recInMine ? { rec: seg.rec! } : { text: (seg.line ?? "").trim() }) }) }
   return (
     <div className="flex flex-col gap-2 rounded-xl bg-cream p-2">
       <div className="flex flex-wrap items-center gap-1.5 text-sm">
@@ -583,21 +564,22 @@ function LineEditor({ id, seg, voice, onPatch }: { id: string; seg: Segment; voi
         <span className={need > secs + 0.5 ? "text-amber-700" : "text-muted"}>
           {seg.line ? `${words(seg.line)} ${t("words")} ≈ ${need.toFixed(1)} s${need > secs + 0.5 ? ` (${t("longer than the piece")})` : ""}` : ""}
         </span>
-        <button type="button" disabled={!seg.line?.trim() || state !== ""} onClick={hear}
+        <button type="button" disabled={!seg.line?.trim() || app.busy} onClick={hear}
           className="flex items-center gap-1 rounded-lg border-2 border-line bg-white px-2.5 py-1 text-sm font-semibold disabled:opacity-50">
-          <Volume2 className="size-4 text-brand" aria-hidden /> <T>{state === "asking" ? "Voicing…" : state === "playing" ? "Playing" : "Hear it"}</T>
+          <Volume2 className="size-4 text-brand" aria-hidden /> <T>{app.busy ? "Getting it…" : app.state.phase === "ready" ? "Hear it again" : "Hear it"}</T>
         </button>
       </span>
+      <VoiceAskStatus state={app.state} onClose={app.reset} />
       {who && (recInMine || seg.line?.trim()) && (
         <span className="flex flex-wrap items-center justify-end gap-2 text-xs">
-          {mineState === "asking" && <span className="text-muted"><T>{"About half a minute the first time…"}</T></span>}
           {voice?.mine ? null : <span className="text-muted"><T>{"(builds use it when Sound like me is on)"}</T></span>}
-          <button type="button" disabled={mineState !== ""} onClick={hearMine}
+          <button type="button" disabled={mineAsk.busy} onClick={hearMine}
             className="flex items-center gap-1 rounded-lg border-2 border-leaf/50 bg-green-50 px-2.5 py-1 text-sm font-semibold text-green-900 disabled:opacity-50">
-            <AudioLines className="size-4" aria-hidden /> <T>{mineState === "asking" ? "Voicing…" : mineState === "playing" ? "Playing" : recInMine ? "The recording in my voice" : "In my voice"}</T>{trained.length > 1 ? ` (${who.name})` : ""}
+            <AudioLines className="size-4" aria-hidden /> <T>{mineAsk.busy ? "Getting it…" : recInMine ? "The recording in my voice" : "In my voice"}</T>{trained.length > 1 ? ` (${who.name})` : ""}
           </button>
         </span>
       )}
+      <VoiceAskStatus state={mineAsk.state} onClose={mineAsk.reset} />
       {seg.line?.trim() && (
         <label className="block">
           <span className="text-sm font-semibold"><T>{"In English"}</T> <span className="font-normal text-muted"><T>{"(YouTube's English captions; the laptop fills it in)"}</T></span></span>

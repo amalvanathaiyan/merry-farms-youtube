@@ -59,10 +59,11 @@ from analyse import analyse
 from common import ROOT, ffmpeg
 from link import Link, now, open_link
 
-VERSION = "3.12"
+VERSION = "3.13"
 HOME = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "MerryFarmsWorker"
 CONFIG = HOME / "config.json"
 HEARTBEAT = 20
+IDLE_LOOK = 4  # seconds between quick looks for new jobs when idle (Supabase: one tiny request)
 SCAN_EVERY = 5 * 60
 PY = sys.executable
 
@@ -2428,7 +2429,10 @@ class Worker:
             if why:
                 raise RuntimeError(why)
             sync_channels(self.link)
-            result = handler(self.link, {k: v for k, v in job.items() if k != "_tenant"}, self.cfg, self.progress)
+            work = {k: v for k, v in job.items() if k != "_tenant"}
+            result = handler(self.link, work, self.cfg, self.progress)
+            # what the handler added to the job (e.g. voice_file: the line voiced for "Hear it") is saved with it
+            job.update({k: v for k, v in work.items() if k not in ("message", "state", "percent")})
             with self.lock:
                 self.link.update_job(_plain(job), state="done", finished=now(), message=result)
             log("  done:", result)
@@ -2532,8 +2536,15 @@ class Worker:
                 worked = self.run_one()
                 if not forever and not worked:
                     break
-                if not worked:
-                    time.sleep(HEARTBEAT)
+                if not worked:  # idle: look again in a few seconds when something is queued, else at the heartbeat
+                    quick = getattr(self.base, "has_queued", None)
+                    for _ in range(HEARTBEAT // IDLE_LOOK):
+                        time.sleep(IDLE_LOOK)
+                        try:
+                            if quick and quick():
+                                break
+                        except Exception:
+                            pass
         except KeyboardInterrupt:
             log("stopped")
         finally:

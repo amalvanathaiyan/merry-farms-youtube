@@ -125,6 +125,13 @@ class SupabaseLink(Link):
         literal = prefix.replace("\\", "\\\\").replace("_", "\\_").replace("%", "\\%")
         return [r["name"] for r in self._rows(literal + "*", "name")]
 
+    def has_queued(self) -> bool:
+        """Is any job waiting, for any studio? One tiny request (at most one row's name), so an idle laptop can look
+        every few seconds and a "Hear it" or a build starts at once."""
+        page = json.loads(self._raw("GET", f"/rest/v1/kv?select=name&name=like.{self._q('*jobs/*.json')}"
+                                           f"&data->>state=eq.queued&limit=1"))
+        return bool(page)
+
     def jobs(self):
         """One request for every job (the default reads them one by one)."""
         out = []

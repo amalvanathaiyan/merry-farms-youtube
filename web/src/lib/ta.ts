@@ -1371,4 +1371,13 @@ export const TA: Record<string, string> = {
   "Approved: choose the time in the Upload list": "ஒப்புதல் கொடுக்கப்பட்டது: நேரத்தைப் பதிவேற்றப் பட்டியலில் தேர்ந்தெடுங்கள்",
   "Optional: Claude names it": "விருப்பம்: Claude பெயரிடும்",
   "e.g. Feeders are ready": "எ.கா. தீவனத் தொட்டிகள் தயார்",
+  "The laptop is off: it voices this as soon as it is on.": "லேப்டாப் அணைந்துள்ளது: அது இயங்கியதும் இதைக் குரலாக்கும்.",
+  "Waiting: {name} is finishing another job first ({s} s)": "காத்திருக்கிறது: {name} முதலில் வேறொரு வேலையை முடிக்கிறது ({s} வி)",
+  "Sent to the laptop… ({s} s)": "லேப்டாப்புக்கு அனுப்பப்பட்டது… ({s} வி)",
+  "Voicing on {name}… ({s} s)": "{name}-இல் குரலாக்குகிறது… ({s} வி)",
+  "The laptop did not answer in time. Is it on? Try again.": "லேப்டாப் நேரத்துக்குள் பதில் தரவில்லை. அது இயக்கத்தில் உள்ளதா? மீண்டும் முயலுங்கள்.",
+  "Ready: tap ▶ to listen": "தயார்: கேட்க ▶ தட்டுங்கள்",
+  "Playing. Tap ▶ to hear it again.": "ஒலிக்கிறது. மீண்டும் கேட்க ▶ தட்டுங்கள்.",
+  "Getting it…": "பெறுகிறது…",
+  "Hear it again": "மீண்டும் கேள்",
 }
