@@ -59,7 +59,7 @@ from analyse import analyse
 from common import ROOT, ffmpeg
 from link import Link, now, open_link
 
-VERSION = "3.14"
+VERSION = "3.15"
 HOME = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "MerryFarmsWorker"
 CONFIG = HOME / "config.json"
 HEARTBEAT = 20
@@ -853,11 +853,23 @@ def do_voice_train(link: Link, job: dict, cfg: dict, progress) -> str:
         for old in recs_dir.iterdir():
             if old.name not in keep:
                 old.unlink()
+        progress("listening to the recordings")
+        recs = sorted(recs_dir.iterdir())
+        quiet = myvoice.silent(recs)
+        if quiet:  # a muted or blocked microphone records silence: say so, and which takes, instead of "too few minutes"
+            log(f"my voice {who}: {len(quiet)} of {len(recs)} recordings are silent")
         progress("cleaning the recordings")
-        minutes = myvoice.prepare(sorted(recs_dir.iterdir()), HOME, who)
+        minutes = myvoice.prepare([r for r in recs if r not in quiet], HOME, who)
         if minutes < myvoice.MIN_MINUTES:
-            raise RuntimeError(f"only {minutes:.1f} minutes of voice so far: record at least {myvoice.MIN_MINUTES} "
-                               "(about 10 is best)")
+            why = (f"{len(quiet)} of {len(recs)} recordings are silent: no sound reached the app from the microphone. "
+                   "Remove them, check the microphone (the sound meter moves while you speak) and record again. "
+                   if quiet else "")
+            msg = why + f"Only {minutes:.1f} minutes of voice: record at least {myvoice.MIN_MINUTES} (about 10 is best)."
+            myvoice.set_status(HOME, who, {**st, "state": "failed", "message": msg, "updated": now(), "laptop": cfg["name"],
+                                           "silent": [r.name for r in quiet]})
+            link.write_json(f"{prefix}status.json", {"state": "failed", "message": msg, "updated": now(), "laptop": cfg["name"],
+                                                     "silent": [r.name for r in quiet]})
+            raise RuntimeError(msg)
         total = add
         st = {"samples": sig, "minutes": round(minutes, 1), "rounds": total, "round": 0, "started": now(), "fresh": True}
     else:
@@ -969,7 +981,7 @@ def sync_voice(link: Link, cfg: dict) -> None:
     for who in myvoice.local_voices(HOME):
         st = myvoice.status(HOME, who)
         m = myvoice.model(HOME, who)
-        out = {k: st.get(k) for k in ("state", "round", "rounds", "minutes", "message", "started", "updated")}
+        out = {k: st.get(k) for k in ("state", "round", "rounds", "minutes", "message", "started", "updated", "silent")}
         out["laptop"] = st.get("laptop") or cfg["name"]
         if st.get("state") in ("training", "starting", "preparing", "waiting") and st.get("minutes"):
             left = max(0, int(st.get("rounds") or 0) - int(st.get("round") or 0))

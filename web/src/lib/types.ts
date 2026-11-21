@@ -286,6 +286,8 @@ export interface MyVoiceStatus {
   laptop?: string
   hours_left?: number
   model?: { trained?: string; rounds?: number; minutes?: number }
+  /** Takes with no voice in them (a muted or blocked microphone), found when training was asked for. */
+  silent?: string[]
 }
 
 /** The recordings for My voice (myvoice/samples.json); the files are myvoice/samples/<name>. */

@@ -145,6 +145,22 @@ def seconds_of(path: Path) -> float:
         return 0.0
 
 
+SILENT_DB = -50.0  # a take whose loudest moment is below this has no voice in it (a muted or blocked microphone)
+
+
+def loudest(path: Path) -> float:
+    """The loudest moment of a recording in dB (-91 for pure silence)."""
+    out = subprocess.run([str(FFMPEG), "-hide_banner", "-i", str(path), "-af", "volumedetect", "-vn", "-f", "null", "-"],
+                         capture_output=True, text=True, creationflags=NOWIN).stderr
+    m = re.search(r"max_volume:\s*(-?[\d.]+|-inf) dB", out)
+    return -91.0 if not m or m.group(1) == "-inf" else float(m.group(1))
+
+
+def silent(recordings: list[Path]) -> list[Path]:
+    """The recordings with no voice in them."""
+    return [r for r in recordings if loudest(r) < SILENT_DB]
+
+
 def prepare(recordings: list[Path], home: Path, voice: str = MAIN) -> float:
     """The recordings as Applio wants them: 40 kHz mono .wav, rumble and steady noise down, silences at the ends
     trimmed (pauses over 0.8 s shortened). Returns the minutes of voice."""

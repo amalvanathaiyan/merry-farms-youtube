@@ -11,10 +11,11 @@ import { Suspense, useRef, useState } from "react"
 import { SectionHeader } from "@/components/section-header"
 import { TamilText } from "@/components/tamil-text"
 import { useToast } from "@/components/toast"
-import { useApp, useJson, useLink } from "@/lib/app-context"
+import { useApp, useJson, useLink, useWatch } from "@/lib/app-context"
+import { laptopOn, useLaptops } from "@/components/shell"
 import { measure, recordType, takeHint } from "@/lib/audio"
 import { T, useT } from "@/lib/i18n"
-import { newJob, now, type Job } from "@/lib/link"
+import { episodeJobs, newJob, now, type Job } from "@/lib/link"
 import { VOICES, type MyVoiceStatus, type VoiceSample } from "@/lib/types"
 import { addVoice, readVoices, saveVoices, useVoices, voicePrefix, type VoiceEntry } from "@/lib/voices"
 
@@ -186,7 +187,7 @@ function OneVoice({ voice, canEdit, onChange }: { voice: VoiceEntry; canEdit: bo
         </div>
       ))}
       <Recorder prefix={p} samples={samples} minutes={minutes} onChange={reloadSamples} canEdit={canEdit} />
-      <TrainCard who={voice.id} st={st} minutes={minutes} training={training} canEdit={canEdit} />
+      <TrainCard who={voice.id} st={st} minutes={minutes} training={training} canEdit={canEdit} prefix={p} onSamples={reloadSamples} />
       {st?.model && <TryCard who={voice.id} prefix={p} />}
       {canEdit && (!asking ? (
         <button type="button" onClick={() => setAsking(true)} className="flex items-center justify-center gap-2 rounded-xl border-2 border-red-200 bg-white px-3 py-2 font-semibold text-red-700">
@@ -205,6 +206,24 @@ function OneVoice({ voice, canEdit, onChange }: { voice: VoiceEntry; canEdit: bo
   )
 }
 
+const SILENT = 0.02 // a take whose loudest moment stays below this heard nothing (a muted or blocked microphone)
+
+/** What to do when no sound reaches the app from the microphone. */
+function MicHelp() {
+  const { t } = useT()
+  return (
+    <div className="rounded-xl border-2 border-red-300 bg-red-50 p-3 text-sm text-red-900" role="alert">
+      <b>{t("No sound is reaching the app from the microphone.")}</b>
+      <ul className="mt-1 list-disc space-y-0.5 pl-5">
+        <li>{t("Check the microphone is not muted (a switch or key on the headset or laptop).")}</li>
+        <li>{t("Laptop: Windows Settings → Privacy & security → Microphone: let the browser use the microphone; then reload this page.")}</li>
+        <li>{t("Browser: tap the lock or microphone sign next to the address and choose the right microphone.")}</li>
+        <li>{t("Phone: allow the microphone for the browser in the phone's settings.")}</li>
+      </ul>
+    </div>
+  )
+}
+
 function Recorder({ prefix, samples, minutes, onChange, canEdit }: { prefix: string; samples: VoiceSample[]; minutes: number; onChange: () => Promise<void>; canEdit: boolean }) {
   const { t } = useT()
   const link = useLink()
@@ -214,8 +233,11 @@ function Recorder({ prefix, samples, minutes, onChange, canEdit }: { prefix: str
   const text = own ?? READ[n % READ.length]
   const rec = useRef<MediaRecorder | null>(null)
   const [state, setState] = useState<"" | "rec" | "saving">("")
-  const [take, setTake] = useState<{ blob: Blob; url: string; seconds: number; peak: number; loud: number } | null>(null)
+  const [take, setTake] = useState<{ blob: Blob; url: string; seconds: number; peak: number; loud: number; heard: number } | null>(null)
   const [secs, setSecs] = useState(0)
+  const [level, setLevel] = useState(0) // the microphone's sound now (0–1), shown as a meter while recording
+  const [heard, setHeard] = useState(0) // the loudest moment so far in this take (for the warning)
+  const heardMax = useRef(0) // the loudest moment of this take, measured live (a muted microphone gives 0)
   const tick = useRef<ReturnType<typeof setInterval> | null>(null)
 
   const start = async () => {
@@ -228,14 +250,25 @@ function Recorder({ prefix, samples, minutes, onChange, canEdit }: { prefix: str
       return
     }
     const type = recordType()
+    // a live sound meter: a muted or blocked microphone gives silence, not an error, so show what arrives
+    const ctx = new AudioContext()
+    const an = ctx.createAnalyser()
+    an.fftSize = 1024
+    ctx.createMediaStreamSource(stream).connect(an)
+    const buf = new Float32Array(an.fftSize)
+    heardMax.current = 0
+    setHeard(0)
     const r = new MediaRecorder(stream, type ? { mimeType: type } : undefined)
     const parts: Blob[] = []
     r.ondataavailable = (e) => { if (e.data.size) parts.push(e.data) }
     r.onstop = async () => {
       stream.getTracks().forEach((x) => x.stop())
       if (tick.current) clearInterval(tick.current)
+      ctx.close().catch(() => {})
+      setLevel(0)
       const blob = new Blob(parts, { type: r.mimeType || type || "audio/webm" })
-      setTake({ blob, url: URL.createObjectURL(blob), ...(await measure(blob)) })
+      const m = await measure(blob)
+      setTake({ blob, url: URL.createObjectURL(blob), ...m, heard: heardMax.current })
       setState("")
     }
     rec.current = r
@@ -247,6 +280,12 @@ function Recorder({ prefix, samples, minutes, onChange, canEdit }: { prefix: str
     tick.current = setInterval(() => {
       const s = (Date.now() - t0) / 1000
       setSecs(s)
+      an.getFloatTimeDomainData(buf)
+      let p = 0
+      for (let i = 0; i < buf.length; i++) p = Math.max(p, Math.abs(buf[i]))
+      heardMax.current = Math.max(heardMax.current, p)
+      setLevel(p)
+      setHeard(heardMax.current)
       if (s > 60 && r.state === "recording") r.stop() // a minute at most per take
     }, 250)
   }
@@ -276,7 +315,8 @@ function Recorder({ prefix, samples, minutes, onChange, canEdit }: { prefix: str
     await link.writeJson(`${prefix}samples.json`, list.filter((x) => x.name !== s.name))
     await onChange()
   }
-  const hint = take ? takeHint(take) : ""
+  const silentTake = !!take && take.heard < SILENT
+  const hint = take ? (silentTake ? "Nothing was heard: no sound reached the app from the microphone. This take cannot be kept." : takeHint(take)) : ""
   const pct = Math.min(100, (minutes / GOAL) * 100)
 
   return (
@@ -296,8 +336,17 @@ function Recorder({ prefix, samples, minutes, onChange, canEdit }: { prefix: str
           </details>
         </div>
       </div>
+      {state === "rec" && (
+        <div className="flex flex-col gap-1">
+          <div className="h-4 overflow-hidden rounded-full bg-slate-200" role="meter" aria-label={t("Sound from the microphone")} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(level * 100)}>
+            <div className={`h-full transition-[width] duration-150 ${level > 0.9 ? "bg-red-600" : "bg-leaf"}`} style={{ width: `${Math.min(100, Math.round(level * 140))}%` }} />
+          </div>
+          {secs > 2 && heard < SILENT ? <MicHelp /> : <span className="text-xs text-muted"><T>{"The green bar moves while you speak."}</T></span>}
+        </div>
+      )}
+      {silentTake && <MicHelp />}
       {take && (
-        <div className={`flex flex-col gap-2 rounded-xl p-3 text-sm ${hint ? "bg-amber-50 text-amber-900" : "bg-green-50 text-green-900"}`}>
+        <div className={`flex flex-col gap-2 rounded-xl p-3 text-sm ${silentTake ? "bg-red-50 text-red-900" : hint ? "bg-amber-50 text-amber-900" : "bg-green-50 text-green-900"}`}>
           <audio src={take.url} controls className="w-full" />
           <span>{hint ? t(hint) : t("Sounds good.")} ({take.seconds.toFixed(1)} s)</span>
         </div>
@@ -309,8 +358,8 @@ function Recorder({ prefix, samples, minutes, onChange, canEdit }: { prefix: str
               <Square className="size-5" aria-hidden /> {t("Stop")} · {secs.toFixed(0)} s</button>
           ) : take ? (
             <>
-              <button type="button" onClick={keep} disabled={state === "saving"} className="flex min-h-14 flex-1 items-center justify-center gap-2 rounded-2xl bg-green-700 text-lg font-bold text-white disabled:opacity-60">
-                <Check className="size-5" aria-hidden /> {state === "saving" ? t("Sending…") : t("Keep, next sentence")}</button>
+              {!silentTake && <button type="button" onClick={keep} disabled={state === "saving"} className="flex min-h-14 flex-1 items-center justify-center gap-2 rounded-2xl bg-green-700 text-lg font-bold text-white disabled:opacity-60">
+                <Check className="size-5" aria-hidden /> {state === "saving" ? t("Sending…") : t("Keep, next sentence")}</button>}
               <button type="button" onClick={start} className="flex min-h-14 items-center gap-2 rounded-2xl border-2 border-line bg-white px-4 font-semibold">
                 <RotateCcw className="size-5" aria-hidden /> <T>{"Again"}</T></button>
             </>
@@ -341,22 +390,50 @@ function Recorder({ prefix, samples, minutes, onChange, canEdit }: { prefix: str
   )
 }
 
-function TrainCard({ who, st, minutes, training, canEdit }: { who: string; st: MyVoiceStatus | null; minutes: number; training: boolean; canEdit: boolean }) {
+function TrainCard({ who, st, minutes, training, canEdit, prefix, onSamples }: {
+  who: string; st: MyVoiceStatus | null; minutes: number; training: boolean; canEdit: boolean; prefix: string; onSamples: () => Promise<void>
+}) {
   const { t } = useT()
   const link = useLink()
   const toast = useToast()
+  const laptops = useLaptops()
   const [rounds, setRounds] = useState(30)
+  const [sent, setSent] = useState(false) // pressed: no second press until the laptop has the request
+  const [jobs, setJobs] = useState<Job[]>([])
+  useWatch("episodes/_app/jobs/", async () => setJobs((await episodeJobs(link, "_app")).filter((j) => j.type === "voice_train" && j.params?.who === who)))
   const hours = (r: number) => Math.max(1, Math.round((r * ROUND_MIN_PER_VOICE_MIN * minutes + minutes) / 60))
+  const asked = jobs.at(-1)
+  const pending = asked && (asked.state === "queued" || asked.state === "running") ? asked : null
   const train = async (more: boolean) => {
+    if (pending || sent) return
+    setSent(true)
     await newJob(link, "_app", "voice_train", { who, rounds: String(rounds), ...(more ? {} : { fresh: "1" }) })
-    toast(t("Sent to the laptop: training starts in a minute"), "info")
+    setJobs((await episodeJobs(link, "_app")).filter((j) => j.type === "voice_train" && j.params?.who === who))
+    setSent(false)
   }
+  const removeSilent = async () => {
+    const gone = new Set(st?.silent ?? [])
+    const list = (await link.readJson<VoiceSample[]>(`${prefix}samples.json`)) ?? []
+    await link.writeJson(`${prefix}samples.json`, list.filter((x) => !gone.has(x.name)))
+    await link.writeJson(`${prefix}status.json`, { ...st, silent: [], message: t("The silent takes were removed: record again, watching the green bar.") })
+    await onSamples()
+    toast(t("{n} silent take(s) removed", { n: gone.size }))
+  }
+  const on = laptops.filter(laptopOn)
+  const pendingText = !pending ? "" : pending.state === "running" ? (pending.message && pending.message !== "starting" ? stepText(pending.message, t) : t("The laptop has started on it…"))
+    : !on.length ? t("Waiting: the laptop is off. It starts as soon as it is on.")
+    : on.some((l) => l.state === "busy") ? t("Waiting: the laptop is finishing another job first.") : t("Sent: the laptop picks it up in a few seconds…")
   const enough = minutes >= LEAST
   const pct = st?.rounds ? Math.min(100, ((st.round ?? 0) / st.rounds) * 100) : 0
   return (
     <section className="flex flex-col gap-3 rounded-2xl border-2 border-line bg-white p-4">
       <b className="flex items-center gap-2"><AudioLines className="size-5 text-brand" aria-hidden /> <T>{"2. The laptop learns your voice"}</T></b>
-      {training ? (
+      {(pending || sent) && !training ? (
+        <div className="flex items-center gap-2 rounded-xl bg-sky-50 px-3 py-2 text-sm text-sky-900" role="status">
+          <span className="size-4 shrink-0 animate-spin rounded-full border-2 border-sky-200 border-t-sky-700" />
+          <span>{pendingText || t("Sending to the laptop…")}</span>
+        </div>
+      ) : training ? (
         <>
           <div className="h-3 overflow-hidden rounded-full bg-slate-200"><div className="h-full bg-brand" style={{ width: `${pct}%` }} /></div>
           <span className="text-sm">{st?.state === "waiting" ? t("Waiting for its turn: {m}", { m: st.message ?? "" }) : st?.state === "training"
@@ -369,7 +446,12 @@ function TrainCard({ who, st, minutes, training, canEdit }: { who: string; st: M
       ) : (
         <>
           {st?.model && <span className="text-sm text-green-800">{t("Your voice is ready: {r} rounds on {m} minutes of recordings.", { r: st.model.rounds ?? "?", m: st.model.minutes ?? "?" })}</span>}
-          {st?.state === "failed" && <span className="text-sm text-red-800">{t("The training stopped: {m}", { m: st.message ?? "" })}</span>}
+          {st?.state === "failed" && <span className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-900">{t("The training stopped: {m}", { m: st.message ?? "" })}</span>}
+          {asked?.state === "failed" && st?.state !== "failed" && <span className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-900">{t("The training stopped: {m}", { m: asked.message ?? "" })}</span>}
+          {canEdit && (st?.silent?.length ?? 0) > 0 && (
+            <button type="button" onClick={removeSilent} className="self-start rounded-xl border-2 border-red-300 bg-white px-3 py-2 font-semibold text-red-700">
+              {t("Remove the {n} silent take(s)", { n: st?.silent?.length ?? 0 })}</button>
+          )}
           {st?.state === "stopped" && <span className="text-sm text-muted">{t("Stopped at round {r} of {n}.", { r: st.round ?? 0, n: st.rounds ?? 0 })}</span>}
           {!enough && <span className="text-sm text-amber-800">{t("Record at least {l} minutes first.", { l: LEAST })}</span>}
           {canEdit && enough && (
@@ -394,6 +476,15 @@ function TrainCard({ who, st, minutes, training, canEdit }: { who: string; st: M
       )}
     </section>
   )
+}
+
+/** The laptop's step while it prepares the training, in plain words. */
+function stepText(m: string, t: (s: string, v?: Record<string, string | number>) => string): string {
+  const f = /^fetching recording (\d+) of (\d+)/.exec(m)
+  if (f) return t("Getting your recordings: {a} of {b}", { a: f[1], b: f[2] })
+  if (m.startsWith("listening")) return t("Listening to the recordings…")
+  if (m.startsWith("cleaning")) return t("Cleaning the recordings…")
+  return m
 }
 
 function TryCard({ who, prefix }: { who: string; prefix: string }) {
