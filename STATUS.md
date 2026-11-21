@@ -219,3 +219,18 @@ sending of ready videos with a time). Needs `docs/setup-youtube.md` first.
   conditions on huggingface.co/ai4bharat/IndicF5 before it is considered as the text-to-speech step.
 - **Decide:** keep the Edge read-aloud voices (free, terms for published videos unclear) or publish with recorded voices only.
 - Done 20 Nov 2026: clip bin (Clips → pick → Delete; Bin tab, 30 days, then Drive's Trash; never a clip a video still being worked on uses) and exact word timing (tools/wordtime.py). English versions done too (Details → English version: a copy with the English lines, an English voice Neerja or Prabhat or a trained voice, English title and subtitles, marked English on YouTube). **Thumbnail cut-out: done with SAM 2** (21 Nov): Details → Cut-out thumbnail, tap the subject on one of the three pictures; the build lifts it out with Meta's SAM 2 (code and checkpoints Apache 2.0, free; resources/sam2 pinned at 2b90b9f, sam2.1_hiera_tiny, run in resources/rvc; tools/sam_runner.py) and shows it big with a white outline over the blurred picture; a tap on the floor or background gives the usual thumbnail. OpenCV GrabCut (no model) was tried first and cut floor patches on brooder footage; the paid or unclearly licensed removers (BRIA RMBG, U-2-Net, IS-Net, BiRefNet weights) were not used.
+
+## Owner's to-do (21 Nov 2026, to do later; everything else is built and tested)
+
+1. **My voice:** More → My voice → My voice: finish ~10 min of reading (1 take so far), Train my voice (Good, ~15 h
+   overnight), then Hear it in my voice. Add Joy's voice the same way if she wants one.
+2. **One real video end to end:** cut-out thumbnail (tap a chick near the camera), word-by-word captions on the Short,
+   Sound like me once trained; approve Merry Farms only; upload; check the "altered or synthetic" label on YouTube.
+3. **Its English version:** check the English lines (translate with Claude if rough), build, upload.
+4. **What to film next** (What works): add one idea to the shooting plan.
+5. **Decide:** keep the Edge app voices for published videos, or not.
+6. **IndicF5:** paste its access conditions (huggingface.co/ai4bharat/IndicF5; never a token) to judge the licence.
+7. **IndicTrans2:** a free Hugging Face read token, kept on the laptop only, for free offline translation.
+8. **Housekeeping:** run `web/supabase/2026-11-19-sign-up.sql` if not done and try one sign-up; profile pictures on both
+   channels; Joy tries Add videos; clear old drafts and clips with the bins.
+9. **Then tell Claude** what looks or sounds off on real videos (voice, caption timing, English, cut-out): next fixes.
