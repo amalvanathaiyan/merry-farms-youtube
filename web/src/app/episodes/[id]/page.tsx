@@ -4,6 +4,8 @@
 import { useRouter, useSearchParams, useParams } from "next/navigation"
 import { Suspense, useState } from "react"
 import { ClaudeCard } from "@/components/episode/claude"
+import { ClaudeStatus } from "@/components/episode/claude-review"
+import { LaptopOff } from "@/components/laptop-off"
 import { DetailsCard } from "@/components/episode/details"
 import { EditorCard } from "@/components/episode/editor"
 import { AiBadge } from "@/components/episode/ai-badge"
@@ -116,8 +118,9 @@ function Video() {
       </SectionHeader>
 
       <InBin info={info} onRestored={reloadInfo} />
+      {(status.stage === "waiting" || jobs.some((j) => j.state === "queued")) && <LaptopOff what={info.name} />}
       <MissingClips id={id} info={info} />
-      {tab === "watch" && <><PreviewCard id={id} status={status} /><ReviewCard id={id} />{hasLong && <MoreShortsCard id={id} jobs={jobs} />}</>}
+      {tab === "watch" && <><ClaudeStatus id={id} jobs={jobs} /><PreviewCard id={id} status={status} /><ReviewCard id={id} />{hasLong && <MoreShortsCard id={id} jobs={jobs} />}</>}
       {tab === "edit" && (
         <>
           <EditorCard id={id} info={info} analyses={analyses} jobs={jobs} onRebuild={rebuild} />
@@ -137,7 +140,7 @@ function Video() {
           )}
           {status.stage === "check" && (
             <>
-              {tab !== "edit" && <Button kind="ghost" onClick={() => setTab("edit")}><T>Change something</T></Button>}
+              <Button kind="ghost" onClick={() => router.push(`/episodes/${id}/editor`)}><T>Change something</T></Button>
               <Button kind="secondary" disabled={busy} onClick={() => setStatus("ready")}><T>Ready to upload ✓</T></Button>
             </>
           )}

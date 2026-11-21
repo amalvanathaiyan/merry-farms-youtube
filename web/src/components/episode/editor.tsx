@@ -34,7 +34,8 @@ export function EditorCard({ id, info, analyses, jobs, onRebuild }: {
   const save = async () => {
     if (!draft) return
     const latest = (await link.readJson<Edit>(name)) ?? {} // keep what the Details tab saved meanwhile
-    await link.writeJson(name, { ...latest, voice: draft.voice, long: draft.long, short: draft.short, request: draft.request, crisp: draft.crisp })
+    await link.writeJson(name, { ...latest, voice: draft.voice, long: draft.long, short: draft.short, request: draft.request, crisp: draft.crisp,
+      ...(draft.request !== latest.request ? { lines_from: draft.lines_from, title: draft.title, description: draft.description, tags: draft.tags, claude_review: draft.claude_review } : {}) })
     await reload()
     setDraft(null)
   }
@@ -49,18 +50,20 @@ export function EditorCard({ id, info, analyses, jobs, onRebuild }: {
   const newSuggestion = suggestion && edit.request !== suggestion.request
 
   return (
-    <Card title="Edit" right={draft ? <span className="text-sm font-semibold text-amber-700">not saved</span> : null}>
+    <Card title="Change the video" right={draft ? <span className="text-sm font-semibold text-amber-700">not saved</span> : null}>
       <Link href={`/episodes/${id}/editor`} className="mb-4 flex min-h-14 items-center justify-center gap-2 rounded-2xl bg-brand px-4 text-lg font-bold text-white hover:bg-brand-dark">
-        <Clapperboard className="size-6" aria-hidden /> <T>{"Open the editor"}</T>
+        <Clapperboard className="size-6" aria-hidden /> <T>{"Edit lines, trims and text"}</T>
       </Link>
       <Link href={`/episodes/${id}/record`} className="mb-4 flex min-h-12 items-center justify-center gap-2 rounded-2xl border-2 border-red-300 bg-white px-4 font-bold text-red-700">
         <Mic className="size-5" aria-hidden /> <T>{"Record the voice-over in my voice"}</T>
       </Link>
-      <p className="-mt-2 mb-3 text-sm text-muted"><T>{"The editor plays the real clips: trim by watching, split, reorder, hear each line, add text on screen. Quick changes can also be made below."}</T></p>
+      <p className="-mt-2 mb-3 text-sm text-muted"><T>{"Everything about the pieces is in one place: watch the real clips, trim, split, reorder, change and hear each line, add text on screen. Below: the voice for the whole video."}</T></p>
       {newSuggestion && (
         <div className="mb-4 flex flex-wrap items-center gap-2 rounded-xl bg-violet-50 p-3 text-sm">
           <T>{"Claude wrote a version with voice-over lines."}</T>
-          <Button small kind="secondary" onClick={() => setDraft({ ...edit, long: suggestion.long, short: suggestion.short, request: suggestion.request, lines_from: { by: "claude", mode: suggestion.mode } })}>
+          <Button small kind="secondary" onClick={() => setDraft({ ...edit, long: suggestion.long, short: suggestion.short, request: suggestion.request, lines_from: { by: "claude", mode: suggestion.mode },
+            ...(suggestion.title ? { title: suggestion.title } : {}), ...(suggestion.description ? { description: suggestion.description } : {}),
+            ...(suggestion.tags ? { tags: suggestion.tags } : {}), ...(suggestion.review ? { claude_review: suggestion.review } : {}) })}>
             <T>{"Use it"}</T>
           </Button>
         </div>
@@ -125,10 +128,13 @@ export function EditorCard({ id, info, analyses, jobs, onRebuild }: {
           <span className="text-sm text-muted"><T>{"Steadies shaky pieces, brightens dark ones, sharpens a little, cleans background noise and lowers the clip's sound while the voice speaks."}</T></span></span>
       </label>
 
-      {(["short", "long"] as const).map((kind) => (edit[kind] || draft) && (
-        <Pieces key={kind} kind={kind} segs={edit[kind]?.segments ?? []} clips={info.clips} analyses={analyses}
-          onChange={(segs) => change((e) => { if (segs.length) e[kind] = { segments: segs }; else delete e[kind] })} />
-      ))}
+      <details className="mt-4 rounded-xl border border-line p-3">
+        <summary className="cursor-pointer text-sm font-semibold"><T>{"Pieces as a list (for a quick fix without the editor)"}</T></summary>
+        {(["short", "long"] as const).map((kind) => (edit[kind] || draft) && (
+          <Pieces key={kind} kind={kind} segs={edit[kind]?.segments ?? []} clips={info.clips} analyses={analyses}
+            onChange={(segs) => change((e) => { if (segs.length) e[kind] = { segments: segs }; else delete e[kind] })} />
+        ))}
+      </details>
 
       <div className="mt-5 flex flex-wrap gap-2">
         <Button disabled={busy || building || (!edit.long && !edit.short)} onClick={async () => {

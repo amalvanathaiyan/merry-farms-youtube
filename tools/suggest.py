@@ -19,7 +19,7 @@ from pathlib import Path
 
 from common import FONTS, ffmpeg, rel
 
-SYSTEM = ("You help a Tamil family edit short videos about their small poultry farm for two YouTube channels. "
+SYSTEM = ("You help a Tamil family edit short videos about their small farm (chickens, trees, crops, family life) for two YouTube channels. "
           "Answer with one JSON object only, no other text.")
 
 PROMPT = """Two channels get this video: "Merry Farms" (our farm journey, from the first chicks) and "NivaJoyNithin"
@@ -34,18 +34,24 @@ Make a first edit. Rules:
 - "long": landscape clips only (1920×1080 video); "short": portrait clips first, at most 60 s in all. Leave a part out
   if no clip fits it.
 - Skip dark or shaky stretches; prefer the "best" stretch of each clip.
-- One voice-over line per segment, about 1.5 Tamil words per second of the segment, so the voice fits the picture.
+- First look closely at every picture: say what is really there (trees, birds, people, work being done) and tell
+  the story the pictures show, in order. Do not assume the video follows any plan.
+- One voice-over line per segment, about 1.5 Tamil words per second of the segment, so the voice fits the picture,
+  and its plain English translation ("line_en", used for the English subtitles).
 - Never invent numbers, breeds, names or who did what: use only what you can see and what the notes above say. Put anything the family must fill in square brackets, e.g.
   [எத்தனை] குஞ்சுகள்.
 - Titles: Tamil and English, short (Tamil up to 30 characters).
+- "review": 2–5 short notes in English for the family about the clips: what works, what is weak (dark, shaky, too
+  long, nothing happening), what to check in the lines, and one idea for the next filming.
 
 Answer with exactly this JSON shape:
-{{"long": {{"segments": [{{"src": "...", "in": 0, "out": 0, "line": "..."}}]}},
- "short": {{"segments": [{{"src": "...", "in": 0, "out": 0, "line": "..."}}]}},
+{{"long": {{"segments": [{{"src": "...", "in": 0, "out": 0, "line": "...", "line_en": "..."}}]}},
+ "short": {{"segments": [{{"src": "...", "in": 0, "out": 0, "line": "...", "line_en": "..."}}]}},
  "title": {{"ta": "...", "en": "..."}},
  "description": {{"merryfarms": "Tamil then English, 2–4 lines", "nivajoynithin": "Tamil then English, 2–4 lines"}},
  "tags": ["...", "..."],
- "thumbnail": {{"segment": 0, "at": 0}}}}
+ "thumbnail": {{"segment": 0, "at": 0}},
+ "review": ["...", "..."]}}
 """
 
 
@@ -145,11 +151,13 @@ def parse_answer(text: str, known_srcs: set[str], durations: dict[str, float]) -
             b = min(dur, float(seg.get("out", dur)))
             if b - a >= 1:
                 good.append({"src": seg["src"], "in": round(a, 2), "out": round(b, 2),
-                             "line": str(seg.get("line", "")).strip()})
+                             "line": str(seg.get("line", "")).strip(),
+                             **({"line_en": str(seg["line_en"]).strip()} if str(seg.get("line_en") or "").strip() else {})})
         if good:
             s[kind] = {"segments": good}
         else:
             s.pop(kind, None)
+    s["review"] = [str(x).strip() for x in (s.get("review") or []) if str(x).strip()][:6] if isinstance(s.get("review"), list) else []
     if not s.get("long") and not s.get("short"):
         raise ValueError("the answer has no usable segments")
     return s

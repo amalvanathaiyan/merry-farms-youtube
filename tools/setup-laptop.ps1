@@ -58,6 +58,9 @@ else {
     Pop-Location
 }
 
+Step "Channel sounds (made from scratch, for the openings and endings)"
+& $py (Join-Path $PSScriptRoot "sounds.py")
+
 if ($NoWorker) { Step "Done (tools only)"; exit 0 }
 
 Step "Worker for '$Name'"

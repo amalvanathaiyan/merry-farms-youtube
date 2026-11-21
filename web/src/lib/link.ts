@@ -40,6 +40,8 @@ export interface Job {
   finished?: string
   request?: string
   retry_at?: string
+  claimed?: string // when a laptop started it
+  percent?: number // how far a build is (0–100)
 }
 
 export const now = () => new Date().toISOString().replace(/\.\d+Z$/, "+00:00")

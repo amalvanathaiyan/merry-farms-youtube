@@ -103,6 +103,13 @@ ENC_V = ["-c:v", "libx264", "-preset", "veryfast", "-crf", "16", "-pix_fmt", "yu
 ENC_FINAL = ["-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p", "-r", "30",
              "-profile:v", "high", "-video_track_timescale", "15360"]
 DRAFT = False  # --draft: quick 720p versions for checking in the app (set in main)
+STEPS = [0, 0]  # steps done and in all, printed as "step n/total what" for the app's progress bar (worker.py)
+KIND_NAME = {"long": "long video", "short": "Short"}
+
+
+def step(what: str) -> None:
+    STEPS[0] += 1
+    print(f"step {min(STEPS[0], STEPS[1])}/{max(STEPS[1], 1)} {what}", flush=True)
 
 
 def draft_mode() -> None:
@@ -130,13 +137,30 @@ def finished(src: Path, out: Path, w: int, h: int, fade_in: bool = False) -> Pat
     return out
 
 
-def cached(ch_dir: Path, name: str, w: int, h: int, fade_in: bool = False) -> Path:
-    """The channel's opening, ending or badge at the finished settings, made once and reused."""
+def cached(ch_dir: Path, name: str, w: int, h: int, fade_in: bool = False, fit: bool = False) -> Path:
+    """The channel's opening, ending or badge at the finished settings, made once and reused (remade when the
+    animation or its sound changes). Its sound: <channel>/sounds/<name>.wav (tools/sounds.py) when there, laid
+    under the picture; else the animation's own. fit: an animation of the other shape (the landscape opening or
+    ending in an upright Short) is shown whole, unstretched, over a blurred and darkened copy of itself filling the
+    frame; the art itself is not changed."""
     src = ch_dir / "animations" / f"{name}.mp4"
-    out = CACHE / f"{ch_dir.name}-{name}-{w}x{h}.mp4"
-    if not out.exists() or out.stat().st_mtime < src.stat().st_mtime:
+    snd = ch_dir / "sounds" / f"{name}.wav"
+    out = CACHE / f"{ch_dir.name}-{name}-{w}x{h}{'-fit' if fit else ''}.mp4"
+    newest = max(src.stat().st_mtime, snd.stat().st_mtime if snd.exists() else 0)
+    if not out.exists() or out.stat().st_mtime < newest:
         CACHE.mkdir(parents=True, exist_ok=True)
-        finished(src, out, w, h, fade_in)
+        fade = ",fade=in:st=0:d=0.3" if fade_in else ""
+        if fit:
+            vf = (f"[0:v]fps=30,split[a][b];[a]scale={w}:{h}:force_original_aspect_ratio=increase,crop={w}:{h},"
+                  f"gblur=sigma=30,eq=brightness=-0.12[bg];[b]scale={w}:{h}:force_original_aspect_ratio=decrease:flags=lanczos[fg];"
+                  f"[bg][fg]overlay=(W-w)/2:(H-h)/2,setsar=1,format=yuv420p{fade}[v]")
+        else:
+            vf = f"[0:v]fps=30,scale={w}:{h}:flags=lanczos,setsar=1,format=yuv420p{fade}[v]"
+        a_in = "1:a" if snd.exists() else "0:a"  # the made sound, padded or cut to the animation's length
+        af = f"[{a_in}]aresample=48000,aformat=channel_layouts=stereo,apad,atrim=0:{duration(src):.3f}" + \
+            (",afade=in:st=0:d=0.3" if fade_in else "") + "[a]"
+        ffmpeg("-i", rel(src), *(["-i", rel(snd)] if snd.exists() else []), "-filter_complex", f"{vf};{af}",
+               "-map", "[v]", "-map", "[a]", *ENC_FINAL, *ENC_A, rel(out))
     return out
 
 
@@ -615,6 +639,7 @@ def build_body(kind: str, part: dict, voice: dict, out_dir: Path, work: Path, ma
     overlaps, lengths = [], []
     for i, seg in enumerate(segs):
         f, length, vlen = build_segment(i, seg, kind, voice, work, crisp)
+        step(f"{KIND_NAME[kind]}: piece {i + 1} of {len(segs)} made")
         files.append(f)
         d = 0.0
         if blended and i > 0:
@@ -710,6 +735,7 @@ def build_body(kind: str, part: dict, voice: dict, out_dir: Path, work: Path, ma
                *ENC_FINAL, *ENC_A, rel(body))
     else:
         ffmpeg("-i", rel(joined), "-vf", vf, "-af", level, *ENC_FINAL, *ENC_A, rel(body))
+    step(f"{KIND_NAME[kind]}: pieces joined, subtitles and sound done")
     return body, cues, en_cues, starts
 
 
@@ -827,11 +853,14 @@ def with_logo(body: Path, ch: dict, key: str, kind: str, crisp: bool, work: Path
 
 
 def build_short(body: Path, ch: dict, out: Path, crisp: bool = True, work: Path | None = None,
-                badge_on: bool = True) -> None:
-    """Body + the channel's 1 s badge (when it exists and is switched on), joined by copying."""
-    badge = ch["dir"] / "animations" / "short-badge.mp4"
+                badge_on: bool = True, opening: bool = False, ending: bool = False) -> None:
+    """[The channel's opening] + body + [its ending, with its sound] + [its 1 s badge], each when it exists and is
+    switched on (opening and ending are off on Shorts unless chosen), joined by copying."""
+    anim = ch["dir"] / "animations"
     w, h = final_size("short", crisp)
-    parts = [body] + ([cached(ch["dir"], "short-badge", w, h)] if badge_on and badge.exists() else [])
+    parts = ([cached(ch["dir"], "opening", w, h, fit=True)] if opening and (anim / "opening.mp4").exists() else []) + [body] + \
+        ([cached(ch["dir"], "ending", w, h, True, fit=True)] if ending and (anim / "ending.mp4").exists() else []) + \
+        ([cached(ch["dir"], "short-badge", w, h)] if badge_on and (anim / "short-badge.mp4").exists() else [])
     join(parts, out, work or out.parent)
 
 
@@ -865,7 +894,10 @@ def title_for(edit: dict, ch: str) -> dict:
 
 
 def bumper_on(edit: dict, which: str) -> bool:
-    """The channel's opening, ending or Shorts badge in this video (edit["bumpers"], all on unless switched off)."""
+    """The channel's opening, ending or Shorts badge in this video (edit["bumpers"]): on unless switched off, except
+    the opening and ending of a Short (short_opening, short_ending), off unless chosen."""
+    if which.startswith("short_"):
+        return (edit.get("bumpers") or {}).get(which) is True
     return (edit.get("bumpers") or {}).get(which, True) is not False
 
 
@@ -1019,6 +1051,10 @@ def main() -> None:
     work.mkdir(parents=True, exist_ok=True)
     voice = edit.get("voice", {})
     written = []
+    for kind in ("long", "short"):  # how many steps in all: each piece, the join, the hook, each channel, thumbnails
+        if kind in edit and not (a.only and a.only != kind):
+            n = len(edit[kind]["segments"])
+            STEPS[1] += n + 1 + len(CHANNELS) + ((1 + (n >= 2 and edit.get("hook", True))) if kind == "long" else 0)
     for kind in ("long", "short"):
         if kind not in edit or (a.only and a.only != kind):
             continue
@@ -1040,6 +1076,7 @@ def main() -> None:
                         "fix": best.get("fix", {})}
             raw_hook, _, _ = build_segment(99, hook_seg, "long", voice, work, crisp)
             hook = finished(raw_hook, work / "long-hook.mp4", *final_size("long", crisp))
+            step("long video: opening moment made")
         if kind == "long":
             first_ch = next(iter(CHANNELS.values()))
             op = first_ch["dir"] / "animations" / "opening.mp4"
@@ -1048,7 +1085,10 @@ def main() -> None:
             (out_dir / "chapters.json").write_text(json.dumps(marks, ensure_ascii=False, indent=1), encoding="utf-8")
             written.append(out_dir / "chapters.json")
         # the caption files for YouTube, timed to the whole video (the long one starts with the hook and opening)
-        by = lead if kind == "long" else 0.0
+        if kind == "short":  # the Short's own opening, when chosen, comes before the body
+            op = next(iter(CHANNELS.values()))["dir"] / "animations" / "opening.mp4"
+            lead = duration(op) if op.exists() and bumper_on(edit, "short_opening") else 0.0
+        by = lead
         srt = out_dir / f"{kind}.srt"
         write_srt(shifted(cues, by), srt)
         written.append(srt)
@@ -1065,8 +1105,10 @@ def main() -> None:
             if kind == "long":
                 build_long(mine, ch, out, crisp, hook, work, bumper_on(edit, "opening"), bumper_on(edit, "ending"))
             else:
-                build_short(mine, ch, out, crisp, work, bumper_on(edit, "badge"))
+                build_short(mine, ch, out, crisp, work, bumper_on(edit, "badge"), bumper_on(edit, "short_opening"),
+                            bumper_on(edit, "short_ending"))
             written.append(out)
+            step(f"{KIND_NAME[kind]} for {ch.get('name', key)} finished")
             if a.preview and not DRAFT:
                 p = out_dir / f"{key}-{kind}-preview.mp4"
                 preview(out, p)
@@ -1084,6 +1126,7 @@ def main() -> None:
                         chosen = out_dir / f"{key}-thumbnail.png"
                         shutil.copyfile(png, chosen)
                         written.append(chosen)
+            step("thumbnails made")
     for f in written:
         extra = f"  {duration(f):.1f} s" if f.suffix == ".mp4" else ""
         print("wrote", rel(f) + extra)

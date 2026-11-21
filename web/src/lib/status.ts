@@ -9,6 +9,7 @@ export interface Status {
   label: string
   hint: string
   step: 1 | 2 | 3 // 1 build, 2 check and edit, 3 ready to upload
+  job?: Job // the build being made now (its message and percent)
 }
 
 export function videoStatus(info: EpisodeInfo, jobs: Job[], build: Build | null, final?: Final | null): Status {
@@ -20,8 +21,8 @@ export function videoStatus(info: EpisodeInfo, jobs: Job[], build: Build | null,
   }
   const work = jobs.filter((j) => (j.type === "build" && !j.params?.final) || j.type === "analyse")
   const active = work.filter((j) => j.state === "queued" || j.state === "running")
-  if (active.some((j) => j.state === "running" && ageSeconds(j.heartbeat) < 600))
-    return { stage: "building", label: "Building", hint: active.find((j) => j.state === "running")?.message ?? "The laptop is making the video.", step: 1 }
+  const running = active.find((j) => j.state === "running" && ageSeconds(j.heartbeat) < 600)
+  if (running) return { stage: "building", label: "Building", hint: running.message ?? "The laptop is making the video.", step: 1, job: running }
   if (active.length) return { stage: "waiting", label: "Waiting for the laptop", hint: "It starts when the laptop is on.", step: 1 }
   const lastBuild = [...jobs].reverse().find((j) => j.type === "build" && !j.params?.final)
   if (lastBuild?.state === "failed") return { stage: "problem", label: "Problem", hint: lastBuild.message ?? "The build failed.", step: 1 }

@@ -43,6 +43,7 @@ import hashlib
 import json
 import os
 import platform
+import re
 import shutil
 import subprocess
 import sys
@@ -58,7 +59,7 @@ from analyse import analyse
 from common import ROOT, ffmpeg
 from link import Link, now, open_link
 
-VERSION = "3.9"
+VERSION = "3.10"
 HOME = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "MerryFarmsWorker"
 CONFIG = HOME / "config.json"
 HEARTBEAT = 20
@@ -1117,14 +1118,18 @@ def do_build(link: Link, job: dict, cfg: dict, progress) -> str:
     cmd = [PY, str(ROOT / "tools" / "make_video.py"), str(local / "edit.json"), *([] if final else ["--draft"])]
     if job.get("params", {}).get("only"):
         cmd += ["--only", job["params"]["only"]]
-    progress("making the full-quality videos" if final else "building a draft to check")
+    progress("making the full-quality videos" if final else "building a draft to check", 5)
     proc = subprocess.Popen(cmd, cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
                             encoding="utf-8", errors="replace")
     out_lines = []
     for line in proc.stdout:
         out_lines.append(line.rstrip())
-        if line.startswith("wrote"):
-            progress(line.strip())
+        m = re.match(r"step (\d+)/(\d+) (.*)", line.strip())
+        if m:  # make_video's steps: 5 % before it, 95 % once all are done, the rest is sending the draft
+            done, total = int(m.group(1)), max(1, int(m.group(2)))
+            progress(m.group(3), 5 + round(90 * done / total))
+        elif line.startswith("wrote"):
+            log(" ", line.strip())
     if proc.wait() != 0:
         raise RuntimeError("make_video failed:\n" + "\n".join(out_lines[-15:]))
     out = local / "out"
@@ -1135,7 +1140,7 @@ def do_build(link: Link, job: dict, cfg: dict, progress) -> str:
             "built": now(), "laptop": cfg["name"], "folder": str(out), "files": files, "from_version": old.get("version"),
             "sizes": {f: (out / f).stat().st_size for f in files}, "synthetic": synthetic})
         return f"full quality ready on {cfg['name']} ({len(files)} videos){gone}"
-    progress("sending the draft to the app")
+    progress("sending the draft to the app", 96)
     shared = sorted(p for p in out.iterdir()
                     if p.name.endswith("-preview.mp4") or p.suffix in (".srt", ".png") or p.name.startswith("thumb-frame-"))
     for p in shared:
@@ -1285,13 +1290,12 @@ def plain_edit(link: Link, job: dict, progress) -> dict:
     defaults = (link.read_json("settings.json", {}) or {}).get("defaults", {})
     edit = {"title": {"ta": "", "en": info.get("name", "")}, "crisp": defaults.get("crisp", True),
             "voice": {"name": defaults.get("voice", "pallavi"), "rate": defaults.get("rate", "+0%")}}
-    # the shooting plan's day for these clips (folder 20261116 → plan date 2026-11-16, or info["plan_day"]):
-    # its day number, Tamil title and voice-over lines, one line per piece in order (no AI; the family adjusts them)
+    # the shooting plan's day, only when chosen for this video (New video → Voice-over: "From the shooting plan",
+    # episode.json lines = "plan", plan_day = n): its day number, Tamil title and voice-over lines, one line per
+    # piece in order. Never by default: clips are not always filmed for the plan.
     plan = link.read_json("plan.json") or {}
-    first = analyses[0]["src"] if analyses else (srcs[0] if srcs else "")
-    folder = first.split(":", 1)[1].split("/")[0] if ":" in first else ""
-    date = f"{folder[:4]}-{folder[4:6]}-{folder[6:8]}" if folder.isdigit() and len(folder) == 8 else ""
-    pday = next((d for d in plan.get("days", []) if d.get("day") == info.get("plan_day") or d.get("date") == date or d.get("folder") == folder), None)
+    pday = next((d for d in plan.get("days", []) if d.get("day") == info.get("plan_day")), None) \
+        if info.get("lines") == "plan" else None
     edit["lines_from"] = {"by": "none"}
     if pday:
         edit["day"] = pday["day"]
@@ -1357,9 +1361,43 @@ def save_suggestion(link: Link, job: dict, analyses: list[dict], answer: str, us
     suggest.record_usage(link, job["episode"], entry)
     s = suggest.parse_answer(answer, {a["src"] for a in analyses}, {a["src"]: a["seconds"] for a in analyses})
     s.update(made=now(), mode=mode, request=request)
-    link.write_json(f"episodes/{job['episode']}/suggestion.json", s)
+    ep = job["episode"]
+    link.write_json(f"episodes/{ep}/suggestion.json", s)
     parts = [k for k in ("long", "short") if k in s]
+    if apply_suggestion(link, ep, s):
+        link.new_job(ep, "build")
+        return f"Claude's edit is in use ({', '.join(parts)}); building it now"
     return f"suggestion ready ({', '.join(parts)}); check it in the app"
+
+
+def apply_suggestion(link: Link, ep: str, s: dict) -> bool:
+    """For a video made with "Claude writes it" (episode.json lines = "claude"): Claude's first answer is used at once
+    (pieces, lines with their English, titles, descriptions, tags, its review), unless someone already wrote lines or
+    used a suggestion. A later "Ask Claude again" is only offered, never applied by itself."""
+    info = link.read_json(f"episodes/{ep}/episode.json", {}) or {}
+    if info.get("lines") != "claude":
+        return False
+    edit = link.read_json(f"episodes/{ep}/edit.json", {}) or {}
+    written = any((seg.get("line") or "").strip() for k in ("long", "short") for seg in (edit.get(k) or {}).get("segments", []))
+    if edit.get("request") or written:
+        return False
+    for kind in ("long", "short"):
+        if s.get(kind):
+            edit[kind] = {"segments": [{k: v for k, v in seg.items() if k in ("src", "in", "out", "line", "line_en")}
+                                       | ({"line_en_from": seg["line"].strip()} if seg.get("line_en") else {})
+                                       for seg in s[kind]["segments"]]}
+    title = s.get("title") or {}
+    if title.get("ta") or title.get("en"):
+        edit["title"] = {**(edit.get("title") or {}), **{k: v for k, v in title.items() if v}}
+    for k in ("description", "tags"):
+        if s.get(k):
+            edit[k] = s[k]
+    if s.get("review"):
+        edit["claude_review"] = s["review"]
+    edit["request"] = s["request"]
+    edit["lines_from"] = {"by": "claude", "mode": s.get("mode")}
+    link.write_json(f"episodes/{ep}/edit.json", edit)
+    return True
 
 
 def do_suggest(link: Link, job: dict, cfg: dict, progress) -> str:
@@ -2334,10 +2372,13 @@ class Worker:
             except Exception as e:  # a sync hiccup must not stop the worker
                 log("heartbeat failed:", e)
 
-    def progress(self, msg: str) -> None:
+    def progress(self, msg: str, percent: int | None = None) -> None:
+        """What the job is doing now; percent (0–100) when how far it is can be told (a build), shown as a bar."""
         with self.lock:
             if self.job:
                 self.job["message"] = msg
+                if percent is not None:
+                    self.job["percent"] = max(0, min(100, int(percent)))
                 self.link.update_job({k: v for k, v in self.job.items() if k != "_tenant"})
         log(" ", msg)
 

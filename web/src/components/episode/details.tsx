@@ -100,12 +100,17 @@ export function DetailsCard({ id }: { id: string }) {
 
       <Card title="Opening and ending">
         <p className="text-sm text-muted"><T>{"Each channel's own, from its art (More → Art studio). Switch off for this video if it does not fit."}</T></p>
-        {([["opening", "Opening (long video, after the best moment)"], ["ending", "Ending (long video)"], ["badge", "Badge at the end of the Short"]] as const).map(([k, label]) => (
+        {([["opening", "Opening (long video, after the best moment)", true], ["ending", "Ending (long video)", true],
+          ["short_opening", "Opening at the start of the Short (3 s, with its sound)", false],
+          ["short_ending", "Ending at the end of the Short (with its sound)", false],
+          ["badge", "Badge at the end of the Short", true]] as const).map(([k, label, byDefault]) => (
           <label key={k} className="mt-2 flex min-h-10 cursor-pointer items-center gap-3">
-            <input type="checkbox" checked={d.bumpers?.[k] !== false} onChange={(e) => set({ bumpers: { ...d.bumpers, [k]: e.target.checked } })} className="size-6 shrink-0" />
+            <input type="checkbox" checked={byDefault ? d.bumpers?.[k] !== false : d.bumpers?.[k] === true}
+              onChange={(e) => set({ bumpers: { ...d.bumpers, [k]: e.target.checked } })} className="size-6 shrink-0" />
             <span className="font-semibold">{t(label)}</span>
           </label>
         ))}
+        <p className="mt-1 text-xs text-muted"><T>{"On a Short the channel's opening and ending are shown whole over a blurred copy, upright. They make the Short longer: the ending adds about 10 s."}</T></p>
         <div className="mt-3 grid gap-3 sm:grid-cols-2">
           {mine.map((c) => <Bumpers key={c.id} name={c.name} files={art?.channels?.[c.folder ?? ""] ?? null} />)}
         </div>

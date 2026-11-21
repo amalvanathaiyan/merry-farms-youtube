@@ -31,10 +31,10 @@ export function ClaudeCard({ id, jobs }: { id: string; jobs: Job[] }) {
   }
 
   return (
-    <Card title={<span id="claude"><T>{"Suggest with Claude"}</T></span>} right={meter?.total && (
+    <Card title={<span id="claude"><T>{"Ask Claude to write the voice-over"}</T></span>} right={meter?.total && (
       <span className="text-xs text-muted">this video: {meter.total.requests}× · {fmtTokens(meter.total.tokens_in + meter.total.tokens_out)} tokens</span>)}>
       <p className="text-sm text-muted">
-        <T>{"Optional. Claude looks at pictures of the clips and the facts you wrote, and drafts the trims, the Tamil lines,\n        titles and descriptions. You check everything before it is used."}</T>
+        <T>{"Claude looks at pictures of the clips and the facts you wrote, then writes the trims, the Tamil lines with English, the titles, the descriptions and a short review. You check it before it is used."}</T>
       </p>
 
       {last && (
@@ -58,7 +58,7 @@ export function ClaudeCard({ id, jobs }: { id: string; jobs: Job[] }) {
             <span className="text-xs text-muted"><T>{"You paste a request into claude.ai (the free plan works) and paste the answer back here."}</T></span>
             <Button kind="ghost" onClick={() => run("manual")}><T>{"Use claude.ai"}</T></Button>
           </div>
-          <p className="text-xs text-muted sm:col-span-2"><T>{"Without Claude, the voice-over comes from the shooting plan and you can change every line in the editor."}</T> <Link href="/claude" className="font-semibold text-brand"><T>{"Claude settings"}</T></Link></p>
+          <p className="text-xs text-muted sm:col-span-2"><T>{"Without Claude, you write the lines in the editor."}</T> <Link href="/claude" className="font-semibold text-brand"><T>{"Claude settings"}</T></Link></p>
         </div>
       )}
 

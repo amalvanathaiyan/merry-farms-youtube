@@ -128,8 +128,10 @@ export interface Edit {
   /** What differs per channel: its own title (on YouTube and its thumbnail) and its own thumbnail choice (1-3). */
   channel?: Record<string, { title?: { ta?: string; en?: string }; thumbnail?: number }>
   /** The channel's opening, ending (long video) and badge (Short): all on unless switched off. */
-  bumpers?: { opening?: boolean; ending?: boolean; badge?: boolean }
+  bumpers?: { opening?: boolean; ending?: boolean; badge?: boolean; short_opening?: boolean; short_ending?: boolean }
   tags?: string[]
+  /** Claude's notes on the clips (what works, what is weak, what to check), from its first look. */
+  claude_review?: string[]
   /** Background music from the shared library (link music/<track>), quieter under the voice. */
   music?: { track?: string; volume?: number }
   mix?: Mix
@@ -138,6 +140,7 @@ export interface Edit {
 }
 
 export interface Suggestion extends Edit {
+  review?: string[]
   made: string
   mode: "automatic" | "manual"
   request: string
@@ -150,6 +153,9 @@ export interface EpisodeInfo {
   context: string
   created: string
   plan_day?: number
+  /** Where the first voice-over comes from (New video): Claude writes it after looking at the clips, the family
+   * writes it, or the shooting plan's day plan_day. Missing on older videos: none. */
+  lines?: "claude" | "you" | "plan"
   status?: "editing" | "ready" | "uploaded"
   /** Target lengths in seconds for the automatic trim. */
   target?: { short?: number; long?: number }

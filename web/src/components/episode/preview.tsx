@@ -1,10 +1,10 @@
 "use client"
 /* The latest build's previews per channel, the thumbnails, and notes pinned to a moment of the video. */
 import { useEffect, useRef, useState } from "react"
-import { T } from "@/lib/i18n"
+import { T, useT } from "@/lib/i18n"
 import { Button, Card, fmtTime, timeAgo } from "@/components/ui"
 import { useApp, useJson, useLink } from "@/lib/app-context"
-import { now } from "@/lib/link"
+import { ageSeconds, now, type Job } from "@/lib/link"
 import { useChannels } from "@/lib/channels"
 import type { Status } from "@/lib/status"
 import type { Build, FeedbackNote } from "@/lib/types"
@@ -44,7 +44,7 @@ export function PreviewCard({ id, status }: { id: string; status: Status }) {
         <div className="flex flex-col items-center gap-3 py-10 text-center">
           {(status.stage === "building" || status.stage === "waiting") && <span className="h-10 w-10 animate-spin rounded-full border-4 border-brand-soft border-t-brand" />}
           <p className="font-semibold">{status.label}</p>
-          <p className="max-w-xs text-sm text-muted">{status.stage === "building" ? "A short video takes about 2–3 minutes." : status.hint}</p>
+          {status.stage === "building" ? <BuildProgress job={status.job} /> : <p className="max-w-xs text-sm text-muted">{status.hint}</p>}
         </div>
       </Card>
     )
@@ -68,7 +68,10 @@ export function PreviewCard({ id, status }: { id: string; status: Status }) {
   return (
     <Card>
       {(status.stage === "building" || status.stage === "waiting") && (
-        <p className="mb-3 rounded-xl bg-sky-50 px-3 py-2 text-sm text-sky-900">{status.label}: a new version is on its way. This is the previous one.</p>
+        <div className="mb-3 rounded-xl bg-sky-50 px-3 py-2 text-sm text-sky-900">
+          <T>{status.stage === "building" ? "A new version is being made. This is the previous one." : "A new version is waiting for the laptop. This is the previous one."}</T>
+          {status.stage === "building" && <BuildProgress job={status.job} />}
+        </div>
       )}
       <div className="mb-3 flex flex-wrap gap-2">
         {previews.map((f) => {
@@ -128,6 +131,24 @@ export function PreviewCard({ id, status }: { id: string; status: Status }) {
         </div>
       )}
     </Card>
+  )
+}
+
+/** How far the build is: a bar with the percent, what the laptop is doing and for how long. */
+export function BuildProgress({ job }: { job?: Job }) {
+  const { t } = useT()
+  const pct = job?.percent
+  const mins = job?.claimed ? Math.max(0, Math.round(ageSeconds(job.claimed) / 60)) : null
+  return (
+    <div className="mt-2 w-full max-w-sm text-left">
+      <div className="h-3 overflow-hidden rounded-full bg-white ring-1 ring-sky-200" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct ?? undefined}>
+        <div className={`h-full rounded-full bg-brand transition-all ${pct == null ? "w-1/4 animate-pulse" : ""}`} style={pct == null ? undefined : { width: `${Math.max(3, pct)}%` }} />
+      </div>
+      <p className="mt-1 flex justify-between gap-2 text-xs text-muted">
+        <span>{job?.message ?? t("starting")}</span>
+        <span className="shrink-0 tabular-nums">{pct != null ? `${pct}%` : ""}{mins != null ? ` · ${t("{n} min", { n: mins })}` : ""}</span>
+      </p>
+    </div>
   )
 }
 
