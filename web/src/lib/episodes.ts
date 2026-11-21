@@ -49,7 +49,7 @@ export function episodeId(name: string, day: string): string {
 }
 
 export async function createEpisode(link: Link, name: string, day: string, clips: string[], context: string,
-  target?: EpisodeInfo["target"], channels?: string[], lines?: Pick<EpisodeInfo, "lines" | "plan_day">) {
+  target?: EpisodeInfo["target"], channels?: string[], lines?: Pick<EpisodeInfo, "lines" | "plan_day" | "auto_name">) {
   const id = episodeId(name, day)
   const info: EpisodeInfo = { id, name, clips, context, created: now(), ...(target ? { target } : {}), ...(channels ? { channels } : {}), ...(lines ?? {}) }
   await link.writeJson(`episodes/${id}/episode.json`, info)

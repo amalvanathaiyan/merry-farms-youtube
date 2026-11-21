@@ -59,7 +59,7 @@ from analyse import analyse
 from common import ROOT, ffmpeg
 from link import Link, now, open_link
 
-VERSION = "3.11"
+VERSION = "3.12"
 HOME = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "MerryFarmsWorker"
 CONFIG = HOME / "config.json"
 HEARTBEAT = 20
@@ -1408,6 +1408,10 @@ def apply_suggestion(link: Link, ep: str, s: dict) -> bool:
     edit["request"] = s["request"]
     edit["lines_from"] = {"by": "claude", "mode": s.get("mode")}
     link.write_json(f"episodes/{ep}/edit.json", edit)
+    named = (title.get("en") or title.get("ta") or "").strip()
+    if info.get("auto_name") and named:  # left unnamed in New video: Claude's title names it
+        info.update(name=named[:80], auto_name=False)
+        link.write_json(f"episodes/{ep}/episode.json", info)
     return True
 
 
@@ -2498,7 +2502,7 @@ class Worker:
                         except Exception as e:
                             log(f"[{t}] could not read the channel list:", e)
                         auto = (((self.link.read_json("settings.json", {}) or {}).get("clips") or {}).get("auto_scan"))
-                        if auto:  # otherwise only when asked (Check Drive, or clips added in the app: a scan job)
+                        if auto is not False:  # on unless switched off; then only when asked (Check Drive, a scan job)
                             self.scan()
                         try:
                             do_storage(self.link, None, self.cfg)

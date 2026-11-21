@@ -6,6 +6,8 @@ import { Suspense, useState } from "react"
 import { ClaudeCard } from "@/components/episode/claude"
 import { ClaudeStatus } from "@/components/episode/claude-review"
 import { LaptopOff } from "@/components/laptop-off"
+import { ReadySheet } from "@/components/episode/ready-sheet"
+import { useVideos } from "@/components/videos"
 import { DetailsCard } from "@/components/episode/details"
 import { EditorCard } from "@/components/episode/editor"
 import { AiBadge } from "@/components/episode/ai-badge"
@@ -47,6 +49,8 @@ function Video() {
   const hasLong = !!editFile?.long?.segments?.length
   const [tab, setTab] = useState<Tab>((q.get("tab") as Tab) || "watch")
   const [busy, setBusy] = useState(false)
+  const [readying, setReadying] = useState(false)
+  const [allRows] = useVideos()
   const toast = useToast()
   const { t } = useT()
 
@@ -64,6 +68,23 @@ function Video() {
 
   if (!info) return <p className="text-muted">Loading…</p>
   const status = videoStatus(info, jobs, build, final)
+  const markReady = async (patch: Partial<EpisodeInfo>) => {
+    await link.writeJson(`${base}/episode.json`, { ...((await link.readJson<EpisodeInfo>(`${base}/episode.json`)) ?? info), ...patch })
+    if (!final) await newJob(link, id, "build", { final: "1" }) // full quality, made once
+    await reloadInfo()
+    setReadying(false)
+    const timed = Object.keys(patch.schedule ?? {}).some((ch) => patch.approved?.[ch] && !info.schedule?.[ch])
+    toast(t(timed ? "Approved: the laptop makes the full quality and uploads it at its time by itself" : "Approved: choose the time in the Upload list"))
+  }
+  const askReady = async () => {
+    const open = openFlags(await link.readJson<Review>(`${base}/review.json`))
+    if (open.length) {
+      setTab("watch")
+      toast(t("Look at the {n} thing(s) under Before uploading first", { n: open.length }), "problem")
+      return
+    }
+    setReadying(true)
+  }
   const setStatus = async (s: EpisodeInfo["status"]) => {
     if (s === "ready") {
       const open = openFlags(await link.readJson<Review>(`${base}/review.json`))
@@ -130,6 +151,7 @@ function Video() {
       )}
       {tab === "details" && <><DetailsCard id={id} /><EnglishCard id={id} /><div className="flex justify-end"><DeleteVideo info={info} /></div></>}
 
+      {readying && <ReadySheet info={info} others={allRows.map((r) => r.info)} onDone={markReady} onClose={() => setReadying(false)} />}
       {!info.deleted && <div className="fixed inset-x-0 bottom-[76px] z-10 border-t border-line bg-cream/95 backdrop-blur lg:bottom-0">
         <div className="mx-auto flex max-w-3xl items-center justify-end gap-2 px-4 py-3">
           {(status.stage === "new" || status.stage === "problem") && (
@@ -141,7 +163,7 @@ function Video() {
           {status.stage === "check" && (
             <>
               <Button kind="ghost" onClick={() => router.push(`/episodes/${id}/editor`)}><T>Change something</T></Button>
-              <Button kind="secondary" disabled={busy} onClick={() => setStatus("ready")}><T>Ready to upload ✓</T></Button>
+              <Button kind="secondary" disabled={busy} onClick={askReady}><T>Ready to upload ✓</T></Button>
             </>
           )}
           {status.stage === "ready" && (

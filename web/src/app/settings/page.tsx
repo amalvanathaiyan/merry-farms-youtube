@@ -42,7 +42,7 @@ export default function SettingsPage() {
       <SectionHeader section="settings" back={{ href: "/more", label: "More" }} />
 
       <Group title={t("Clips")}>
-        <Check label={t("Look on Drive for new clips by itself, every 5 minutes")} checked={!!s.clips?.auto_scan}
+        <Check label={t("Look on Drive for new clips by itself, every 5 minutes")} checked={s.clips?.auto_scan !== false}
           onChange={(v) => set({ clips: { ...s.clips, auto_scan: v } })} />
         <p className="text-sm text-muted"><T>{"Off: the laptop looks only when you press Check Drive (Clips page), or when you add clips in the app. It still waits quietly for your requests and sends videos at their upload time."}</T></p>
       </Group>

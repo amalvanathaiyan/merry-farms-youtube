@@ -159,6 +159,8 @@ export interface EpisodeInfo {
   /** Where the first voice-over comes from (New video): Claude writes it after looking at the clips, the family
    * writes it, or the shooting plan's day plan_day. Missing on older videos: none. */
   lines?: "claude" | "you" | "plan"
+  /** Left unnamed in New video: Claude's title becomes its name. */
+  auto_name?: boolean
   status?: "editing" | "ready" | "uploaded"
   /** Target lengths in seconds for the automatic trim. */
   target?: { short?: number; long?: number }
@@ -253,7 +255,7 @@ export interface Settings {
   review?: { words?: string[] }
   /** Captions (tools/captions.py): spoken = write down what people say in the clips; english = English captions
    * too; burn = where the subtitles are also burned into the picture. */
-  /** auto_scan: look on Drive for new clips every 5 minutes by itself (default: only when asked, Check Drive) */
+  /** auto_scan: look on Drive for new clips every 5 minutes by itself (on unless switched off; off: only Check Drive) */
   clips?: { auto_scan?: boolean }
   captions?: { spoken?: boolean; english?: boolean; burn?: "both" | "shorts" | "none"; style?: "shorts" | "both" | "plain" }
   voices?: Record<string, string>

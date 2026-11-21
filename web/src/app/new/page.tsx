@@ -44,7 +44,7 @@ function NewVideo() {
   const [clips] = useJson<ClipsFile>("clips.json")
   const [clipBin] = useClipBin() // deleted clips are not offered
   const [picked, setPicked] = useState<string[]>(() => q.get("clips")?.split("|").filter(Boolean) ?? [])
-  const [step, setStep] = useState<1 | 2>(1)
+  const [step, setStep] = useState<1 | 2>(q.get("step") === "2" && q.get("clips") ? 2 : 1) // from Home: clips already chosen
   const [name, setName] = useState("")
   const [context, setContext] = useState("")
   const [allChannels] = useChannels()
@@ -73,7 +73,7 @@ function NewVideo() {
     const pd = planDay || planDays[0]?.day || 0
     const id = await createEpisode(link, name.trim() || `Video ${dayLabel(day)}`, day, picked, context.trim(),
       { short: shortLen, long: longLen }, skip.length ? allChannels.map((c) => c.id).filter((c) => !skip.includes(c)) : undefined,
-      writer === "plan" && pd ? { lines: "plan", plan_day: pd } : { lines: writer === "plan" ? "you" : writer })
+      { ...(writer === "plan" && pd ? { lines: "plan", plan_day: pd } : { lines: writer === "plan" ? "you" : writer }), ...(name.trim() ? {} : { auto_name: true }) })
     await newJob(link, id, "build") // no edit yet: the laptop makes a plain one (each clip once, its best part)
     if (writer === "claude") await newJob(link, id, "suggest", { mode: auto ? "automatic" : "manual" }) // then Claude looks at it
     toast(t(writer === "claude" ? "Sent to the laptop: it builds the clips, then Claude writes the voice-over" : "Sent to the laptop: building your video"), "info")
@@ -112,7 +112,7 @@ function NewVideo() {
           <div className="space-y-4 rounded-2xl border border-line bg-white p-4">
             <label className="block">
               <span className="font-semibold"><T>Name of the video</T></span>
-              <input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Feeders are ready" autoFocus
+              <input value={name} onChange={(e) => setName(e.target.value)} placeholder={t(writer === "claude" ? "Optional: Claude names it" : "e.g. Feeders are ready")} autoFocus
                 className="mt-1 w-full rounded-xl border border-line px-3 py-3 text-lg" />
             </label>
             {allChannels.length > 1 && (
