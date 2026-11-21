@@ -20,6 +20,7 @@ next build has the words; the full-quality build always listens first.
 """
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 RATE = 16000
@@ -59,6 +60,29 @@ def _text(segments) -> str:
     return " ".join(s.text.strip() for s in segments).strip()
 
 
+# How the speech model mishears the channels' names in English ("Mary Farnes", "Niva Joy Nitin"), put right
+NAME_FIXES = [
+    (re.compile(r"\b(?:m[ae]r+[iy]e?|meri|mary|marie|merri|merry)[\s-]*(?:f[ae]r+n?e?s|farms?|f[ae]rms?|pharm(?:e)?s|ferns?|fans)\b", re.I),
+     "Merry Farms"),
+    (re.compile(r"\bniva[\s-]*joy[\s-]*nit+h?in\b", re.I), "NivaJoyNithin"),
+]
+
+
+def fix_names(text: str) -> str:
+    """The channels' names as they are written, in English the speech model wrote from listening."""
+    for pattern, name in NAME_FIXES:
+        text = pattern.sub(name, text)
+    try:
+        import channels
+        for c in channels.load():  # any channel's exact name, in its own capitals
+            n = (c.get("name") or "").strip()
+            if n:
+                text = re.sub(re.escape(n), n, text, flags=re.I)
+    except Exception:
+        pass
+    return text
+
+
 def believable(s) -> bool:
     """Whisper sometimes "hears" words in birdsong or wind ("Thank you for watching"); those come with a high
     no-speech chance together with a low confidence (whisper's own rule: a high no-speech chance alone is common when
@@ -91,6 +115,8 @@ def listen(src: Path, a: float, b: float, size: str = SIZE, english: bool = True
             best = max(out, key=lambda x: min(b2, x["e"]) - max(a2, x["s"]))
             if min(b2, best["e"]) - max(a2, best["s"]) > 0:
                 best["en"] = f"{best['en']} {s.text.strip()}".strip()
+        for item in out:
+            item["en"] = fix_names(item["en"])
     return out
 
 
@@ -98,7 +124,7 @@ def translate(path: Path, size: str = SIZE) -> str:
     """English of a voice (the app's voice of a line, or a recording), heard and translated by whisper."""
     found, _ = model(size).transcribe(str(path), language="ta", task="translate", beam_size=5, vad_filter=True,
                                       condition_on_previous_text=False)
-    return _text(found)
+    return fix_names(_text(found))
 
 
 def covered(seg: dict) -> bool:

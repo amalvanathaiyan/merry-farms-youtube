@@ -243,6 +243,62 @@ const TOPICS: Topic[] = [
     ],
   },
   {
+    title: { en: "My voice: trained voices", ta: "என் குரல்: பயிற்றுவித்த குரல்கள்" },
+    numbered: true,
+    points: [
+      { en: "**More → My voice → Add a voice**: a name, and a tick that it is that person's own voice and they agree. Only your own voices (the tools' rule).",
+        ta: "**மேலும் → என் குரல் → குரலைச் சேர்**: ஒரு பெயர், அது அந்த நபரின் சொந்தக் குரல் என்றும் அவர் ஒப்புக்கொள்கிறார் என்றும் ஒரு டிக். உங்கள் சொந்தக் குரல்கள் மட்டும் (கருவிகளின் விதி)." },
+      { en: "**Record** about 10 minutes of reading (at least 3): the sentences are shown big; a quiet room, the phone a hand's width away.",
+        ta: "சுமார் 10 நிமிடம் படித்துப் **பதிவு செய்யுங்கள்** (குறைந்தது 3): வாக்கியங்கள் பெரிதாகக் காட்டப்படும்; அமைதியான அறை, ஒரு கை அகலத்தில் போன்." },
+      { en: "**Train my voice** (Good: 30 rounds, about 15 hours). The laptop trains in the background and keeps making videos; it saves a usable voice every 5 rounds and goes on after being turned off. One voice trains at a time; the next waits its turn.",
+        ta: "**என் குரலைப் பயிற்றுவி** (நல்லது: 30 சுற்றுகள், சுமார் 15 மணி). லேப்டாப் பின்னணியில் பயிற்றுவித்துக்கொண்டே வீடியோக்களையும் உருவாக்கும்; ஒவ்வொரு 5 சுற்றுக்கும் பயன்படுத்தக்கூடிய குரலைச் சேமிக்கும், அணைத்த பிறகும் தொடரும். ஒரு நேரத்தில் ஒரு குரல்; அடுத்தது தன் முறைக்குக் காத்திருக்கும்." },
+      { en: "**Hear it in my voice**: type a line; an app voice says it, then it is turned into the trained voice.",
+        ta: "**என் குரலில் கேள்**: ஒரு வரியைத் தட்டச்சு செய்யுங்கள்; ஆப் குரல் அதைச் சொல்லும், பிறகு அது பயிற்றுவித்த குரலாக மாற்றப்படும்." },
+      { en: "In a video: **Edit → Sound like me** and **Whose voice**. The editor's **In my voice** plays one line in it; **Play the whole video** uses it too. Videos made this way are marked \"altered or synthetic content\" on YouTube by the laptop.",
+        ta: "ஒரு வீடியோவில்: **திருத்து → என் குரல் போல**, **யாருடைய குரல்**. எடிட்டரின் **என் குரலில்** ஒரு வரியை அதில் ஒலிக்கும்; **முழு வீடியோவை இயக்கு** அதையே பயன்படுத்தும். இப்படி உருவான வீடியோக்களை லேப்டாப் யூடியூபில் \"மாற்றப்பட்ட அல்லது செயற்கை உள்ளடக்கம்\" என்று குறிக்கும்." },
+      { en: "**Delete this voice** removes its recordings, training and model for good; videos that used it go back to their usual voice.",
+        ta: "**இந்தக் குரலை நீக்கு** அதன் பதிவுகள், பயிற்சி, மாதிரியை நிரந்தரமாக நீக்கும்; அதைப் பயன்படுத்திய வீடியோக்கள் வழக்கமான குரலுக்குத் திரும்பும்." },
+    ],
+  },
+  {
+    title: { en: "Shorts from a video, captions and English versions", ta: "வீடியோவிலிருந்து Shorts, வசனங்கள், ஆங்கிலப் பதிப்புகள்" },
+    points: [
+      { en: "**Shorts from this video** (under the draft): the laptop finds the liveliest moments and makes each one its own Short, to edit, approve and upload.",
+        ta: "**இந்த வீடியோவிலிருந்து Shorts** (வரைவுக்குக் கீழே): லேப்டாப் மிக உயிரோட்டமான தருணங்களைக் கண்டுபிடித்து, ஒவ்வொன்றையும் தனி Short ஆக்கும்; திருத்தி, ஒப்புதல் கொடுத்து, பதிவேற்றலாம்." },
+      { en: "**Word-by-word captions** (Settings → Subtitle style): a few big words at a time, the word being said lit up when it is actually said: the laptop listens to the voice for the timing.",
+        ta: "**வார்த்தை வார்த்தையாக வசனங்கள்** (அமைப்புகள் → வசன நடை): ஒரு நேரத்தில் சில பெரிய வார்த்தைகள், சொல்லப்படும் வார்த்தை சொல்லப்படும் நேரத்திலேயே ஒளிரும்: நேரத்துக்காக லேப்டாப் குரலைக் கேட்கிறது." },
+      { en: "**Details → English version**: the same video in English as its own video: the English lines spoken by an English voice (Neerja or Prabhat, or a trained voice), the English title and subtitles. Check the English lines first (**See the English lines**); **Edit → Translate the lines** with Claude gives better English.",
+        ta: "**விவரங்கள் → ஆங்கிலப் பதிப்பு**: அதே வீடியோ ஆங்கிலத்தில், தனி வீடியோவாக: ஆங்கில வரிகள் ஆங்கிலக் குரலில் (நீர்ஜா அல்லது பிரபாத், அல்லது பயிற்றுவித்த குரல்), ஆங்கிலத் தலைப்பு, வசனங்கள். முதலில் ஆங்கில வரிகளைச் சரிபாருங்கள் (**ஆங்கில வரிகளைப் பார்**); **திருத்து → வரிகளை மொழிபெயர்** Claude மூலம் சிறந்த ஆங்கிலம் தரும்." },
+    ],
+  },
+  {
+    title: { en: "Cut-out thumbnails", ta: "வெட்டியெடுத்த சிறுபடங்கள்" },
+    points: [
+      { en: "**Details → Cut-out thumbnail**: pick choice 1, 2 or 3 and tap exactly on the chick, hen or person. At the next build it is lifted out, big with a white outline, over the blurred picture.",
+        ta: "**விவரங்கள் → வெட்டியெடுத்த சிறுபடம்**: தேர்வு 1, 2 அல்லது 3-ஐத் தேர்ந்து, குஞ்சு, கோழி அல்லது நபர் மேல் சரியாகத் தட்டுங்கள். அடுத்த உருவாக்கத்தில் அது தூக்கப்பட்டு, மங்கலான படத்தின் மேல் வெள்ளைக் கோட்டுடன் பெரிதாக வரும்." },
+      { en: "Choose that same choice as the channel's thumbnail. Tap something near the camera: a small, far chick cannot be made big without going soft. A tap on the floor gives the usual thumbnail.",
+        ta: "சேனலின் சிறுபடமாக அதே தேர்வைத் தேர்ந்தெடுங்கள். கேமராவுக்கு அருகில் உள்ளதைத் தட்டுங்கள்: தூரத்தில் உள்ள சிறிய குஞ்சைப் பெரிதாக்கினால் மங்கிவிடும். தரையில் தட்டினால் வழக்கமான சிறுபடம் வரும்." },
+    ],
+  },
+  {
+    title: { en: "Deleting: the bins", ta: "நீக்குதல்: குப்பைத் தொட்டிகள்" },
+    points: [
+      { en: "**Videos → Select**: tick videos (one tap picks those whose clips are gone from Drive) → **Delete**. They wait 30 days in the **Bin** tab: **Restore**, or **Delete for good now**. Anything on YouTube stays there.",
+        ta: "**வீடியோக்கள் → தேர்ந்தெடு**: வீடியோக்களை டிக் செய்யுங்கள் (டிரைவில் கிளிப்புகள் இல்லாதவற்றை ஒரே தட்டில் தேர்ந்தெடுக்கலாம்) → **நீக்கு**. அவை **குப்பைத் தொட்டி** தாவலில் 30 நாட்கள் இருக்கும்: **மீட்டெடு**, அல்லது **இப்போதே நிரந்தரமாக நீக்கு**. யூடியூபில் உள்ளவை அங்கேயே இருக்கும்." },
+      { en: "**Clips**: tick clips not used yet (or only in videos on YouTube) → **Delete**: 30 days in the **Bin**, then the file goes to Google Drive's own Trash (30 more days). A clip a video still being worked on uses is never deleted.",
+        ta: "**கிளிப்புகள்**: இன்னும் பயன்படாத (அல்லது யூடியூபில் உள்ள வீடியோக்களில் மட்டும் உள்ள) கிளிப்புகளை டிக் செய்யுங்கள் → **நீக்கு**: **குப்பைத் தொட்டியில்** 30 நாட்கள், பிறகு கோப்பு Google Drive-இன் சொந்தக் குப்பைக்குச் செல்லும் (மேலும் 30 நாட்கள்). இன்னும் வேலை நடக்கும் வீடியோ பயன்படுத்தும் கிளிப் ஒருபோதும் நீக்கப்படாது." },
+    ],
+  },
+  {
+    title: { en: "What works and what to film next", ta: "எது நன்றாகப் போகிறது, அடுத்து என்ன படம்பிடிக்கலாம்" },
+    points: [
+      { en: "**Upload → What works**: learned from each channel's own views: Shorts or long, the best day and time, length, title words.",
+        ta: "**பதிவேற்றம் → எது நன்றாகப் போகிறது**: ஒவ்வொரு சேனலின் சொந்தப் பார்வைகளிலிருந்து: Shorts அல்லது நீண்டது, சிறந்த நாளும் நேரமும், நீளம், தலைப்பு வார்த்தைகள்." },
+      { en: "**What to film next**: Claude suggests videos with their shots, from those numbers, the shooting plan and the season (your subscription, or copy-paste into claude.ai). **Add to the shooting plan** makes one a plan day.",
+        ta: "**அடுத்து என்ன படம்பிடிக்கலாம்**: அந்த எண்கள், படப்பிடிப்புத் திட்டம், பருவம் ஆகியவற்றிலிருந்து Claude காட்சிகளுடன் வீடியோக்களைப் பரிந்துரைக்கும் (உங்கள் சந்தா, அல்லது claude.ai இல் நகலெடுத்து ஒட்டுதல்). **படப்பிடிப்புத் திட்டத்தில் சேர்** அதைத் திட்ட நாளாக்கும்." },
+    ],
+  },
+  {
     title: { en: "When something looks wrong", ta: "ஏதாவது தவறாகத் தெரிந்தால்" },
     points: [
       { en: "**Waiting for the laptop**: turn a laptop on; the work starts by itself.",

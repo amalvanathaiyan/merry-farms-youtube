@@ -83,6 +83,7 @@ def align(text: str, words: list[tuple[float, float, str]], offset: float = 0.0)
         a = _interp(acc / total_w + 1e-9, fs, ts)  # a start lands on the next heard word's start, after a pause
         acc += n
         b = _interp(acc / total_w, fe, te)
+        b = min(b, a + 0.1 * len(w) + 0.3)  # the speech model's word end often runs on into the silence after it
         out.append((round(float(offset + a), 3), round(float(offset + max(b, a + 0.08)), 3), w))
     for i in range(1, len(out)):  # never overlapping, never going back
         if out[i][0] < out[i - 1][1]:

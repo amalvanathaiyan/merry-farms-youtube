@@ -1,13 +1,15 @@
 "use client"
 /* Small shared pieces in the Merry Farms style. */
 import Link from "next/link"
+import { useT } from "@/lib/i18n"
 
 export function Card({ title, children, right }: { title?: React.ReactNode; children: React.ReactNode; right?: React.ReactNode }) {
+  const { t } = useT() // a plain-text title is shown in the person's language
   return (
     <section className="rounded-2xl border border-line bg-card p-4 shadow-sm">
       {(title || right) && (
         <div className="mb-3 flex items-center justify-between gap-2">
-          {title && <h2 className="text-lg font-bold text-ink">{title}</h2>}
+          {title && <h2 className="text-lg font-bold text-ink">{typeof title === "string" ? t(title) : title}</h2>}
           {right}
         </div>
       )}

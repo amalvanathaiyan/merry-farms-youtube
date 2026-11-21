@@ -548,11 +548,15 @@ def animate_captions(ass: Path, cues: list[tuple[float, float, str]], kind: str)
             groups.append(cur)
         for g in groups:
             g_end = g[-1][1]
+            plain_g = " ".join(w for _, _, w in g)
             for i, (ws, we, _) in enumerate(g):
                 text_i = " ".join((hi + w + "{\\r}") if j == i else w for j, (_, _, w) in enumerate(g))
                 pop = r"{\fad(60,0)\fscx92\fscy92\t(0,90,\fscx100\fscy100)}" if i == 0 else ""
-                end = g_end if i == len(g) - 1 else we
+                end = (max(g_end, b) if g is groups[-1] else g_end) if i == len(g) - 1 else we  # a cue's last words stay to its end
                 events.append(f"Dialogue: 4,{ts(ws)},{ts(max(end, ws + 0.05))},Pop,,0,0,0,,{pop}{text_i}\n")
+                nxt = g[i + 1][0] if i < len(g) - 1 else None
+                if nxt is not None and nxt - we > 0.05:  # a pause between two words: the words stay, nothing lit
+                    events.append(f"Dialogue: 4,{ts(we)},{ts(nxt)},Pop,,0,0,0,,{plain_g}\n")
         if len(rows) > 1:  # the English line, plain, under the Tamil words
             events.append(f"Dialogue: 4,{ts(a)},{ts(b)},PopEn,,0,0,0,,{clean(' '.join(rows[1:]))}\n")
     ass.write_text(s + "".join(events), encoding="utf-8")
