@@ -140,13 +140,6 @@ function NewVideo() {
                 options={[[120, "2 min"], [240, "4 min"], [360, "6 min"], [600, "10 min"]]} />
             )}
             <p className="text-xs text-muted"><T>The laptop keeps the moving and talking parts and drops dark, shaky and still stretches to fit. Short clips are used whole.</T></p>
-            <label className="block">
-              <span className="font-semibold"><T>What happened</T> <span className="font-normal text-muted"><T>(optional)</T></span></span>
-              <textarea value={context} onChange={(e) => setContext(e.target.value)} rows={3}
-                placeholder="Day 10. 250 Sonali chicks. Feeders and drinkers set up under the lamps."
-                className="mt-1 w-full rounded-xl border border-line px-3 py-2" />
-              <span className="text-xs text-muted"><T>Helps Claude get the facts right (numbers, names, what was done).</T></span>
-            </label>
             <fieldset>
               <legend className="font-semibold"><T>{"Voice-over lines"}</T></legend>
               <div className="mt-1 grid gap-2">
@@ -170,6 +163,17 @@ function NewVideo() {
                 )}
               </div>
             </fieldset>
+            <label className="block">
+              <span className="font-semibold">{writer === "claude" ? t("Tell Claude about this video") : t("What happened")}{" "}
+                <span className="font-normal text-muted">{writer === "claude" ? t("(recommended)") : t("(optional)")}</span></span>
+              <textarea value={context} onChange={(e) => setContext(e.target.value)} rows={3}
+                placeholder={writer === "claude" ? t("e.g. Our mahogany trees, planted 4 years ago, about 200 of them, with coconut saplings between the rows.")
+                  : t("e.g. Day 10. 250 Sonali chicks. Feeders and drinkers set up under the lamps.")}
+                className={`mt-1 w-full rounded-xl border px-3 py-2 ${writer === "claude" && !context.trim() ? "border-amber-400" : "border-line"}`} />
+              <span className={`text-xs ${writer === "claude" && !context.trim() ? "text-amber-800" : "text-muted"}`}>
+                {writer === "claude" ? t("Claude only sees pictures: what it is (mahogany, Sonali chicks), numbers, names and what you did come from you. You can also tell it later in the chat.")
+                  : t("Helps Claude get the facts right (numbers, names, what was done).")}</span>
+            </label>
           </div>
           <BottomBar>
             <Button kind="ghost" onClick={() => setStep(1)}><T>Back</T></Button>

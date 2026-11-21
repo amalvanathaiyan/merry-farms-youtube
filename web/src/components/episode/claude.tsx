@@ -79,7 +79,7 @@ export function ClaudeCard({ id, jobs }: { id: string; jobs: Job[] }) {
   )
 }
 
-function ManualPack({ id, request }: { id: string; request: string }) {
+export function ManualPack({ id, request }: { id: string; request: string }) {
   const link = useLink()
   const dir = `episodes/${id}/claude/${request}`
   const [prompt, setPrompt] = useState("")

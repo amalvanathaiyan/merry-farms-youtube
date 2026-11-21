@@ -59,7 +59,7 @@ from analyse import analyse
 from common import ROOT, ffmpeg
 from link import Link, now, open_link
 
-VERSION = "3.13"
+VERSION = "3.14"
 HOME = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "MerryFarmsWorker"
 CONFIG = HOME / "config.json"
 HEARTBEAT = 20
@@ -1427,7 +1427,9 @@ def do_suggest(link: Link, job: dict, cfg: dict, progress) -> str:
     analyses, pics, context = load_analyses(link, job, progress)
     request = job.get("params", {}).get("request") or job["id"]
     req_dir = HOME / "claude" / ep / request
-    prompt = suggest.build_request(analyses, pics, req_dir, context, music_library(link))
+    info = link.read_json(f"episodes/{ep}/episode.json", {}) or {}
+    prompt = suggest.build_request(analyses, pics, req_dir, context, music_library(link), info.get("name", ""),
+                                   info.get("target"))
     if mode == "automatic" and not shutil.which("claude"):
         mode = "manual"
         progress("Claude Code is not on this laptop: preparing a manual request")
@@ -1452,6 +1454,73 @@ def do_suggest(link: Link, job: dict, cfg: dict, progress) -> str:
     return save_suggestion(link, job, analyses, answer, usage, "automatic", cfg, request)
 
 
+CHAT = "chat.json"  # episodes/<id>/chat.json: {"messages": [{"role": "you"|"claude", "text", "at", "by"?}]}
+
+
+def chat_add(link: Link, ep: str, msg: dict) -> None:
+    c = link.read_json(f"episodes/{ep}/{CHAT}", {}) or {}
+    c.setdefault("messages", []).append({"at": now(), **msg})
+    link.write_json(f"episodes/{ep}/{CHAT}", c)
+
+
+def do_revise(link: Link, job: dict, cfg: dict, progress) -> str:
+    """The chat with Claude about a video (Watch → Talk to Claude): the family's message (already in chat.json, the
+    last "you" message) with the video as it is, the facts and the pictures; Claude's changes are used at once and
+    the video is built again; its reply goes into the chat. Automatic (Claude Code on this laptop) or by hand."""
+    ep = job["episode"]
+    settings = (link.read_json("settings.json", {}) or {}).get("claude", {})
+    mode = job.get("params", {}).get("mode") or ("automatic" if settings.get("automatic") else "manual")
+    st = studio(link)
+    if st is not None and mode == "automatic" and not (st.get("plan") or {}).get("claude"):
+        mode = "manual"
+    if mode == "automatic" and not shutil.which("claude"):
+        mode = "manual"
+    msgs = (link.read_json(f"episodes/{ep}/{CHAT}", {}) or {}).get("messages", [])
+    mine = [m for m in msgs if m.get("role") == "you"]
+    if not mine:
+        raise RuntimeError("no message to Claude")
+    message, history = mine[-1]["text"], msgs[:msgs.index(mine[-1])]
+    progress("Claude is reading your message")
+    analyses, pics, context = load_analyses(link, job, progress)
+    edit = link.read_json(f"episodes/{ep}/edit.json", {}) or {}
+    info = link.read_json(f"episodes/{ep}/episode.json", {}) or {}
+    request = job.get("params", {}).get("request") or job["id"]
+    req_dir = HOME / "claude" / ep / request
+    prompt = suggest.build_request(analyses, pics, req_dir, context, music_library(link), info.get("name", ""),
+                                   info.get("target"), task=suggest.revise_task(edit, history, message))
+    if mode == "manual":
+        for f in ("prompt.txt", "sheet.jpg"):
+            link.put_file(req_dir / f, f"episodes/{ep}/claude/{request}/{f}")
+        link.write_json(f"episodes/{ep}/claude/{request}/prompt.json", {"tokens_est": len(prompt) // 3 + 1600, "for": "revise"})
+        raise Outcome("waiting_for_answer", "copy the request into claude.ai, then paste the answer in the chat", request=request)
+    progress("asking Claude (automatic)")
+    try:
+        answer, usage = suggest.run_automatic(req_dir, prompt, settings.get("model", "sonnet"))
+    except suggest.Resting as e:
+        retry = time.strftime("%Y-%m-%dT%H:%M:%S+00:00", time.gmtime(time.time() + 30 * 60))
+        raise Outcome("resting", f"Claude is resting (usage limit); trying again at {retry[11:16]} UTC. {e}"[:300], retry_at=retry)
+    return apply_revision(link, job, analyses, answer, usage, "automatic", cfg, request)
+
+
+def apply_revision(link: Link, job: dict, analyses: list[dict], answer: str, usage: dict, mode: str, cfg: dict,
+                   request: str) -> str:
+    ep = job["episode"]
+    suggest.record_usage(link, ep, {"request": request, "for": "chat", "mode": mode, "at": now(), "laptop": cfg["name"], **usage})
+    reply, changes = suggest.parse_revision(answer, {a["src"] for a in analyses}, {a["src"]: a["seconds"] for a in analyses})
+    if changes:
+        edit = link.read_json(f"episodes/{ep}/edit.json", {}) or {}
+        for k, v in changes.items():
+            if k in ("long", "short"):
+                v = {"segments": [{**s, **({"line_en_from": s["line"]} if s.get("line_en") else {})} for s in v["segments"]]}
+            edit[k] = {**(edit.get(k) or {}), **v} if k == "title" else v
+        lf = edit.get("lines_from") or {"by": "claude"}
+        edit["lines_from"] = {**lf, "by": "claude", "mode": mode}
+        link.write_json(f"episodes/{ep}/edit.json", edit)
+        link.new_job(ep, "build")
+    chat_add(link, ep, {"role": "claude", "text": reply, "changed": sorted(changes)})
+    return ("changed " + ", ".join(sorted(changes)) + "; building it again") if changes else "answered (nothing changed)"
+
+
 def do_answer(link: Link, job: dict, cfg: dict, progress) -> str:
     ep, request = job["episode"], job.get("params", {}).get("request")
     if not request:
@@ -1464,7 +1533,10 @@ def do_answer(link: Link, job: dict, cfg: dict, progress) -> str:
     est = link.read_json(f"episodes/{ep}/claude/{request}/prompt.json") or {}
     usage = {"tokens_in": est.get("tokens_est", 0), "tokens_out": len(answer) // 3, "cost_usd_list": 0,
              "model": "claude.ai (manual)"}
-    result = save_suggestion(link, job, analyses, answer, usage, "manual", cfg, request)
+    if est.get("for") == "revise":  # an answer to a chat message
+        result = apply_revision(link, job, analyses, answer, usage, "manual", cfg, request)
+    else:
+        result = save_suggestion(link, job, analyses, answer, usage, "manual", cfg, request)
     for j in link.jobs():  # the suggest job that waited for this answer is now done
         if j["episode"] == ep and j.get("request") == request and j["state"] == "waiting_for_answer":
             link.update_job(j, state="done", finished=now(), message=result)
@@ -2296,7 +2368,7 @@ def do_music(link: Link, job: dict, cfg: dict, progress) -> str:
 
 
 HANDLERS = {"scan": lambda link, job, cfg, progress: do_scan(link, job, cfg), "build": do_build,
-            "analyse": do_analyse, "suggest": do_suggest, "answer": do_answer, "storage": do_storage, "clear": do_clear,
+            "analyse": do_analyse, "suggest": do_suggest, "answer": do_answer, "revise": do_revise, "storage": do_storage, "clear": do_clear,
             "archive": do_archive, "voice": do_voice,
             "publish": do_publish, "unpublish": do_unpublish, "remove": do_remove, "music": do_music, "review": do_review, "youtube": do_youtube, "art": do_art, "transcribe": do_transcribe, "move_files": do_move_files,
             "backup": do_backup, "make_short": do_make_short, "make_shorts": do_make_shorts, "yt_library": do_yt_library, "yt_video": do_yt_video, "translate": do_translate, "ideas": do_ideas, "purge": do_purge, "clip_purge": do_clip_purge,

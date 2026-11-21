@@ -5,6 +5,7 @@ import { useRouter, useSearchParams, useParams } from "next/navigation"
 import { Suspense, useState } from "react"
 import { ClaudeCard } from "@/components/episode/claude"
 import { ClaudeStatus } from "@/components/episode/claude-review"
+import { ClaudeChat } from "@/components/episode/claude-chat"
 import { LaptopOff } from "@/components/laptop-off"
 import { ReadySheet } from "@/components/episode/ready-sheet"
 import { useVideos } from "@/components/videos"
@@ -141,7 +142,7 @@ function Video() {
       <InBin info={info} onRestored={reloadInfo} />
       {(status.stage === "waiting" || jobs.some((j) => j.state === "queued")) && <LaptopOff what={info.name} />}
       <MissingClips id={id} info={info} />
-      {tab === "watch" && <><ClaudeStatus id={id} jobs={jobs} /><PreviewCard id={id} status={status} /><ReviewCard id={id} />{hasLong && <MoreShortsCard id={id} jobs={jobs} />}</>}
+      {tab === "watch" && <><ClaudeStatus id={id} jobs={jobs} /><PreviewCard id={id} status={status} />{build && <ClaudeChat id={id} jobs={jobs} />}<ReviewCard id={id} />{hasLong && <MoreShortsCard id={id} jobs={jobs} />}</>}
       {tab === "edit" && (
         <>
           <EditorCard id={id} info={info} analyses={analyses} jobs={jobs} onRebuild={rebuild} />

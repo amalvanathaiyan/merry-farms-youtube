@@ -34,13 +34,15 @@ The clips, in recording order. Times are seconds. "pictures" are numbered on the
 Make a first edit. Rules:
 - "long": landscape clips only (1920×1080 video); "short": portrait clips first, at most 60 s in all. Leave a part out
   if no clip fits it.
-- Skip dark or shaky stretches; prefer the "best" stretch of each clip.
+- Fill the target length with the clips: use most of each clip, skipping only dark, shaky or empty stretches; a
+  few long pieces are better than many short cuts. The voice needs time: about 1.5 Tamil words per second.
 - First look closely at every picture: say what is really there (trees, birds, people, work being done) and tell
   the story the pictures show, in order. Do not assume the video follows any plan.
 - One voice-over line per segment, about 1.5 Tamil words per second of the segment, so the voice fits the picture,
   and its plain English translation ("line_en", used for the English subtitles).
-- Never invent numbers, breeds, names or who did what: use only what you can see and what the notes above say. Put anything the family must fill in square brackets, e.g.
-  [எத்தனை] குஞ்சுகள்.
+- Never invent numbers, breeds, tree or plant names, names of people, the time of day or who did what: use only
+  what you can see and what the family says above. If a fact would help but is not given, leave it out of the
+  line (never write square brackets or blanks; every line is spoken as written) and ask for it in "review".
 - Titles: Tamil and English, short (Tamil up to 30 characters).
 - "music": background music that suits the mood. "track": one file name from the music library below that fits,
   or "" if none does; "mood": a few words (e.g. "calm, warm, morning"); "search": 2–3 simple English words to find
@@ -60,51 +62,159 @@ Answer with exactly this JSON shape:
 """
 
 
-def picture_sheet(pictures: list[Path], out: Path) -> None:
-    """All pictures in one numbered sheet (one image is cheaper to send than many)."""
-    cols = min(4, len(pictures))
+def picture_sheet(pictures: list[Path], out: Path, upright: bool = False) -> None:
+    """All pictures in one numbered sheet (one image is cheaper to send than many). upright: the cells are tall
+    (the clips are mostly upright), so upright pictures are not squeezed into squares."""
+    cols = min(5 if upright else 4, len(pictures))
     rows = -(-len(pictures) // cols)
+    cw, ch = (288, 512) if upright else (480, 270)
     font = rel(FONTS / "BalooThambi2.ttf")
     args, chains = [], []
     for i, p in enumerate(pictures):
         args += ["-i", str(p)]
-        chains.append(f"[{i}:v]scale=360:360:force_original_aspect_ratio=decrease,pad=360:360:(ow-iw)/2:(oh-ih)/2:"
-                      f"color=0x222222,drawtext=fontfile='{font}':text='{i + 1}':x=12:y=8:fontsize=44:fontcolor=white:"
+        chains.append(f"[{i}:v]scale={cw}:{ch}:force_original_aspect_ratio=decrease,pad={cw}:{ch}:(ow-iw)/2:(oh-ih)/2:"
+                      f"color=0x222222,drawtext=fontfile='{font}':text='{i + 1}':x=12:y=8:fontsize=40:fontcolor=white:"
                       f"box=1:boxcolor=0xA8262B:boxborderw=8[p{i}]")
     n = len(pictures)
     blanks = rows * cols - n
     for b in range(blanks):
-        chains.append(f"color=c=0x222222:s=360x360:d=1[b{b}]")
+        chains.append(f"color=c=0x222222:s={cw}x{ch}:d=1[b{b}]")
     cells = [f"[p{i}]" for i in range(n)] + [f"[b{b}]" for b in range(blanks)]
-    layout = "|".join(f"{(k % cols) * 360}_{(k // cols) * 360}" for k in range(len(cells)))
+    layout = "|".join(f"{(k % cols) * cw}_{(k // cols) * ch}" for k in range(len(cells)))
     graph = ";".join(chains) + ";" + "".join(cells) + (
         f"xstack=inputs={len(cells)}:layout={layout}[s]" if len(cells) > 1 else "null[s]")
     ffmpeg(*args, "-filter_complex", graph, "-map", "[s]", "-frames:v", "1", "-q:v", "3", str(out))
 
 
+def more_pictures(a: dict, out_dir: Path) -> list[dict]:
+    """More pictures of a clip than the analysis keeps, for Claude to understand it: one every ~5 s, 4 to 8, from
+    the clip itself (upright clips stay upright). [] when the clip cannot be read here."""
+    import clips
+    try:
+        src = clips.resolve(a["src"])
+        if not src.exists():
+            return []
+    except Exception:
+        return []
+    secs = float(a.get("seconds") or 0)
+    n = max(4, min(8, round(secs / 5)))
+    out_dir.mkdir(parents=True, exist_ok=True)
+    stem = re.sub(r"[^\w-]+", "_", Path(a["src"]).stem)
+    pics = []
+    for k in range(n):
+        at = round(secs * (k + 0.5) / n, 2)
+        jpg = out_dir / f"{stem}-more-{k:02}.jpg"
+        try:
+            ffmpeg("-ss", f"{at:.2f}", "-i", str(src), "-frames:v", "1", "-vf", "scale='if(gt(iw,ih),640,-2)':'if(gt(iw,ih),-2,640)'",
+                   "-q:v", "4", str(jpg))
+            pics.append({"at": at, "path": jpg})
+        except Exception:
+            continue
+    return pics
+
+
 def build_request(analyses: list[dict], pictures_dir: Path, req_dir: Path, context: str,
-                  library: list[str] | None = None) -> str:
+                  library: list[str] | None = None, name: str = "", target: dict | None = None,
+                  task: str | None = None) -> str:
     """Write sheet.jpg and prompt.txt into req_dir; return the prompt. library: the music library's file names (free
-    tracks), for Claude to choose background music from."""
+    tracks), for Claude to choose background music from. name: the video's name; target: the lengths chosen."""
     req_dir.mkdir(parents=True, exist_ok=True)
     files, lines, n = [], [], 0
+    upright = sum(1 for a in analyses if a.get("orientation") == "portrait") * 2 >= max(1, len(analyses))
     for a in analyses:
         nums = []
-        for pic in a.get("pictures", []):
-            files.append(pictures_dir / pic["file"])
+        more = more_pictures(a, req_dir / "pictures")
+        for pic in more or [{"at": p["at"], "path": pictures_dir / p["file"]} for p in a.get("pictures", [])]:
+            files.append(pic["path"])
             n += 1
             nums.append(f"#{n} at {pic['at']} s")
         clip = {"src": a["src"], "seconds": a["seconds"], "orientation": a.get("orientation"),
                 "scenes": a["scenes"], "best": a["best"], "dark": a["dark"], "shaky": a["shaky"],
                 "people_speaking": a["speech"], "pictures": nums}
         lines.append(json.dumps(clip, ensure_ascii=False))
-    picture_sheet(files, req_dir / "sheet.jpg")
+    picture_sheet(files, req_dir / "sheet.jpg", upright)
     lib = "Music library (free tracks; the file names say what they are): " + "; ".join(library) if library else \
         "Music library: empty (leave \"track\" empty; the search words still help)."
-    prompt = PROMPT.format(context=context.strip() + "\n" if context.strip() else "", library=lib,
+    t = {"short": 40, "long": 240, **(target or {})}
+    about = (f'Video name: "{name}". ' if name and not re.match(r"^Video \w", name) else "") + \
+        "Clip file names (they may name the subject): " + ", ".join(Path(a["src"]).stem for a in analyses) + ".\n" + \
+        f"Target length: the Short about {t['short']} s, the long video about {t['long']} s."
+    told = context.strip()
+    prompt = PROMPT.format(context=(f"What the family says about this video (true facts, use them):\n{told}\n" if told else
+                                    "The family wrote nothing about this video: say only what the pictures clearly show.\n")
+                           + about + "\n", library=lib,
                            sheet_hint="(sheet.jpg)", clips="\n".join(lines))
+    if task:  # another task than the first edit (a change asked in the chat): the same facts and pictures
+        prompt = prompt[:prompt.index("Make a first edit.")] + task
     (req_dir / "prompt.txt").write_text(prompt, encoding="utf-8")
     return prompt
+
+
+REVISE = """The family is changing this video by talking with you. The video now:
+{edit}
+
+The conversation so far:
+{chat}
+
+Their new message:
+{message}
+
+Change the video as they ask, keeping the rules: lines are warm, simple spoken Tamil, about 1.5 Tamil words per
+second of their piece, with a plain English "line_en"; never invent facts (use what they told you and what the
+pictures show); never write square brackets or blanks in a line; "short" only from portrait clips, "long" only
+from landscape clips; times within each clip. If they only ask a question, answer it and change nothing.
+
+Answer with exactly this JSON shape, putting in "edit" only what changes (a part you give is replaced whole):
+{{"reply": "a short answer to them, in the language they wrote in (Tamil or English): what you changed, or why not",
+ "edit": {{"short": {{"segments": [{{"src": "...", "in": 0, "out": 0, "line": "...", "line_en": "..."}}]}},
+          "long": {{"segments": [...]}}, "title": {{"ta": "...", "en": "..."}},
+          "description": {{"merryfarms": "...", "nivajoynithin": "..."}}, "tags": ["..."]}}}}
+"""
+
+
+def revise_task(edit: dict, chat: list[dict], message: str) -> str:
+    """The chat task: the video as it is (pieces with their lines, titles, descriptions), what was said, the ask."""
+    now = {k: edit[k] for k in ("title", "description", "tags") if edit.get(k)}
+    for kind in ("short", "long"):
+        segs = (edit.get(kind) or {}).get("segments") or []
+        if segs:
+            now[kind] = {"segments": [{k: s.get(k) for k in ("src", "in", "out", "line", "line_en") if s.get(k) is not None}
+                                      for s in segs]}
+    said = "\n".join(f"{'Family' if m.get('role') == 'you' else 'You (Claude)'}: {m.get('text', '')}" for m in chat[-12:]) or "(nothing yet)"
+    return REVISE.format(edit=json.dumps(now, ensure_ascii=False, indent=1), chat=said, message=message.strip())
+
+
+def parse_revision(text: str, known_srcs: set[str], durations: dict[str, float]) -> tuple[str, dict]:
+    """(reply, the changed parts) from Claude's answer to a chat message; pieces checked against the real clips."""
+    m = re.search(r"\{.*\}", text, re.S)
+    if not m:
+        return text.strip()[:2000], {}
+    d = json.loads(m.group(0))
+    reply = str(d.get("reply") or "").strip()
+    edit = d.get("edit") if isinstance(d.get("edit"), dict) else {}
+    out = {}
+    for kind in ("long", "short"):
+        if kind not in edit:
+            continue
+        good = []
+        for seg in ((edit.get(kind) or {}).get("segments") or []):
+            if seg.get("src") not in known_srcs:
+                continue
+            dur = durations[seg["src"]]
+            a, b = max(0.0, float(seg.get("in", 0))), min(dur, float(seg.get("out", dur)))
+            if b - a >= 1:
+                line = re.sub(r"\s*\[[^\]]*\]\s*", " ", str(seg.get("line", ""))).strip()  # never a blank to speak
+                good.append({"src": seg["src"], "in": round(a, 2), "out": round(b, 2), "line": line,
+                             **({"line_en": str(seg["line_en"]).strip()} if str(seg.get("line_en") or "").strip() else {})})
+        if good:
+            out[kind] = {"segments": good}
+    if isinstance(edit.get("title"), dict):
+        out["title"] = {k: str(v).strip() for k, v in edit["title"].items() if k in ("ta", "en") and str(v).strip()}
+    if isinstance(edit.get("description"), dict):
+        out["description"] = {k: str(v) for k, v in edit["description"].items()}
+    if isinstance(edit.get("tags"), list):
+        out["tags"] = [str(x) for x in edit["tags"]][:30]
+    return reply or "Done.", out
 
 
 def run_automatic(req_dir: Path, prompt: str, model: str, system: str | None = None, tools: str = "Read",
@@ -160,7 +270,7 @@ def parse_answer(text: str, known_srcs: set[str], durations: dict[str, float], l
             b = min(dur, float(seg.get("out", dur)))
             if b - a >= 1:
                 good.append({"src": seg["src"], "in": round(a, 2), "out": round(b, 2),
-                             "line": str(seg.get("line", "")).strip(),
+                             "line": re.sub(r"\s*\[[^\]]*\]\s*", " ", str(seg.get("line", ""))).strip(),  # never a blank to speak
                              **({"line_en": str(seg["line_en"]).strip()} if str(seg.get("line_en") or "").strip() else {})})
         if good:
             s[kind] = {"segments": good}
