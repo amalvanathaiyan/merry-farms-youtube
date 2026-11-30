@@ -1470,4 +1470,11 @@ export const TA: Record<string, string> = {
   "Your clips folder and added videos": "உங்கள் கிளிப்புகள் ஃபோல்டர், சேர்த்த வீடியோக்கள்",
   "No clips yet. Add them on the Clips page: Add clips.": "இன்னும் கிளிப்புகள் இல்லை. கிளிப் பக்கத்தில் சேருங்கள்: கிளிப்புகளைச் சேர்.",
   "The clips (your Google account, free 15 GB)": "கிளிப்புகள் (உங்கள் Google கணக்கு, இலவச 15 GB)",
+  "Open the Google Drive app on your phone.": "உங்கள் போனில் Google Drive செயலியைத் திறங்கள்.",
+  "Open the folder {folder} (in My Drive).": "{folder} ஃபோல்டரைத் திறங்கள் (My Drive-இல்).",
+  "Tap + → Upload and choose the videos from your camera or gallery.": "+ → Upload தட்டி, கேமரா அல்லது கேலரியிலிருந்து வீடியோக்களைத் தேர்ந்தெடுங்கள்.",
+  "Your laptop's Google Drive brings them in and the laptop adds them to the clips by itself. Use the same Google account as on the laptop (set up in More → Laptops).": "உங்கள் லேப்டாப்பின் Google Drive அவற்றைக் கொண்டு வரும்; லேப்டாப் தானாகவே கிளிப்புகளில் சேர்க்கும். லேப்டாப்பில் உள்ள அதே Google கணக்கைப் பயன்படுத்துங்கள் (மேலும் → லேப்டாப்புகளில் அமைத்தது).",
+  "Google Drive (if you use it): the Google Drive app on your phone → My Drive → {folder} → + → Upload. Use the same Google account as your laptop's Google Drive.": "Google Drive (பயன்படுத்தினால்): போனில் Google Drive செயலி → My Drive → {folder} → + → Upload. லேப்டாப்பின் Google Drive பயன்படுத்தும் அதே Google கணக்கைப் பயன்படுத்துங்கள்.",
+  "The drafts are the big files. Details, edits, pictures and the editor's small clip copies go through Supabase, so you can edit on any phone.": "வரைவுகளே பெரிய கோப்புகள். விவரங்கள், திருத்தங்கள், படங்கள், எடிட்டரின் சிறிய கிளிப் நகல்கள் Supabase வழியாகச் செல்லும்; அதனால் எந்தப் போனிலும் திருத்தலாம்.",
+  "Small copies for phones: drafts at 360p (about a seventh of the size), and the editor's clip copies": "போன்களுக்குச் சிறிய நகல்கள்: 360p வரைவுகள் (ஏறக்குறைய ஏழில் ஒரு பங்கு அளவு), எடிட்டரின் கிளிப் நகல்கள்",
 }

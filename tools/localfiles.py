@@ -27,6 +27,13 @@ from link import Link
 
 PORT = 7801
 BIG = re.compile(r"(^|/)(proxies/.+|episodes/[^/]+/out/[^/]+\.mp4)$")
+PROXY = re.compile(r"(^|/)proxies/.+$")  # the editor's small clip copies: online too while phones get copies
+
+
+def kept_here(name: str, phone_copies: bool) -> bool:
+    """Whether a file stays on the laptop only: a draft always; a clip copy only when phones get no copies (they are
+    already small, 360p, and a phone needs them to edit)."""
+    return bool(BIG.search(name)) and not (phone_copies and PROXY.search(name))
 
 
 class LaptopFirst(Link):
@@ -58,7 +65,7 @@ class LaptopFirst(Link):
         return self.base.jobs()
 
     def put_file(self, local, name):
-        if not BIG.search(name):
+        if not kept_here(name, self.phone_copies):
             return self.base.put_file(local, name)
         kept = self.served / self._full(name)
         kept.parent.mkdir(parents=True, exist_ok=True)

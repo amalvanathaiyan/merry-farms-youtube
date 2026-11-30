@@ -123,7 +123,7 @@ export default function LaptopsPage() {
         <h2 className="flex items-center gap-2 text-lg font-bold"><HardDrive className="size-5 text-brand" aria-hidden /> <T>{"Where to put your videos"}</T></h2>
         <ul className="list-disc space-y-1.5 pl-5">
           <li><T>{"From your phone or any computer: in this app, Clips → Add clips → From this phone or laptop. Any size, no Google account needed."}</T></li>
-          <li>{t("Google Drive (if you use it): the folder {folder} in My Drive, from the Drive app on your phone or the app's Upload to my Google Drive. Use the same Google account as your laptop's Google Drive.", { folder })}</li>
+          <li>{t("Google Drive (if you use it): the Google Drive app on your phone → My Drive → {folder} → + → Upload. Use the same Google account as your laptop's Google Drive.", { folder })}</li>
           <li><T>{"On the laptop: drop them in Videos\\Merry Frames Inbox; they are filed by the day they were filmed."}</T></li>
         </ul>
         <p className="text-muted"><T>{"Claude (optional): Claude Code on the laptop, signed in once with your own Claude subscription. See More → Claude."}</T></p>

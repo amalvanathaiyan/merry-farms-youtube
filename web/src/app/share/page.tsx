@@ -115,7 +115,7 @@ export default function SharePage() {
             <div className="flex flex-col gap-2">
               <button type="button" disabled={running} onClick={throughApp} className="flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-brand font-bold text-white disabled:opacity-50">
                 <Send className="size-5" aria-hidden /> <T>{"Send to my studio"}</T></button>
-              {CLIENT_ID && (
+              {CLIENT_ID && full && (
                 <button type="button" disabled={running} onClick={toDrive} className="flex min-h-12 items-center justify-center gap-2 rounded-2xl border-2 border-line bg-white font-semibold disabled:opacity-50">
                   <CloudUpload className="size-5" aria-hidden /> {t("Upload to my Google Drive ({folder})", { folder })}</button>
               )}

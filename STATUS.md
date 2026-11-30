@@ -222,6 +222,15 @@ studio's own Google Drive (optional), adding from the device works for everyone.
 - **Worker 3.16:** a studio's own laptop finds the clips folder by the studio's name in any `X:\My Drive`, else
   `Videos\<name>` (or `--clips-dir`); marks `t/<id>/own-laptop.json`, and portal laptops then stop serving that studio
   (`tenants.served`). The Laptops page shows where each laptop's clips are.
+- **Simpler still (30 Nov, worker 3.17):** outside studios get **no in-app Google sign-in**: the Drive card on Add
+  clips (and the Share page) shows the Google Drive app steps instead (phone → My Drive → clips folder → + → Upload;
+  their laptop's Google Drive for desktop syncs it), so nothing per studio in Google Cloud (no drive.file, no test
+  users). Merry Farms keeps "Upload to my Google Drive". **Big files on the studio's laptop by default** for outside
+  studios (Settings → Where big files are kept; tenant #1 stays online unless chosen): drafts stay on the laptop with a
+  360p copy online; the editor's clip copies (already 360p) now always go online while phone copies are on, so
+  editing on a phone keeps working (before, laptop mode kept them on the laptop only).
+- **Editing:** always in the app, on any phone or browser; the studio's laptop only makes things (drafts, voices,
+  final video, upload) and work waits until it is on.
 - **Not done yet:** the worker does not update itself (run the setup file again); a pairing code instead of the
   password; Mac laptops; YouTube publishing from a studio's own laptop still needs the Google client file there and
   Google's review of the app (and the shared 10,000 units/day YouTube allowance, about 6 uploads a day in total).

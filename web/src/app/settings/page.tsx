@@ -14,6 +14,7 @@ import { clearKept, keptBytes } from "@/lib/file-access"
 import { useGoogleClient } from "@/lib/google-client"
 import { T, useT } from "@/lib/i18n"
 import { newJob } from "@/lib/link"
+import { TENANT1 } from "@/lib/tenant"
 import { VOICES, type Settings } from "@/lib/types"
 
 export default function SettingsPage() {
@@ -29,6 +30,10 @@ export default function SettingsPage() {
   const [channels] = useChannels()
   const { portalAdmin, tenant } = useApp()
   const year = new Date().getFullYear()
+  // an outside studio keeps its drafts on its laptop unless it chose otherwise (tools/worker.py enter_tenant)
+  const defaultMode = tenant === TENANT1 ? "online" : "laptop"
+  const filesMode = s.storage?.files ?? defaultMode
+  const savedMode = saved?.storage?.files ?? defaultMode
 
   const save = async () => {
     const latest = (await link.readJson<Settings>("settings.json")) ?? {}
@@ -130,24 +135,24 @@ export default function SettingsPage() {
       </Group>
 
       <Group title={t("Where big files are kept")}>
-        <p className="text-sm text-muted"><T>{"The editor's clip copies and the drafts are the big files. Details, edits and pictures always go through Supabase."}</T></p>
+        <p className="text-sm text-muted"><T>{"The drafts are the big files. Details, edits, pictures and the editor's small clip copies go through Supabase, so you can edit on any phone."}</T></p>
         {(["online", "laptop"] as const).map((m) => (
           <label key={m} className="flex cursor-pointer items-start gap-3">
-            <input type="radio" name="files" checked={(s.storage?.files ?? "online") === m} onChange={() => set({ storage: { ...s.storage, files: m } })} className="mt-1 size-5 shrink-0" />
+            <input type="radio" name="files" checked={filesMode === m} onChange={() => set({ storage: { ...s.storage, files: m } })} className="mt-1 size-5 shrink-0" />
             <span><b>{t(m === "online" ? "Online (Supabase)" : "On this studio's laptop")}</b><br />
               <span className="text-sm text-muted">{t(m === "online"
                 ? "Every phone and laptop can watch everything. Uses Supabase's free space (1 GB) and downloads."
                 : "Big files stay on the laptop that makes the videos and play there straight from it. Saves most of Supabase's space.")}</span></span>
           </label>
         ))}
-        {s.storage?.files === "laptop" && (
+        {filesMode === "laptop" && (
           <>
-            <Check label={t("Small copies of drafts for phones (360p, about a seventh of the size)")} checked={s.storage?.phone_copies !== false}
+            <Check label={t("Small copies for phones: drafts at 360p (about a seventh of the size), and the editor's clip copies")} checked={s.storage?.phone_copies !== false}
               onChange={(v) => set({ storage: { ...s.storage, phone_copies: v } })} />
-            <button type="button" disabled={!!draft || saved?.storage?.files !== "laptop"}
+            <button type="button" disabled={!!draft || savedMode !== "laptop"}
               onClick={async () => { await newJob(link, "_app", "move_files"); toast(t("A laptop moves the big files already in Supabase; this can take a while"), "info") }}
               className="min-h-10 rounded-xl border-2 border-line bg-white px-3 font-semibold disabled:opacity-40"><T>{"Move existing big files to the laptop now"}</T></button>
-            {(draft || saved?.storage?.files !== "laptop") && <p className="text-xs text-muted"><T>{"Save the settings first."}</T></p>}
+            {(draft || savedMode !== "laptop") && <p className="text-xs text-muted"><T>{"Save the settings first."}</T></p>}
           </>
         )}
         <KeptOnDevice />

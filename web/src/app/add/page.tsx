@@ -1,7 +1,8 @@
 "use client"
 /* Add clips: every way to bring videos in, on one page. First, for every studio: straight from this phone or laptop
- * through the app (any size, no Google account needed). Then, for studios that use it: into the studio's own Google
- * Drive (its clips folder, lib/clips-folder.ts), which its laptop's Google Drive for desktop syncs. Last: a laptop's
+ * through the app (any size, no Google account needed). Then, for studios that use it: the studio's own Google Drive
+ * (its clips folder, lib/clips-folder.ts), filled from the Google Drive app and synced by its laptop's Google Drive for
+ * desktop, so the app needs no Google sign-in (tenant #1 also uploads into its Drive from here). Last: a laptop's
  * Inbox folder. */
 import { CheckCircle2, CloudUpload, FolderOpen, Laptop, Smartphone } from "lucide-react"
 import Link from "next/link"
@@ -96,10 +97,20 @@ export default function AddClipsPage() {
 
       <section className="flex flex-col gap-3 rounded-2xl border-2 border-line bg-white p-4">
         <h2 className="flex items-center gap-2 font-bold"><CloudUpload className="size-5 text-brand" aria-hidden /> <T>{"Google Drive (if you use it)"}</T></h2>
-        <p className="text-sm text-muted">
+        {!full && (
+          <>
+            <ol className="list-decimal space-y-1 pl-5 text-sm">
+              <li><T>{"Open the Google Drive app on your phone."}</T></li>
+              <li>{t("Open the folder {folder} (in My Drive).", { folder })}</li>
+              <li><T>{"Tap + → Upload and choose the videos from your camera or gallery."}</T></li>
+            </ol>
+            <p className="text-xs text-muted"><T>{"Your laptop's Google Drive brings them in and the laptop adds them to the clips by itself. Use the same Google account as on the laptop (set up in More → Laptops)."}</T></p>
+          </>
+        )}
+        {full && <p className="text-sm text-muted">
           {t("Into the folder {folder} in your own Google Drive, in the folder of the day each video was filmed. Your laptop's Google Drive must be signed in to the same Google account.", { folder })}
-        </p>
-        {CLIENT_ID ? (
+        </p>}
+        {!full ? null : CLIENT_ID ? (
           <>
             <input ref={input} type="file" accept="video/*,image/jpeg,image/png,image/webp" multiple hidden onChange={(e) => { if (e.target.files?.length) choose(e.target.files); e.target.value = "" }} />
             <button type="button" disabled={running} onClick={() => input.current?.click()}

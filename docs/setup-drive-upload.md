@@ -1,5 +1,9 @@
 # Uploading to Google Drive from the app (once, free)
 
+**Merry Farms only.** Outside studios do not sign in to Google in the app (since 30 Nov 2026): they add clips from the
+device through the app, or with the Google Drive app on the phone into their clips folder, which their laptop's Google
+Drive for desktop syncs. So nothing here is needed per studio: no extra permission, no test users.
+
 The **Add clips** page sends videos straight from a phone or laptop into `Merry-Farms-Clips/<YYYYMMDD>/` in Google
 Drive: any size, original quality, nothing through Supabase. The app needs a Google sign-in client for that.
 Use the same Google Cloud project as YouTube (`docs/setup-youtube.md`); it costs nothing.
@@ -7,11 +11,8 @@ Use the same Google Cloud project as YouTube (`docs/setup-youtube.md`); it costs
 1. https://console.cloud.google.com → choose the project → **APIs & Services → Library** → **Google Drive API** →
    **Enable**.
 2. **Google Auth Platform → Data access → Add or remove scopes** → add
-   `https://www.googleapis.com/auth/drive` (Merry Farms only: it lets the app find the hand-made Merry-Farms-Clips
-   folder) **and** `https://www.googleapis.com/auth/drive.file` (every other studio: only the files the app makes, in
-   the studio's own Drive; not a restricted permission) → Save.
-3. **Audience**: while the app is in *Testing*, add every Google account that will upload (also each outside
-   studio's own Google account) (for example the Merry
+   `https://www.googleapis.com/auth/drive` → Save. (It lets the app find the hand-made Merry-Farms-Clips folder.)
+3. **Audience**: while the app is in *Testing*, add every Google account that will upload (for example the Merry
    Farms account) under **Test users**. Google shows a "Google hasn't verified this app" screen the first time:
    choose **Continue**. Nothing has to be verified for a family app with test users.
 4. **Clients → Create client** → type **Web application**, name `Merry Frames Studio`.

@@ -59,7 +59,7 @@ from analyse import analyse
 from common import ROOT, ffmpeg
 from link import Link, now, open_link
 
-VERSION = "3.16"
+VERSION = "3.17"
 HOME = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "MerryFarmsWorker"
 CONFIG = HOME / "config.json"
 HEARTBEAT = 20
@@ -2043,7 +2043,7 @@ def do_move_files(link: Link, job: dict, cfg: dict, progress) -> str:
     if not isinstance(link, localfiles.LaptopFirst):
         raise RuntimeError("first choose Settings → Where big files are kept → On this studio's laptop (Supabase link only)")
     moved, freed = 0, 0
-    names = [n for n in link.list("") if localfiles.BIG.search(n)]
+    names = [n for n in link.list("") if localfiles.kept_here(n, link.phone_copies)]
     for name in names:
         note = link.read_json(name) or {}
         if not note.get("file") or note.get("local"):
@@ -2421,7 +2421,10 @@ def enter_tenant(base: Link, tenant: str) -> Link:
     else:
         os.environ.pop("MF_CLIPS_NAME", None)
         os.environ.pop("MF_OWN_LAPTOP", None)
-    if files.get("files") == "laptop" and hasattr(base, "_rows"):  # only when the shared link is Supabase
+    # an outside studio keeps its drafts on the laptop unless it chose otherwise (the free Supabase space is shared by
+    # every studio); tenant #1 keeps them online unless it chose the laptop
+    mode = files.get("files") or ("online" if tenant == tenants.TENANT1 else "laptop")
+    if mode == "laptop" and hasattr(base, "_rows"):  # only when the shared link is Supabase
         import localfiles
         from common import FFMPEG
         return localfiles.LaptopFirst(view, BASE_HOME / "served", CONFIG_NAME[0], files.get("phone_copies", True), FFMPEG)
