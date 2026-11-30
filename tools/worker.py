@@ -59,7 +59,7 @@ from analyse import analyse
 from common import ROOT, ffmpeg
 from link import Link, now, open_link
 
-VERSION = "3.15"
+VERSION = "3.16"
 HOME = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "MerryFarmsWorker"
 CONFIG = HOME / "config.json"
 HEARTBEAT = 20
@@ -133,7 +133,10 @@ def running() -> bool:
 def load_config() -> dict:
     if not CONFIG.exists():
         sys.exit(f"Not set up on this laptop yet: run  tools/worker.py setup")
-    return json.loads(CONFIG.read_text(encoding="utf-8"))
+    cfg = json.loads(CONFIG.read_text(encoding="utf-8"))
+    if cfg.get("clips_dir"):  # a clips folder chosen on this laptop at setup (else found by name, tools/clips.py)
+        os.environ["MF_CLIPS_DIR"] = cfg["clips_dir"]
+    return cfg
 
 
 # ── Jobs ─────────────────────────────────────────────────────────────────────
@@ -2063,7 +2066,7 @@ def make_backup(base: Link) -> str:
     import backup
     folders = [BASE_HOME / "backups"]
     lib = clips._library()
-    if lib is not None and lib != clips.LOCAL_LIBRARY:
+    if clips.in_drive(lib):
         folders.append(lib.parent / "Merry-Frames-Backups")
     info = backup.make(base, folders, BASE_HOME)
     for f in folders:
@@ -2406,9 +2409,18 @@ def enter_tenant(base: Link, tenant: str) -> Link:
     youtube.TOKENS = HOME / "youtube"  # this studio's own YouTube logins: never another studio's channels
     view = tenants.PrefixLink(base, tenant)
     try:
-        files = ((view.read_json("settings.json", {}) or {}).get("storage") or {})
+        settings = view.read_json("settings.json", {}) or {}
     except Exception:
-        files = {}
+        settings = {}
+    files = settings.get("storage") or {}
+    # a studio's own laptop looks for the studio's own clips folder (Settings → Clips folder); a portal laptop keeps
+    # the shared Merry-Farms-Clips library (another studio's clips in _tenants/<id> inside it)
+    if own_laptop and tenant != tenants.TENANT1:
+        os.environ["MF_CLIPS_NAME"] = clips.clean_folder((settings.get("clips") or {}).get("folder", "")) or clips.OWN_DEFAULT
+        os.environ["MF_OWN_LAPTOP"] = "1"
+    else:
+        os.environ.pop("MF_CLIPS_NAME", None)
+        os.environ.pop("MF_OWN_LAPTOP", None)
     if files.get("files") == "laptop" and hasattr(base, "_rows"):  # only when the shared link is Supabase
         import localfiles
         from common import FFMPEG
@@ -2456,7 +2468,8 @@ class Worker:
                              job=j["id"] if j and j.get("_tenant") == t else None, version=VERSION,
                              computer=platform.node(), claude=shutil.which("claude") is not None,
                              clips_folder=str(clips.clips_dir_for("" if t == CONFIG_TENANT[0] else t) or ""), inbox=str(clips.INBOX),
-                             shared_library=clips._library() != clips.LOCAL_LIBRARY, youtube=yt_of.get(t, []),
+                             shared_library=clips.in_drive(clips._library()), clips_name=clips.folder_name(),
+                             own_laptop=bool(CONFIG_TENANT[0]), youtube=yt_of.get(t, []),
                              youtube_client=has_client, google_client_id=client.get("client_id", ""),
                              google_client_kind=client.get("kind", ""),
                              tenants=self.tenants if t == tenants.TENANT1 else [t],
@@ -2537,6 +2550,13 @@ class Worker:
 
     def daily_backup(self) -> None:
         """One backup a day (whichever portal laptop is on first that day)."""
+        if getattr(self, "shared_client_on", "") != now()[:10]:
+            try:  # once a day: every studio may sign in to Google in the app, also one with only its own laptop
+                import tenants
+                log(tenants.share_google_client(self.base))
+                self.shared_client_on = now()[:10]
+            except Exception as e:
+                log("sharing the Google client id failed:", e)
         try:
             last = (self.base.read_json("backups.json", {}) or {}).get("last", "")
             if last[:10] != now()[:10]:
@@ -2572,6 +2592,12 @@ class Worker:
                 return
             (HOME / "worker.pid").write_text(str(os.getpid()))
         log(f"worker {VERSION} on '{self.name}', link: {self.cfg['link']}")
+        if CONFIG_TENANT[0] and CONFIG_TENANT[0] != "merryframes":
+            try:  # this studio's work is made here now: the portal's laptops leave it alone (tools/tenants.py served)
+                import tenants
+                tenants.PrefixLink(self.base, CONFIG_TENANT[0]).write_json(tenants.OWN_LAPTOP, {"laptop": self.name, "since": now()})
+            except Exception as e:
+                log("could not mark this studio's own laptop:", e)
         if forever:
             import localfiles
             self.files_key = localfiles.key(BASE_HOME)
@@ -2648,6 +2674,7 @@ def main() -> None:
     s.add_argument("--email", help="Supabase: the laptops' user (default merryfarms4u+worker@gmail.com)")
     s.add_argument("--tenant", help="a studio's own laptop: works only for this studio (its id, e.g. ravi-village-kitchen)")
     s.add_argument("--family-id", help="with --tenant: sign in with this Family ID instead of an email")
+    s.add_argument("--clips-dir", help="a studio's own laptop: the clips folder (default: found by its name in Google Drive, else Videos/<name>)")
     sub.add_parser("run")
     sub.add_parser("once")
     j = sub.add_parser("job")
@@ -2679,7 +2706,8 @@ def main() -> None:
             sys.exit(f"Could not sign in to Supabase as {email}: {e}")
         HOME.mkdir(parents=True, exist_ok=True)
         cfg = {"name": a.name, "link": "supabase", "supabase_url": DEFAULT_URL, "supabase_key": DEFAULT_KEY,
-               "email": email, "password": protect(password), **({"tenant": a.tenant} if a.tenant else {})}
+               "email": email, "password": protect(password), **({"tenant": a.tenant} if a.tenant else {}),
+               **({"clips_dir": a.clips_dir} if a.clips_dir else {})}
         CONFIG.write_text(json.dumps(cfg, indent=1), encoding="utf-8")
         print(f"set up as '{a.name}' on Supabase ({email}); the password is stored encrypted for this Windows user")
         print(f"settings: {CONFIG}")

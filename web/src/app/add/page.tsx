@@ -1,12 +1,17 @@
 "use client"
-/* Add clips: every way to bring videos in, on one page. Google Drive first (straight from this device, any size, the
- * usual place every laptop reads); then through the app (up to 50 MB), and a laptop's Inbox folder. */
-import { CheckCircle2, CloudUpload, FolderOpen, Laptop } from "lucide-react"
+/* Add clips: every way to bring videos in, on one page. First, for every studio: straight from this phone or laptop
+ * through the app (any size, no Google account needed). Then, for studios that use it: into the studio's own Google
+ * Drive (its clips folder, lib/clips-folder.ts), which its laptop's Google Drive for desktop syncs. Last: a laptop's
+ * Inbox folder. */
+import { CheckCircle2, CloudUpload, FolderOpen, Laptop, Smartphone } from "lucide-react"
+import Link from "next/link"
 import { useRef, useState } from "react"
 import { AddVideos } from "@/components/add-videos"
 import { SectionHeader } from "@/components/section-header"
+import { laptopOn, useLaptops } from "@/components/shell"
 import { useToast } from "@/components/toast"
 import { useLink } from "@/lib/app-context"
+import { useClipsFolder } from "@/lib/clips-folder"
 import { dayFromName, signIn, signedIn, uploadToDrive, ymd } from "@/lib/drive-upload"
 import { useGoogleClient } from "@/lib/google-client"
 import { T, useT } from "@/lib/i18n"
@@ -19,20 +24,22 @@ const dayLabel = (d: string) => `${d.slice(6, 8)}-${d.slice(4, 6)}-${d.slice(0, 
 
 export default function AddClipsPage() {
   const { id: CLIENT_ID } = useGoogleClient()
+  const { folder, full } = useClipsFolder()
+  const laptops = useLaptops()
   const link = useLink()
   const toast = useToast()
   const { t } = useT()
   const input = useRef<HTMLInputElement>(null)
   const [items, setItems] = useState<Item[]>([])
   const [running, setRunning] = useState(false)
-  const [account, setAccount] = useState(signedIn())
+  const [account, setAccount] = useState(signedIn(full))
 
   const patch = (i: number, p: Partial<Item>) => setItems((all) => all.map((x, j) => (j === i ? { ...x, ...p } : x)))
 
   const sendAll = async (list: Item[]) => {
     setRunning(true)
     try {
-      if (!signedIn()) await signIn()
+      if (!signedIn(full)) await signIn(full)
       setAccount(true)
     } catch (e) {
       toast(`${t("Google sign-in did not finish")}: ${(e as Error).message}`, "problem")
@@ -44,7 +51,7 @@ export default function AddClipsPage() {
       if (list[i].state === "done") continue
       patch(i, { state: "sending", progress: 0 })
       try {
-        await uploadToDrive(list[i].file, list[i].day, (p) => patch(i, { progress: p }))
+        await uploadToDrive(list[i].file, list[i].day, (p) => patch(i, { progress: p }), folder, full)
         patch(i, { state: "done", progress: 1 })
         done++
       } catch (e) {
@@ -64,28 +71,49 @@ export default function AddClipsPage() {
     sendAll(list)
   }
 
+  const anyOn = laptops.some(laptopOn)
+
   return (
     <>
       <SectionHeader section="add" back={{ href: "/drive", label: "Clips" }} />
 
+      {!anyOn && (
+        <p className="rounded-2xl bg-amber-50 p-3 text-sm text-amber-900">
+          {laptops.length
+            ? <T>{"Your laptop is off: videos you add wait safely and are added to the clips once it is on."}</T>
+            : <><T>{"No laptop is set up for your studio yet. Videos you add wait safely; set up your laptop to make videos from them."}</T>{" "}
+              <Link href="/laptops" className="font-semibold underline"><T>{"Set up a laptop"}</T></Link></>}
+        </p>
+      )}
+
       <section className="flex flex-col gap-3 rounded-2xl border-2 border-brand bg-white p-4">
-        <h2 className="flex items-center gap-2 text-lg font-bold"><CloudUpload className="size-6 text-brand" aria-hidden /> <T>{"Upload to Google Drive"}</T></h2>
-        <p className="text-sm text-muted"><T>{"Straight from this phone or laptop into Merry-Farms-Clips, in the folder of the day each video was filmed. Any size; the original quality is kept."}</T></p>
+        <h2 className="flex items-center gap-2 text-lg font-bold"><Smartphone className="size-6 text-brand" aria-hidden /> <T>{"From this phone or laptop"}</T></h2>
+        <p className="text-sm text-muted"><T>{"Choose videos or photos on this device. No Google account needed; the original quality is kept, and each goes into the day it was filmed."}</T></p>
+        <AddVideos primary />
+      </section>
+
+      <p className="rounded-2xl bg-brand-soft p-3 text-sm"><T>{"Quickest on a phone with the app installed: in the gallery choose videos or photos, tap Share → Merry Frames Studio."}</T></p>
+
+      <section className="flex flex-col gap-3 rounded-2xl border-2 border-line bg-white p-4">
+        <h2 className="flex items-center gap-2 font-bold"><CloudUpload className="size-5 text-brand" aria-hidden /> <T>{"Google Drive (if you use it)"}</T></h2>
+        <p className="text-sm text-muted">
+          {t("Into the folder {folder} in your own Google Drive, in the folder of the day each video was filmed. Your laptop's Google Drive must be signed in to the same Google account.", { folder })}
+        </p>
         {CLIENT_ID ? (
           <>
             <input ref={input} type="file" accept="video/*,image/jpeg,image/png,image/webp" multiple hidden onChange={(e) => { if (e.target.files?.length) choose(e.target.files); e.target.value = "" }} />
             <button type="button" disabled={running} onClick={() => input.current?.click()}
-              className="flex min-h-14 items-center justify-center gap-2 rounded-2xl bg-brand px-4 text-lg font-bold text-white disabled:opacity-60">
-              <CloudUpload className="size-6" aria-hidden /> {running ? t("Uploading…") : t("Choose videos or photos")}
+              className="flex min-h-12 items-center justify-center gap-2 rounded-2xl border-2 border-line bg-white px-4 font-semibold disabled:opacity-60">
+              <CloudUpload className="size-5" aria-hidden /> {running ? t("Uploading…") : t("Upload to my Google Drive")}
             </button>
             <p className="text-xs text-muted">
-              {account ? <T>{"Signed in to Google for this visit."}</T> : <T>{"The first time, Google asks which account: choose the Merry Farms account."}</T>}
+              {account ? <T>{"Signed in to Google for this visit."}</T> : <T>{"The first time, Google asks which account: choose the one your laptop's Google Drive uses. The app sees only the files it puts there."}</T>}
               {" "}<T>{"Keep this page open until every video shows ✓."}</T>
             </p>
           </>
         ) : (
           <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">
-            <T>{"Not switched on yet: the owner adds a free Google sign-in for the app once (docs/setup-drive-upload.md). Until then, use the Google Drive app or the ways below."}</T>
+            <T>{"Not available yet. Use From this phone or laptop above."}</T>
           </p>
         )}
         {items.length > 0 && (
@@ -117,16 +145,11 @@ export default function AddClipsPage() {
         )}
       </section>
 
-      <p className="rounded-2xl bg-brand-soft p-3 text-sm"><T>{"Quickest on a phone with the app installed: in the gallery choose videos or photos, tap Share → Merry Frames Studio."}</T></p>
-
-      <section className="flex flex-col gap-2 rounded-2xl border-2 border-line bg-white p-4">
-        <h2 className="flex items-center gap-2 font-bold"><FolderOpen className="size-5 text-brand" aria-hidden /> <T>{"Through the app (small videos)"}</T></h2>
-        <AddVideos />
-      </section>
-
       <section className="flex flex-col gap-1 rounded-2xl border-2 border-line bg-white p-4 text-sm">
-        <h2 className="flex items-center gap-2 font-bold"><Laptop className="size-5 text-brand" aria-hidden /> <T>{"Videos already on a laptop"}</T></h2>
-        <p><T>{"Drop them in the folder Videos\\Merry Frames Inbox on a laptop that runs the worker; they move into the clips by themselves."}</T></p>
+        <h2 className="flex items-center gap-2 font-bold"><Laptop className="size-5 text-brand" aria-hidden /> <T>{"Videos already on your laptop"}</T></h2>
+        <p><T>{"Drop them in the folder Videos\\Merry Frames Inbox on your laptop; they move into the clips by themselves."}</T></p>
+        <p className="flex items-center gap-1 text-muted"><FolderOpen className="size-4" aria-hidden />
+          <Link href="/laptops" className="underline"><T>{"Where to put videos, and setting up a laptop"}</T></Link></p>
       </section>
     </>
   )

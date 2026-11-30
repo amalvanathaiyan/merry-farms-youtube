@@ -97,7 +97,7 @@ function NewVideo() {
           ))}
           {!days.length && (
             <p className="rounded-2xl border border-dashed border-line p-6 text-center text-muted">
-              No clips yet. Add them on the Clips page, or upload them to Merry-Farms-Clips in Google Drive.
+              <T>{"No clips yet. Add them on the Clips page: Add clips."}</T>
             </p>
           )}
           <BottomBar>

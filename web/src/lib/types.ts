@@ -33,6 +33,11 @@ export interface Laptop {
   version?: string
   claude?: boolean
   clips_folder?: string
+  /** the clips folder is in Google Drive for desktop (else on the laptop itself) */
+  shared_library?: boolean
+  clips_name?: string
+  /** a studio's own laptop (works only for that studio) */
+  own_laptop?: boolean
   youtube?: string[] // channels this laptop can publish to
   youtube_client?: boolean // the Google Cloud client file is on this laptop (setup step 5)
   google_client_id?: string // that client's public id (never its secret)
@@ -255,8 +260,9 @@ export interface Settings {
   review?: { words?: string[] }
   /** Captions (tools/captions.py): spoken = write down what people say in the clips; english = English captions
    * too; burn = where the subtitles are also burned into the picture. */
-  /** auto_scan: look on Drive for new clips every 5 minutes by itself (on unless switched off; off: only Check Drive) */
-  clips?: { auto_scan?: boolean }
+  /** auto_scan: look on Drive for new clips every 5 minutes by itself (on unless switched off; off: only Check Drive);
+   * folder: the clips folder's name in the studio's own Google Drive (lib/clips-folder.ts) */
+  clips?: { auto_scan?: boolean; folder?: string }
   captions?: { spoken?: boolean; english?: boolean; burn?: "both" | "shorts" | "none"; style?: "shorts" | "both" | "plain" }
   voices?: Record<string, string>
 }

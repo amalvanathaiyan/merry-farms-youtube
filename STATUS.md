@@ -2,7 +2,7 @@
 
 Read this first in a new session, with README.md. Update it in the same commit as each change.
 
-_Last updated: 17 Nov 2026_
+_Last updated: 30 Nov 2026_
 
 ## Channels
 
@@ -194,6 +194,37 @@ sending of ready videos with a time). Needs `docs/setup-youtube.md` first.
 - Worker 1.3: each studio's YouTube logins are kept in its own folder (`MerryFarmsWorker/tenants/<id>/youtube`), and
   the laptop's status tells each studio only about its own clip folder and channels.
 - **Owner:** run `2026-11-19-sign-up.sql` in Supabase; check Authentication → "Allow new users to sign up" is on.
+
+## Each studio on its own laptop and its own Drive (30 Nov 2026, worker 3.16)
+
+Found when the first outside studio signed up (29 Nov): the device upload was hidden under "small videos", Drive upload
+sent their clips into *their* Drive where no laptop looked, and the worker could only be set up from the private repo
+with the platform's worker password. Decided: **each studio's worker runs on the studio's own laptop, clips go to the
+studio's own Google Drive (optional), adding from the device works for everyone.**
+
+- **Add clips:** "From this phone or laptop" first and main for every studio (any size, pieces through Supabase,
+  `web/src/lib/send-clip.ts`; also the gallery Share page, no 50 MB limit any more); "Google Drive (if you use it)"
+  second. Warns when the studio's laptop is off or not set up.
+- **The studio's own Drive folder:** Settings → Clips → "Clips folder in your Google Drive" (`settings.json` →
+  `clips.folder`, default **Merry Frames Clips**; tenant #1 keeps Merry-Farms-Clips; `web/src/lib/clips-folder.ts`).
+  Upload to my Google Drive asks Google only for **drive.file** (files the app makes: not restricted, no paid review);
+  tenant #1 keeps full Drive access for its hand-made folder. The Google client id reaches studios without a portal
+  laptop through `t/<id>/google-client.json` (written daily by a portal laptop, `tenants.share_google_client`).
+- **One-click laptop setup:** More → Laptops → choose "Google Drive yes/no" → **Download the setup file**
+  (`Merry Frames setup.cmd`, made in the browser for this studio and login). It fetches `web/public/worker/install.ps1`,
+  which asks for the person's own app password, downloads the worker from `/api/worker/code` (signed-in only; the zip
+  `web/worker/worker.zip` is made by **`tools/pack_worker.py`: run it after every worker change, same commit**),
+  installs Google Drive for desktop with winget if chosen and waits for the sign-in, makes the clips folder (My
+  Drive\<folder>, or Videos\<folder> without Drive), then runs `tools/setup-laptop.ps1 -Tenant -Email` (Python and
+  ffmpeg only; no Git/Node on a studio laptop) and starts the worker at every sign-in. Running the file again updates.
+  Installs into `%LOCALAPPDATA%\MerryFramesStudio\app`. Windows shows "Windows protected your PC" once (no paid
+  code signing).
+- **Worker 3.16:** a studio's own laptop finds the clips folder by the studio's name in any `X:\My Drive`, else
+  `Videos\<name>` (or `--clips-dir`); marks `t/<id>/own-laptop.json`, and portal laptops then stop serving that studio
+  (`tenants.served`). The Laptops page shows where each laptop's clips are.
+- **Not done yet:** the worker does not update itself (run the setup file again); a pairing code instead of the
+  password; Mac laptops; YouTube publishing from a studio's own laptop still needs the Google client file there and
+  Google's review of the app (and the shared 10,000 units/day YouTube allowance, about 6 uploads a day in total).
 
 ## To do (decided 19 Nov 2026)
 

@@ -1,14 +1,18 @@
 "use client"
 /* The Google Cloud client's public id, for Google sign-in in the browser (Drive uploads, connecting a YouTube
  * channel). From Vercel's NEXT_PUBLIC_GOOGLE_CLIENT_ID if set; otherwise from a laptop that has the client file
- * (its heartbeat shares the id, never the secret), so no Vercel setting or redeploy is needed. */
+ * (its heartbeat shares the id, never the secret), so no Vercel setting or redeploy is needed; a studio with only
+ * its own laptop gets it from google-client.json, which the portal's laptop writes into every studio's space. */
 import { useLaptops } from "@/components/shell"
+import { useJson } from "./app-context"
 import { CLIENT_ID, setClientId } from "./drive-upload"
 
 export function useGoogleClient(): { id: string; web: boolean } {
   const laptops = useLaptops()
+  const [shared] = useJson<{ client_id?: string; kind?: string }>("google-client.json")
   const fromLaptop = laptops.find((l) => l.google_client_id && l.google_client_kind === "web")?.google_client_id ?? ""
-  const id = CLIENT_ID || fromLaptop
+  const fromPortal = shared?.kind === "web" ? shared.client_id ?? "" : ""
+  const id = CLIENT_ID || fromLaptop || fromPortal
   setClientId(id)
   return { id, web: !!id }
 }

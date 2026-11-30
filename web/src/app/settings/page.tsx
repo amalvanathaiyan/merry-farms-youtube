@@ -2,6 +2,7 @@
 /* Settings: every choice the app and the laptops use, in one place (settings.json in the link), and, read-only, how
  * this app is connected (link, Supabase, Google Drive upload, laptops). Channels, music, Claude and colours keep their
  * own pages; this page links to them. */
+import { cleanFolder, folderFor } from "@/lib/clips-folder"
 import Link from "next/link"
 import { useEffect, useState } from "react"
 import { SectionHeader } from "@/components/section-header"
@@ -26,12 +27,14 @@ export default function SettingsPage() {
   const set = (patch: Partial<Settings>) => setDraft({ ...s, ...patch })
   const laptops = useLaptops()
   const [channels] = useChannels()
-  const { portalAdmin } = useApp()
+  const { portalAdmin, tenant } = useApp()
   const year = new Date().getFullYear()
 
   const save = async () => {
     const latest = (await link.readJson<Settings>("settings.json")) ?? {}
-    await link.writeJson("settings.json", { ...latest, ...draft })
+    const next = { ...latest, ...draft }
+    if (next.clips?.folder !== undefined) next.clips = { ...next.clips, folder: cleanFolder(next.clips.folder) || undefined }
+    await link.writeJson("settings.json", next)
     await reload()
     setDraft(null)
     toast(t("Settings saved"))
@@ -45,6 +48,13 @@ export default function SettingsPage() {
         <Check label={t("Look on Drive for new clips by itself, every 5 minutes")} checked={s.clips?.auto_scan !== false}
           onChange={(v) => set({ clips: { ...s.clips, auto_scan: v } })} />
         <p className="text-sm text-muted"><T>{"Off: the laptop looks only when you press Check Drive (Clips page), or when you add clips in the app. It still waits quietly for your requests and sends videos at their upload time."}</T></p>
+        <label className="block">
+          <span className="text-sm font-semibold"><T>{"Clips folder in your Google Drive"}</T></span>
+          <input value={s.clips?.folder ?? folderFor(tenant, saved)} maxLength={60}
+            onChange={(e) => set({ clips: { ...s.clips, folder: e.target.value } })}
+            className="mt-1 w-full rounded-xl border border-line bg-white px-3 py-2" />
+          <span className="text-xs text-muted"><T>{"Under My Drive. Your laptop finds it by this name; change it only if your clips are already in another folder."}</T></span>
+        </label>
       </Group>
 
       <Group title={t("New videos")}>

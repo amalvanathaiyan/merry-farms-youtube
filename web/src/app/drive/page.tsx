@@ -52,7 +52,7 @@ export default function DrivePage() {
 
   return (
     <>
-      <SectionHeader section="drive" hint={clips?.scanned ? `${t("Google Drive (Merry-Farms-Clips) and added videos")} · ${timeAgo(clips.scanned)}` : undefined}
+      <SectionHeader section="drive" hint={clips?.scanned ? `${t("Your clips folder and added videos")} · ${timeAgo(clips.scanned)}` : undefined}
         tabs={[
           { key: "waiting", label: "Not used", icon: CircleDashed, count: count("waiting") },
           { key: "used", label: "In a video", icon: Clapperboard, count: count("used") },

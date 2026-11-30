@@ -1,14 +1,16 @@
 "use client"
-/* Uploading clips from this phone or laptop straight into Google Drive (Merry-Farms-Clips/<YYYYMMDD>/), any size,
- * in 16 MB pieces with progress. Google sign-in in the browser (Google Identity Services); the access lasts about an
+/* Uploading clips from this phone or laptop straight into the studio's own Google Drive (<clips folder>/<YYYYMMDD>/,
+ * lib/clips-folder.ts), any size, in 16 MB pieces with progress. Every studio except tenant #1 asks Google only for
+ * drive.file (the files this app makes: not a restricted permission, so no paid review and no access to anything
+ * else in the person's Drive); tenant #1 keeps full Drive access for its hand-made Merry-Farms-Clips folder. Google sign-in in the browser (Google Identity Services); the access lasts about an
  * hour and is kept in memory only. Needs NEXT_PUBLIC_GOOGLE_CLIENT_ID: a free OAuth client of type "Web application"
  * (docs/setup-drive-upload.md). Nothing goes through Supabase. */
 
 export const CLIENT_ID = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID ?? ""
 let clientId = CLIENT_ID // or the one a laptop shares (lib/google-client.ts)
 export const setClientId = (id: string) => { if (id) clientId = id }
-const SCOPE = "https://www.googleapis.com/auth/drive"
-const FOLDER = "Merry-Farms-Clips"
+const FULL = "https://www.googleapis.com/auth/drive"
+const OWN_FILES = "https://www.googleapis.com/auth/drive.file"
 const DIR = "application/vnd.google-apps.folder"
 const PIECE = 16 * 1024 * 1024 // a multiple of 256 KB, as Drive asks
 
@@ -20,6 +22,7 @@ declare global { interface Window { google?: GoogleOAuth } }
 
 let token = ""
 let expires = 0
+let tokenScope = ""
 
 function loadScript(): Promise<void> {
   if (window.google?.accounts) return Promise.resolve()
@@ -32,17 +35,19 @@ function loadScript(): Promise<void> {
   })
 }
 
-export const signedIn = () => !!token && Date.now() < expires - 60_000
+export const signedIn = (full = false) => !!token && Date.now() < expires - 60_000 && tokenScope === (full ? FULL : OWN_FILES)
 
-/** Google's sign-in window (choose the Merry Farms account the first time). */
-export async function signIn(): Promise<void> {
+/** Google's sign-in window (the studio's own Google account; the one its laptop's Google Drive uses). */
+export async function signIn(full = false): Promise<void> {
   await loadScript()
+  const scope = full ? FULL : OWN_FILES
   await new Promise<void>((ok, fail) => {
     const client = window.google!.accounts.oauth2.initTokenClient({
-      client_id: clientId, scope: SCOPE,
+      client_id: clientId, scope,
       callback: (r) => {
         if (!r.access_token) return fail(new Error(r.error ?? "not signed in"))
         token = r.access_token
+        tokenScope = scope
         expires = Date.now() + (r.expires_in ?? 3600) * 1000
         ok()
       },
@@ -67,10 +72,11 @@ async function folder(name: string, parent?: string): Promise<string> {
   return made.id
 }
 
-/** One file into Merry-Farms-Clips/<day>/, resumable; onProgress gets 0..1. Returns the Drive file id. */
-export async function uploadToDrive(file: File, day: string, onProgress: (p: number) => void): Promise<string> {
-  if (!signedIn()) await signIn()
-  const parent = await folder(day, await folder(FOLDER))
+/** One file into <top>/<day>/ in the signed-in person's Drive, resumable; onProgress gets 0..1. Returns the Drive
+ * file id. With drive.file the search sees only folders this app made, so the app makes the folder the first time. */
+export async function uploadToDrive(file: File, day: string, onProgress: (p: number) => void, top: string, full = false): Promise<string> {
+  if (!signedIn(full)) await signIn(full)
+  const parent = await folder(day, await folder(top, "root"))
   const start = await fetch("https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id", {
     method: "POST",
     headers: { authorization: `Bearer ${token}`, "content-type": "application/json; charset=UTF-8",

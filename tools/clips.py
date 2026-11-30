@@ -3,7 +3,9 @@
     resources/python/Scripts/python tools/clips.py            (prints every day's clips with their checks)
 
 Clips are referred to as `drive:<day>/<file>` (e.g. `drive:20261116/feeder_set_up_20261116.mp4`), so an edit file
-works on any laptop. `clips_dir()` finds where this laptop sees the Merry-Farms-Clips folder.
+works on any laptop. `clips_dir()` finds where this laptop sees the studio's clips folder: tenant #1's
+Merry-Farms-Clips, or on a studio's own laptop the folder named in its Settings (settings.json → clips.folder,
+default "Merry Frames Clips") under Google Drive for desktop's "My Drive", else Videos\<that name> on the laptop.
 """
 import json
 import os
@@ -20,7 +22,24 @@ PHOTO_SECONDS = 4.0
 
 def is_photo(src: str) -> bool:
     return Path(src.split("?")[0]).suffix.lower() in PHOTO
-FOLDER = "Merry-Farms-Clips"
+FOLDER = "Merry-Farms-Clips"  # tenant #1's folder, and the portal laptops' shared library
+OWN_DEFAULT = "Merry Frames Clips"  # a studio's own folder unless it names another (web/src/lib/clips-folder.ts)
+
+
+def clean_folder(name: str) -> str:
+    """The same cleaning as the app's cleanFolder: no characters Windows or Drive would not keep, at most 60."""
+    import re
+    return re.sub(r"\s+", " ", re.sub(r'[\\/:*?"<>|]+', " ", name or "")).strip()[:60]
+
+
+def folder_name() -> str:
+    """The clips folder's name for the studio being worked for (set by the worker, tools/worker.py enter_tenant)."""
+    return os.environ.get("MF_CLIPS_NAME") or FOLDER
+
+
+def in_drive(p: Path | None) -> bool:
+    """Whether a library is inside Google Drive for desktop (so other laptops and the Drive app see it)."""
+    return p is not None and "My Drive" in p.parts
 
 
 LOCAL_LIBRARY = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "MerryFarmsWorker" / "clips"
@@ -44,17 +63,23 @@ def clips_dir_for(tenant: str) -> Path | None:
 
 
 def _library() -> Path | None:
-    """The clip library: MF_CLIPS_DIR if set, else Google Drive for desktop's Merry-Farms-Clips (the default, shared
-    by every laptop), else this laptop's own library (a laptop without Drive)."""
+    """The clip library: MF_CLIPS_DIR if set (a folder chosen on this laptop), else the clips folder in Google Drive
+    for desktop's My Drive (shared by every laptop and the Drive app), else this laptop's own library: on a studio's
+    own laptop Videos\<folder name>, easy to find; on a portal laptop without Drive the hidden working library."""
     if os.environ.get("MF_CLIPS_DIR"):
         return Path(os.environ["MF_CLIPS_DIR"])
+    name = folder_name()
     for letter in string.ascii_uppercase:
-        p = Path(f"{letter}:/My Drive/{FOLDER}")
+        p = Path(f"{letter}:/My Drive/{name}")
         try:
             if p.is_dir():
                 return p
         except OSError:
             continue
+    if os.environ.get("MF_OWN_LAPTOP"):
+        own = Path.home() / "Videos" / name
+        own.mkdir(parents=True, exist_ok=True)
+        return own
     LOCAL_LIBRARY.mkdir(parents=True, exist_ok=True)
     return LOCAL_LIBRARY
 

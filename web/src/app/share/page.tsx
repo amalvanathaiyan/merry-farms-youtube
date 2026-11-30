@@ -1,22 +1,23 @@
 "use client"
 /* Shared to the app: videos and photos shared from the phone's gallery (Share → Merry Frames Studio). The service
- * worker (public/sw.js) kept them on the phone; here they go to Google Drive (any size) or through the app (up to
- * 50 MB each), each into the folder of its day. Sharing from the gallery sends the original file, full quality. */
+ * worker (public/sw.js) kept them on the phone; here they go through the app (any size, no Google account) or into
+ * the studio's own Google Drive, each into the folder of its day. Sharing from the gallery sends the original file, full quality. */
 import { CheckCircle2, CloudUpload, Send } from "lucide-react"
 import Link from "next/link"
 import { useEffect, useState } from "react"
 import { SectionHeader } from "@/components/section-header"
 import { useToast } from "@/components/toast"
 import { useLink } from "@/lib/app-context"
+import { useClipsFolder } from "@/lib/clips-folder"
 import { dayFromName, signIn, signedIn, uploadToDrive, ymd } from "@/lib/drive-upload"
 import { useGoogleClient } from "@/lib/google-client"
 import { T, useT } from "@/lib/i18n"
 import { newJob } from "@/lib/link"
+import { sendThroughApp } from "@/lib/send-clip"
 
 interface Item { file: File; day: string; progress: number; state: "waiting" | "sending" | "done" | "failed"; error?: string }
 const SHARED = "mf-shared"
 const size = (b: number) => (b > 1e9 ? `${(b / 1e9).toFixed(1)} GB` : `${Math.max(1, Math.round(b / 1e6))} MB`)
-const safe = (name: string) => name.replace(/[\\/:*?"<>|#%]+/g, "_")
 
 async function sharedFiles(): Promise<File[]> {
   if (typeof caches === "undefined") return []
@@ -35,6 +36,7 @@ async function sharedFiles(): Promise<File[]> {
 
 export default function SharePage() {
   const { id: CLIENT_ID } = useGoogleClient()
+  const { folder, full } = useClipsFolder()
   const link = useLink()
   const toast = useToast()
   const { t } = useT()
@@ -55,13 +57,13 @@ export default function SharePage() {
 
   const toDrive = async () => {
     setRunning(true)
-    try { if (!signedIn()) await signIn() } catch (e) { toast((e as Error).message, "problem"); setRunning(false); return }
+    try { if (!signedIn(full)) await signIn(full) } catch (e) { toast((e as Error).message, "problem"); setRunning(false); return }
     let done = 0
     for (let i = 0; i < (items ?? []).length; i++) {
       const it = items![i]
       if (it.state === "done") continue
       patch(i, { state: "sending", progress: 0 })
-      try { await uploadToDrive(it.file, it.day, (p) => patch(i, { progress: p })); patch(i, { state: "done", progress: 1 }); done++ }
+      try { await uploadToDrive(it.file, it.day, (p) => patch(i, { progress: p }), folder, full); patch(i, { state: "done", progress: 1 }); done++ }
       catch (e) { patch(i, { state: "failed", error: (e as Error).message }) }
     }
     await finish(done)
@@ -72,9 +74,8 @@ export default function SharePage() {
     for (let i = 0; i < (items ?? []).length; i++) {
       const it = items![i]
       if (it.state === "done") continue
-      if (link.maxFile && it.file.size > link.maxFile) { patch(i, { state: "failed", error: t("Over 50 MB: use Upload to Google Drive") }); continue }
-      patch(i, { state: "sending" })
-      try { await link.writeFile(`incoming/${it.day}/${safe(it.file.name)}`, it.file); patch(i, { state: "done", progress: 1 }); done++ }
+      patch(i, { state: "sending", progress: 0 })
+      try { await sendThroughApp(link, it.file, it.day, (p) => patch(i, { progress: p })); patch(i, { state: "done", progress: 1 }); done++ }
       catch (e) { patch(i, { state: "failed", error: (e as Error).message }) }
     }
     await finish(done)
@@ -112,12 +113,12 @@ export default function SharePage() {
           </ul>
           {!allDone && (
             <div className="flex flex-col gap-2">
+              <button type="button" disabled={running} onClick={throughApp} className="flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-brand font-bold text-white disabled:opacity-50">
+                <Send className="size-5" aria-hidden /> <T>{"Send to my studio"}</T></button>
               {CLIENT_ID && (
-                <button type="button" disabled={running} onClick={toDrive} className="flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-brand font-bold text-white disabled:opacity-50">
-                  <CloudUpload className="size-5" aria-hidden /> <T>{"Upload to Google Drive"}</T></button>
+                <button type="button" disabled={running} onClick={toDrive} className="flex min-h-12 items-center justify-center gap-2 rounded-2xl border-2 border-line bg-white font-semibold disabled:opacity-50">
+                  <CloudUpload className="size-5" aria-hidden /> {t("Upload to my Google Drive ({folder})", { folder })}</button>
               )}
-              <button type="button" disabled={running} onClick={throughApp} className="flex min-h-12 items-center justify-center gap-2 rounded-2xl border-2 border-line bg-white font-semibold disabled:opacity-50">
-                <Send className="size-5" aria-hidden /> <T>{"Send through the app (up to 50 MB each)"}</T></button>
               <p className="text-xs text-muted"><T>{"The day folder comes from the file's date; check it before sending. Keep this page open until every file shows ✓."}</T></p>
             </div>
           )}

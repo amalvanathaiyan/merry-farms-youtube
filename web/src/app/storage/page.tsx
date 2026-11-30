@@ -65,7 +65,7 @@ export default function StoragePage() {
 
       {r && (
         <>
-          <Place icon={<FolderOpen className="size-6" aria-hidden />} title="Google Drive" note="The clips (Merry Farms account, free 15 GB)"
+          <Place icon={<FolderOpen className="size-6" aria-hidden />} title="Google Drive" note="The clips (your Google account, free 15 GB)"
             used={r.drive.used} total={r.drive.total}>
             <Line label="Clips not used yet" value={clipBytes("waiting")} />
             <Line label="Clips in videos being made" value={clipBytes("in-video") + clipBytes("ready")} />
