@@ -15,7 +15,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "web" / "worker" / "worker.zip"
-SKIP = {"build_njn_brand.py", "pack_worker.py"}  # the portal's own art; this packer
+SKIP = {"build_njn_brand.py", "build_ss_brand.py", "pack_worker.py"}  # the portal's own art; this packer
 
 
 def version() -> str:

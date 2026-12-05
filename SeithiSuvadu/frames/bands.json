@@ -1,0 +1,26 @@
+{
+ "note": "Seithi Suvadu's bands (tools/build_ss_brand.py). long: the video is fitted between top and bottom (px of 1920x1080), the sides filled with a blurred copy; short: the bands lie over the video. headline: where the video's headline is written (x, y: its middle-left or middle; px of the frame).",
+ "long": {
+  "top": 84,
+  "bottom": 140,
+  "headline": {
+   "x": 300,
+   "y": 1014,
+   "align": "left",
+   "size": 54,
+   "max": 46,
+   "color": "#FFFFFF"
+  }
+ },
+ "short": {
+  "over": true,
+  "headline": {
+   "x": 540,
+   "y": 228,
+   "align": "middle",
+   "size": 52,
+   "max": 28,
+   "color": "#FFFFFF"
+  }
+ }
+}

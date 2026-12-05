@@ -144,6 +144,8 @@ export interface Edit {
   mix?: Mix
   /** The channel's logo burned into the video (each channel its own), in a corner. */
   logo?: { on?: boolean; corner?: "tl" | "tr" | "bl" | "br" }
+  /** The channel's top and bottom frames (an art-library part) with this video's headline in them: on unless off. */
+  bands?: { on?: boolean; headline?: string }
 }
 
 export interface Suggestion extends Edit {

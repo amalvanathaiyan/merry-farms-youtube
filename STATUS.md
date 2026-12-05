@@ -10,6 +10,7 @@ _Last updated: 30 Nov 2026_
 |---|---|
 | Merry Farms | **Created 15 Nov 2026**, handle **@Merry-Farms**, on its own dedicated Google account (kept out of git). Art ready in `MerryFarms/brand/` (Merry Egg, LOCKED in the app repo). Still to do in YouTube Studio: upload the art, set the watermark, invite Joy (and the owner's own account) as Managers, verify with a phone number. |
 | NivaJoyNithin | Existing family channel, **renamed** on 15 Nov 2026: name NivaJoyNithin, handle **@NivaJoyNithin** (was @joicevelankanni6485). Design **LOCKED** (`NivaJoyNithin/brand/BRAND.md`). Full art set built (`tools/build_njn_brand.py`); upload to YouTube Studio still to be confirmed. |
+| Seithi Suvadu (studio client) | Tamil news channel, onboarding Dec 2026. **Art pack built 5 Dec 2026** (`SeithiSuvadu/`, `brand/BRAND.md`): tidy redraw of the owner's logo, channel picture, banner, corner badge, thumbnail frame, news-style opening (4 s) and ending (8 s) with sounds, Shorts badge, top and bottom frames with a typed headline. Samples in `SeithiSuvadu/samples/`. To give it: More → Art library, once his studio and channel exist. |
 
 Joy is the mother, Niva her daughter, Nithin her son. Content: the farm's journey from the first chicks. No delivery,
 ordering or selling for now.
@@ -234,6 +235,26 @@ studio's own Google Drive (optional), adding from the device works for everyone.
 - **Not done yet:** the worker does not update itself (run the setup file again); a pairing code instead of the
   password; Mac laptops; YouTube publishing from a studio's own laptop still needs the Google client file there and
   Google's review of the app (and the shared 10,000 units/day YouTube allowance, about 6 uploads a day in total).
+
+## Art library: logos, animations and frames given by Merry Frames (5 Dec 2026, worker 3.18)
+
+- A **pack** is a folder with `pack.json` (first: `SeithiSuvadu/`, built by `tools/build_ss_brand.py` and
+  `tools/sounds.py SeithiSuvadu`): parts **logo** (picture, banner, corner badge, thumbnail frame), **animations**
+  (opening, ending, Shorts badge, their sounds) and **frames** (top and bottom bands, `frames/bands.json`).
+- **Only Merry Frames' admins give art** (More → **Art library**, portal admins only): pack → studio → channel → which
+  parts; take a part away and it goes from the studio too. Grants live in `art-grants.json` at the top of the link,
+  which studios cannot read or write. A portal laptop (`tools/artlib.py`) lists the packs (`art-library.json`,
+  previews in `library/`) and copies each studio exactly its given parts to `t/<id>/given-art/<pack>/` with
+  `art-given.json`, once a day and at once via an `art_deliver` job when an admin gives or takes away.
+- The studio's laptop downloads its channels' parts to `<home>/art/<channel>/` and make_video reads **only those**
+  (`MF_ART_DIRS`): a studio channel given nothing gets no opening, ending, logo or frames, even if its folder names a
+  pack; tenant #1 keeps its own folders. A given pack's colours are used when the channel has none of its own.
+- Studios see on **Channels** what each channel has, and **ask** ("Ask Merry Frames for these", with a note):
+  `art-request.json` in their space; requests are listed first in the Art library and answered when given.
+- **Frames** (`make_video.with_bands`): long videos are fitted between the bands (nothing hidden, sides filled with a
+  blurred copy); Shorts get the bands over the picture; the video's **headline**, typed in the editor (Top and bottom
+  frames, shown only when a channel of the video has frames), is written in the band. Logo and frames panels in the
+  editor show only when the studio's channel was given them.
 
 ## To do (decided 19 Nov 2026)
 

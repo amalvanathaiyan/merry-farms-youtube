@@ -1,11 +1,11 @@
 /* Every place in the app, in one list: its address, picture, name and one line of help. The menu, the More page and
  * each page's header all read from here (the Farm For You pattern), so names and pictures never disagree. */
 import {
-  AudioLines, Bot, Building2, Gauge, ListChecks, CalendarDays, KeyRound, CircleHelp, CloudUpload, Music, Settings2, Sparkles, Tv, Clapperboard, FolderOpen, HardDrive, LayoutGrid, Laptop, Palette, PlusCircle, Sun, TrendingUp, Upload, Youtube, type LucideIcon,
+  AudioLines, Bot, Building2, Images, Gauge, ListChecks, CalendarDays, KeyRound, CircleHelp, CloudUpload, Music, Settings2, Sparkles, Tv, Clapperboard, FolderOpen, HardDrive, LayoutGrid, Laptop, Palette, PlusCircle, Sun, TrendingUp, Upload, Youtube, type LucideIcon,
 } from "lucide-react"
 
 export type SectionKey =
-  | "today" | "drive" | "videos" | "new" | "upload" | "more" | "plan" | "storage" | "laptops" | "claude" | "display" | "help" | "channels" | "music" | "add" | "settings" | "brand" | "tenants" | "usage" | "setup" | "account" | "youtube" | "insights" | "myvoice"
+  | "today" | "drive" | "videos" | "new" | "upload" | "more" | "plan" | "storage" | "laptops" | "claude" | "display" | "help" | "channels" | "music" | "add" | "settings" | "brand" | "tenants" | "usage" | "setup" | "account" | "youtube" | "insights" | "myvoice" | "library"
 
 export interface Section {
   href: string
@@ -31,6 +31,7 @@ export const SECTIONS: Record<SectionKey, Section> = {
   channels: { href: "/channels", title: "Channels", hint: "The YouTube channels videos go to", icon: Tv },
   add: { href: "/add", title: "Add clips", hint: "Upload to Google Drive, through the app or from a laptop", icon: CloudUpload },
   tenants: { href: "/tenants", title: "Tenants", hint: "Families and creators: applications, plans, people", icon: Building2 },
+  library: { href: "/library", title: "Art library", hint: "Logos, animations and frames for studios' channels: only you give them", icon: Images },
   setup: { href: "/setup", title: "Setup checklist", hint: "The owner's setup steps, ticked as each one starts working", icon: ListChecks },
   usage: { href: "/usage", title: "Usage", hint: "Each studio's share of the free Supabase space", icon: Gauge },
   account: { href: "/account", title: "Password and sign-in", hint: "Your password, username and family logins", icon: KeyRound },

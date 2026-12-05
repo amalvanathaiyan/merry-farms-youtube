@@ -2,7 +2,7 @@
 downloaded files, so nothing to license. Plain tones and noise shaped into bounces, a pop, a cluck, peeps, plucks and
 a gentle ending tune, timed to each animation.
 
-    resources/python/Scripts/python tools/sounds.py          writes <Channel>/sounds/{opening,ending,short-badge}.wav
+    resources/python/Scripts/python tools/sounds.py [Channel…]   writes <Channel>/sounds/{opening,ending,short-badge}.wav
 
 make_video.py lays <Channel>/sounds/<name>.wav under the (silent) animation <Channel>/animations/<name>.mp4 when the
 file is there; the animation itself is not changed. Better later: Joy's own recordings of the birds.
@@ -150,7 +150,79 @@ def niva_joy_nithin(d: Path) -> None:
     save(b, d / "short-badge.wav", 0.45)
 
 
+BRASS = ((1, 1.0), (2, 0.55), (3, 0.38), (4, 0.26), (5, 0.18), (6, 0.12), (8, 0.06))  # a bright, brassy synth
+
+
+def stab(names: list[str], secs: float = 0.7, decay: float = 4.0) -> list[float]:
+    """A news-style chord stab: every note at once, brassy, quick to fade."""
+    out = silence(secs)
+    for n in names:
+        add(out, 0, tone(note(n), note(n), secs, decay, BRASS), 1 / len(names))
+    return out
+
+
+def tick(high: bool = True) -> list[float]:
+    """A clock tick (the news countdown): a very short, bright click."""
+    f = 2600 if high else 1900
+    return tone(f, f * 0.8, 0.03, 120, ((1, 1.0), (2.7, 0.4)))
+
+
+def impact() -> list[float]:
+    """The big hit: a deep boom with a burst of noise."""
+    out = silence(1.6)
+    add(out, 0, tone(72, 34, 1.5, 3.2, ((1, 1.0), (2, 0.35))), 1.0)
+    add(out, 0, noise(0.5, 9, 0.6, 21), 0.55)
+    return out
+
+
+def whoosh(secs: float, seed: int) -> list[float]:
+    """Air rushing past (a light streak): soft noise swelling and falling away."""
+    return noise(secs, 2.5, 0.12, seed)
+
+
+def seithi_suvadu(d: Path) -> None:
+    """A news channel: a ticking countdown, whooshes with the light streaks, a brass stab as the disc pops and a big
+    hit as சுவடு stamps down; the ending is a pulsing news bed (a beat, ticks and stabs) that fades out."""
+    o = silence(4.0)
+    add(o, 0.0, whoosh(0.6, 11), 0.6)
+    k, t = 0, 0.45
+    while t < 2.2:
+        add(o, t, tick(k % 4 == 0), 0.35 if k % 4 == 0 else 0.2)
+        t += 0.125
+        k += 1
+    for at in (0.45, 0.6, 0.85, 1.05):
+        add(o, at, whoosh(0.45, int(at * 100)), 0.3)
+    add(o, 1.35, stab(["A3", "E4", "A4"], 0.5, 6), 0.55)
+    add(o, 2.22, impact(), 1.0)
+    add(o, 2.22, stab(["A2", "E3", "A3", "C4", "E4", "A4"], 1.7, 1.8), 0.75)
+    save(o, d / "opening.wav", 0.55)
+
+    e = silence(8.0)
+    chords = [["A2", "E3", "A3", "C4", "E4"], ["F2", "C3", "F3", "A3", "C4"], ["C3", "G3", "C4", "E4", "G4"],
+              ["G2", "D3", "G3", "B3", "D4"]]
+    for bar in range(4):
+        at = bar * 2.0
+        add(e, at, stab(chords[bar], 1.4, 2.2), 0.45)
+        for b in range(4):
+            add(e, at + b * 0.5, tone(note(chords[bar][0]) / 2, note(chords[bar][0]) / 2.2, 0.3, 9), 0.5)
+        for q in range(16):
+            add(e, at + q * 0.125, tick(q % 4 == 0), 0.12 if q % 4 == 0 else 0.07)
+    fade = int(2.0 * RATE)
+    for i in range(fade):
+        e[len(e) - fade + i] *= 1 - i / fade
+    save(e, d / "ending.wav", 0.42)
+
+    b = silence(1.0)
+    add(b, 0.0, whoosh(0.3, 31), 0.4)
+    add(b, 0.06, impact(), 0.8)
+    add(b, 0.06, stab(["A3", "E4", "A4", "C5"], 0.9, 3.5), 0.55)
+    save(b, d / "short-badge.wav", 0.45)
+
+
 if __name__ == "__main__":
-    for folder, make in (("MerryFarms", merry_farms), ("NivaJoyNithin", niva_joy_nithin)):
+    import sys
+    for folder, make in (("MerryFarms", merry_farms), ("NivaJoyNithin", niva_joy_nithin), ("SeithiSuvadu", seithi_suvadu)):
+        if len(sys.argv) > 1 and folder not in sys.argv[1:]:
+            continue  # tools/sounds.py SeithiSuvadu: just that channel's
         make(ROOT / folder / "sounds")
         print("wrote", folder + "/sounds: opening.wav, ending.wav, short-badge.wav")

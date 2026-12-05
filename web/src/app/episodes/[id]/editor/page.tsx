@@ -17,7 +17,9 @@ import { useJson, useLink } from "@/lib/app-context"
 import { newJob, type Job } from "@/lib/link"
 import { LookEditor } from "@/components/editor/look-editor"
 import { SoundEditor } from "@/components/editor/sound-editor"
+import { FramesPanel } from "@/components/editor/frames-panel"
 import { defaultCorner, LogoPanel } from "@/components/editor/logo-panel"
+import { givenLogo, useGivenArt } from "@/lib/art"
 import { useChannels } from "@/lib/channels"
 import { TextsEditor } from "@/components/editor/texts-editor"
 import { Timeline } from "@/components/editor/timeline"
@@ -89,14 +91,21 @@ export default function EditorPage() {
   const voices = useVoices(id, edit, segs)
   // the first channel's logo, for the preview when the video carries the channel logo
   const [channelList] = useChannels()
-  const logoFolder = (channelList.find((c) => c.id === (info?.channels?.[0] ?? channelList[0]?.id)) ?? channelList[0])?.folder
+  const firstChannel = channelList.find((c) => c.id === (info?.channels?.[0] ?? channelList[0]?.id)) ?? channelList[0]
+  const logoFolder = firstChannel?.folder
+  // a studio's channels have only the art Merry Frames gave them (lib/art.ts)
+  const art = useGivenArt()
+  const videoChannels = info?.channels?.length ? info.channels : channelList.map((c) => c.id)
+  const anyLogo = videoChannels.some((c) => art.has(c, "logo"))
+  const anyFrames = art.studio && videoChannels.some((c) => art.has(c, "frames"))
+  const logoFile = art.studio ? givenLogo(art.given[firstChannel?.id ?? ""]) : logoFolder ? `art/${logoFolder}/watermark-150.png` : ""
   const [logoUrl, setLogoUrl] = useState("")
   useEffect(() => {
-    if (!logoFolder) return
+    if (!logoFile) return
     let gone = false
-    link.fileUrl(`art/${logoFolder}/watermark-150.png`).then((u) => { if (!gone) setLogoUrl(u) }).catch(() => {})
+    link.fileUrl(logoFile).then((u) => { if (!gone) setLogoUrl(u) }).catch(() => {})
     return () => { gone = true }
-  }, [logoFolder, link])
+  }, [logoFile, link])
   const lay = useMemo(() => layout(segs, k, voices.seconds, edit ?? undefined), [segs, k, voices.seconds, edit])
   const [picked, setPicked] = useState<Set<number>>(new Set())
   const [selecting, setSelecting] = useState(false)
@@ -207,7 +216,7 @@ export default function EditorPage() {
       const was = latest.lines_from ?? { by: latest.request ? "claude" as const : "none" as const }
       const lines_from = lineSet(mine) === lineSet(latest) ? latest.lines_from
         : was.by === "none" ? { by: "you" as const } : { ...was, changed: true }
-      await link.writeJson(`${base}/edit.json`, { ...latest, long: mine.long, short: mine.short, mix: mine.mix, logo: mine.logo, lines_from })
+      await link.writeJson(`${base}/edit.json`, { ...latest, long: mine.long, short: mine.short, mix: mine.mix, logo: mine.logo, bands: mine.bands, lines_from })
       await reload()
       setDraft(null)
     }
@@ -376,7 +385,8 @@ export default function EditorPage() {
       )}
 
       <MixPanel edit={edit} onChange={(mix) => commit({ ...(structuredClone(edit) as Edit), mix })} />
-      <LogoPanel edit={edit} kind={k} onChange={(logo) => commit({ ...(structuredClone(edit) as Edit), logo })} />
+      {anyLogo && <LogoPanel edit={edit} kind={k} onChange={(logo) => commit({ ...(structuredClone(edit) as Edit), logo })} />}
+      {anyFrames && <FramesPanel edit={edit} onChange={(bands) => commit({ ...(structuredClone(edit) as Edit), bands })} />}
 
       <div className="sticky bottom-[76px] z-10 flex gap-2 rounded-2xl border border-line bg-cream/95 p-2 backdrop-blur lg:bottom-2">
         <button type="button" disabled={!past.length} onClick={undo} aria-label={t("Undo")} title={t("Undo")}

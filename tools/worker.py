@@ -59,7 +59,7 @@ from analyse import analyse
 from common import ROOT, ffmpeg
 from link import Link, now, open_link
 
-VERSION = "3.17"
+VERSION = "3.18"
 HOME = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "MerryFarmsWorker"
 CONFIG = HOME / "config.json"
 HEARTBEAT = 20
@@ -448,6 +448,21 @@ def sync_channels(link: Link) -> list[dict]:
             data = json.loads(channels.FILE.read_text(encoding="utf-8"))
             link.write_json("channels.json", data)
     HOME.mkdir(parents=True, exist_ok=True)
+    if getattr(link, "pre", ""):
+        # a studio: only the art Merry Frames gave its channels (tools/artlib.py), downloaded to this laptop; a
+        # channel given a pack takes the pack's colours unless the studio chose its own
+        import artlib
+        try:
+            dirs = artlib.fetch(link, HOME)
+        except Exception as e:
+            log("could not fetch the studio's art:", e)
+            dirs = {k: str(HOME / "art" / k) for k in ((link.read_json(artlib.GIVEN, {}) or {}).get("channels") or {})}
+        given = (link.read_json(artlib.GIVEN, {}) or {}).get("channels") or {}
+        data = {**data, "channels": [{**c, "colors": c.get("colors") or (given.get(c.get("id"), {}).get("colors") or {})}
+                                     for c in data.get("channels") or []]}
+        os.environ["MF_ART_DIRS"] = json.dumps(dirs)
+    else:
+        os.environ.pop("MF_ART_DIRS", None)
     path = HOME / "channels.json"
     path.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
     os.environ["MF_CHANNELS"] = str(path)
@@ -1906,14 +1921,17 @@ def do_youtube(link: Link, job: dict, cfg: dict, progress) -> str:
                 # the channel's banner and watermark from its art folder (<folder>/brand/); YouTube lets no app set
                 # the profile picture, so that one stays a YouTube Studio step
                 import channels as chs
-                folder = ROOT / (chs.by_id().get(ch, {}).get("folder") or ch) / "brand"
+                art = json.loads(os.environ["MF_ART_DIRS"]) if os.environ.get("MF_ART_DIRS") else None
+                folder = (ROOT / (chs.by_id().get(ch, {}).get("folder") or ch) if art is None
+                          else Path(art.get(ch) or ROOT / "resources" / "no-art")) / "brand"
                 done = []
                 which = p.get("which", "banner")  # "banner" (the logo goes into the videos instead), or "both"
                 banner, mark = folder / "banner-2560x1440.png", folder / "watermark-150.png"
                 if which == "banner":
                     mark = folder / "-no-watermark-"
                 if not banner.exists() and not mark.exists():
-                    raise RuntimeError(f"no banner or watermark in {folder.relative_to(ROOT)} yet (Art studio)")
+                    raise RuntimeError("no banner or watermark for this channel yet (Art studio, or ask Merry Frames: "
+                                       "Channels → Ask for a logo)")
                 yt = youtube.YouTube(ch)
                 if banner.exists():
                     progress("sending the banner")
@@ -1979,6 +1997,18 @@ def do_transcribe(link: Link, job: dict, cfg: dict, progress) -> str:
     text = " ".join(s.text.strip() for s in segments).strip()
     link.update_job(job, text=text)
     return text or "no words heard"
+
+
+def do_art_deliver(link: Link, job: dict, cfg: dict, progress) -> str:
+    """Merry Frames' admins changed what art a studio's channel has (More → Art library): refresh the library and
+    copy each studio exactly its given parts (tools/artlib.py). Only a portal laptop, for tenant #1, does this."""
+    import artlib
+    if getattr(link, "pre", ""):
+        raise RuntimeError("only Merry Frames gives out art")
+    progress("updating the art library")
+    lib = artlib.publish(link)
+    progress("copying the given art to the studios")
+    return f"{lib}; {artlib.deliver(link)}"
 
 
 def do_art(link: Link, job: dict, cfg: dict, progress) -> str:
@@ -2164,7 +2194,7 @@ def do_make_shorts(link: Link, job: dict, cfg: dict, progress) -> str:
         raise RuntimeError("no stretch of the video is long enough for a Short (15 s or more)")
     names = set(link.list("episodes/"))
     n, made = 0, []
-    keep = ("title", "voice", "crisp", "music", "mix", "description", "tags", "bumpers", "channel", "day", "logo")
+    keep = ("title", "voice", "crisp", "music", "mix", "description", "tags", "bumpers", "channel", "day", "logo", "bands")
     for m in moments:
         n += 1
         while f"episodes/{ep}-s{n}/episode.json" in names:
@@ -2390,7 +2420,7 @@ HANDLERS = {"scan": lambda link, job, cfg, progress: do_scan(link, job, cfg), "b
             "voice_train": do_voice_train, "voice_stop": do_voice_stop, "voice_try": do_voice_try,
             "voice_delete": do_voice_delete,
             "captions": do_captions, "usage": do_usage,
-            "voice_all": do_voice_all}
+            "voice_all": do_voice_all, "art_deliver": do_art_deliver}
 
 
 BASE_HOME = HOME
@@ -2553,6 +2583,14 @@ class Worker:
 
     def daily_backup(self) -> None:
         """One backup a day (whichever portal laptop is on first that day)."""
+        if getattr(self, "art_on", "") != now()[:10]:
+            try:  # once a day (and whenever an admin gives or takes away art): the art library and what each studio has
+                import artlib
+                log(artlib.publish(self.base))
+                log(artlib.deliver(self.base))
+                self.art_on = now()[:10]
+            except Exception as e:
+                log("art library failed:", e)
         if getattr(self, "shared_client_on", "") != now()[:10]:
             try:  # once a day: every studio may sign in to Google in the app, also one with only its own laptop
                 import tenants

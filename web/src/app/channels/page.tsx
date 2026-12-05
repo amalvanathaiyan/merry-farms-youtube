@@ -1,13 +1,16 @@
 "use client"
 /* Channels: every YouTube channel videos are made for (any number). Add, change or remove one; see which laptops can
- * upload to it. A channel's opening, ending, Shorts badge and thumbnail frame live in its folder on the laptops; any
- * that are missing are simply left out of its videos. */
+ * upload to it. Merry Frames' own channels take their opening, ending, Shorts badge and thumbnail frame from their
+ * folders; a studio's channel has only the logo, animations and frames Merry Frames gave it (components/channel-art),
+ * and asks for them here. Anything missing is simply left out of its videos. */
 import { Plus, Trash2 } from "lucide-react"
 import { useState } from "react"
 import { SectionHeader } from "@/components/section-header"
+import { ChannelArt } from "@/components/channel-art"
 import { ChannelConnections } from "@/components/channel-connections"
 import { useToast } from "@/components/toast"
 import { useLink, useStudio } from "@/lib/app-context"
+import { useGivenArt } from "@/lib/art"
 import { useChannels, type Channel } from "@/lib/channels"
 import { T, useT } from "@/lib/i18n"
 
@@ -23,6 +26,7 @@ export default function ChannelsPage() {
   const studio = useStudio()
   const maxChannels = studio?.plan?.channels
   const full = maxChannels != null && channels.length >= maxChannels
+  const art = useGivenArt()
 
   const save = async (list: Channel[], said: string) => {
     await link.writeJson("channels.json", { channels: list })
@@ -44,6 +48,7 @@ export default function ChannelsPage() {
               </div>
             </div>
             <ChannelConnections channel={c} />
+            {art.studio && <ChannelArt channel={c} given={art.given[c.id]} />}
             <div className="flex flex-wrap gap-2">
               <button type="button" onClick={() => setEditing(c)} className="rounded-xl border-2 border-line px-3 py-2 font-semibold"><T>Change</T></button>
               {removing !== c.id ? (
@@ -79,7 +84,9 @@ export default function ChannelsPage() {
         }} />
       )}
       <p className="px-1 text-sm text-muted">
-        <T>A new channel needs no art to start: videos are made without an opening, ending or Shorts badge until its folder has them.</T>
+        {art.studio
+          ? <T>{"A new channel needs no art to start: videos are made without a logo, opening, ending or frames until Merry Frames switches them on for it."}</T>
+          : <T>A new channel needs no art to start: videos are made without an opening, ending or Shorts badge until its folder has them.</T>}
       </p>
     </>
   )

@@ -67,11 +67,19 @@ LANG = "ta"  # the video's language (edit["lang"]: "en" for an English version),
 def load_channels(only: list[str] | None = None) -> dict[str, dict]:
     """The channels to build for (channels.json, tools/channels.py): all, or the ones the video is for."""
     import channels
+    import os
+    # a studio's channels get only the art Merry Frames gave them (tools/artlib.py; the worker downloads it and names
+    # each channel's folder in MF_ART_DIRS); a channel given none has no opening, ending, logo or frames
+    given = json.loads(os.environ["MF_ART_DIRS"]) if os.environ.get("MF_ART_DIRS") else None
     out = {}
     for c in channels.load():
         if only and c["id"] not in only:
             continue
-        out[c["id"]] = {"dir": ROOT / c["folder"], "name": c["name"], **c["colors"]}
+        if given is None:
+            folder = ROOT / c["folder"]
+        else:
+            folder = Path(given[c["id"]]) if c["id"] in given else ROOT / "resources" / "no-art"
+        out[c["id"]] = {"dir": folder, "name": c["name"], **c["colors"]}
     return out
 
 
@@ -145,7 +153,9 @@ def cached(ch_dir: Path, name: str, w: int, h: int, fade_in: bool = False, fit: 
     frame; the art itself is not changed."""
     src = ch_dir / "animations" / f"{name}.mp4"
     snd = ch_dir / "sounds" / f"{name}.wav"
-    out = CACHE / f"{ch_dir.name}-{name}-{w}x{h}{'-fit' if fit else ''}.mp4"
+    # named by the folder's whole path too: two studios' channels with the same id must never share an opening
+    where = hashlib.sha1(str(ch_dir.resolve()).encode()).hexdigest()[:8]
+    out = CACHE / f"{ch_dir.name}-{where}-{name}-{w}x{h}{'-fit' if fit else ''}.mp4"
     newest = max(src.stat().st_mtime, snd.stat().st_mtime if snd.exists() else 0)
     if not out.exists() or out.stat().st_mtime < newest:
         CACHE.mkdir(parents=True, exist_ok=True)
@@ -852,6 +862,53 @@ def with_logo(body: Path, ch: dict, key: str, kind: str, crisp: bool, work: Path
     return out
 
 
+def with_bands(body: Path, ch: dict, key: str, kind: str, crisp: bool, work: Path, bands: dict | None) -> Path:
+    """The channel's frames (<folder>/frames/band-<kind>.png and bands.json, an art-library part) around the body,
+    with the video's headline written in them (edit["bands"] = {"on": true, "headline": "…"}; on unless switched off).
+    Long videos: the picture is fitted between the top and bottom bands (nothing hidden; the sides filled with a
+    blurred copy). Shorts: the bands lie over the picture."""
+    frames = ch["dir"] / "frames"
+    png, spec_file = frames / f"band-{kind}.png", frames / "bands.json"
+    if (bands or {}).get("on", True) is False or not png.exists() or not spec_file.exists():
+        return body
+    spec = json.loads(spec_file.read_text(encoding="utf-8")).get(kind) or {}
+    w, h = final_size(kind, crisp)
+    bw, bh = FULL_SIZES[kind]  # the bands are drawn at the full-size frame (1920x1080 or 1080x1920)
+    if spec.get("over"):
+        fc = f"[1:v]scale={w}:{h},format=rgba[f];[0:v][f]overlay=0:0"
+    else:
+        top = round(spec.get("top", 0) * h / bh / 2) * 2
+        win = h - top - round(spec.get("bottom", 0) * h / bh / 2) * 2
+        fc = (f"[0:v]split[a][b];[a]scale={w}:{h}:force_original_aspect_ratio=increase,crop={w}:{h},gblur=sigma=30,"
+              f"eq=brightness=-0.15[bg];[b]scale=-2:{win}:flags=lanczos[fg];[bg][fg]overlay=(W-w)/2:{top}[m];"
+              f"[1:v]scale={w}:{h},format=rgba[f];[m][f]overlay=0:0")
+    text = re.sub(r"\s+", " ", (bands or {}).get("headline") or "").replace("\\", "/").replace("{", "(").replace("}", ")").strip()
+    hl = spec.get("headline")
+    if text and hl:
+        size = hl.get("size", 52)
+        if len(text) > hl.get("max", 40):  # a long headline gets smaller, never below 60%
+            size = max(round(size * 0.6), round(size * hl.get("max", 40) / len(text)))
+        color = hl.get("color", "#FFFFFF").lstrip("#")
+        bgr = color[4:6] + color[2:4] + color[0:2]
+        an = 4 if hl.get("align") == "left" else 5
+        ass = work / f"{kind}-{key}-headline.ass"
+        ass.write_text(
+            f"[Script Info]\nScriptType: v4.00+\nPlayResX: {bw}\nPlayResY: {bh}\nWrapStyle: 2\n\n[V4+ Styles]\n"
+            "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, "
+            "Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, "
+            "MarginR, MarginV, Encoding\n"
+            # a thin outline in the text's own colour makes it read as bold, like a TV caption
+            f"Style: Head,Baloo Thambi 2,{size},&H00{bgr},&H00{bgr},&H00{bgr},&H00000000,1,0,0,0,100,100,0,0,1,1.4,0,"
+            f"{an},0,0,0,1\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n"
+            f"Dialogue: 0,0:00:00.00,9:59:59.00,Head,,0,0,0,,{{\\an{an}\\pos({hl.get('x', 0)},{hl.get('y', 0)})}}{text}\n",
+            encoding="utf-8")
+        fc += "," + subtitle_filter(ass)
+    out = work / f"{kind}-body-{key}-bands.mp4"
+    ffmpeg("-i", rel(body), "-i", rel(png), "-filter_complex", fc + ",setsar=1,format=yuv420p[v]", "-map", "[v]",
+           "-map", "0:a", *ENC_FINAL, "-c:a", "copy", rel(out))
+    return out
+
+
 def build_short(body: Path, ch: dict, out: Path, crisp: bool = True, work: Path | None = None,
                 badge_on: bool = True, opening: bool = True, ending: bool = True, hook: Path | None = None) -> None:
     """The same order as a long video: [the best moment] + [the channel's opening] + body + [its ending, with its
@@ -1108,6 +1165,7 @@ def main() -> None:
             # a draft is only the small version for the app; the full-quality file keeps its own name
             out = out_dir / (f"{key}-{kind}-preview.mp4" if DRAFT else f"{key}-{kind}.mp4")
             mine = with_logo(body, ch, key, kind, crisp, work, edit.get("logo"))  # the channel's own logo, if chosen
+            mine = with_bands(mine, ch, key, kind, crisp, work, edit.get("bands"))  # its frames and headline, if given
             if kind == "long":
                 build_long(mine, ch, out, crisp, hook, work, bumper_on(edit, "opening"), bumper_on(edit, "ending"))
             else:
