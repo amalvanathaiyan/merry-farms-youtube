@@ -1,0 +1,12 @@
+{
+ "note": "Merry Frames' own channel (tenant #1): shown in the Art library for reference, never given to a studio (own: true). Its art is made and refined in the Art studio; the preview sheet by tools/build_pack_preview.py.",
+ "id": "MerryFarms",
+ "name": "Merry Farms",
+ "own": true,
+ "colors": {"title_bg": "#A8262B", "en_fg": "#1F6B3A", "en_bg": "#FFF6D6"},
+ "preview": "brand/library-preview.png",
+ "parts": {
+  "logo": ["brand/profile-800.png", "brand/banner-2560x1440.png", "brand/watermark-150.png", "thumbnails/thumbnail-frame.png"],
+  "animations": ["animations/opening.mp4", "animations/ending.mp4", "animations/short-badge.mp4"]
+ }
+}

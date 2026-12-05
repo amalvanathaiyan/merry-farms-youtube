@@ -1,7 +1,8 @@
 """The art library: logos, animations and frames that Merry Frames makes for a studio's channel, given only by
 Merry Frames' admins (More → Art library), part by part, channel by channel.
 
-A pack is a folder in this project with a pack.json (e.g. SeithiSuvadu/pack.json):
+A pack is a folder in this project with a pack.json (e.g. SeithiSuvadu/pack.json). Merry Frames' own channels
+(MerryFarms, NivaJoyNithin) have one with "own": true: listed with a preview, never given or copied:
     {"id", "name", "colors", "preview": "brand/preview.png",
      "parts": {"logo": [files…], "animations": [files…], "frames": [files…]}}
 
@@ -63,7 +64,7 @@ def publish(base: Link) -> str:
         parts = {k: [x for x in p.get("parts", {}).get(k, []) if (p["dir"] / x).exists()] for k in PARTS}
         prev = p["dir"] / p.get("preview", "brand/preview.png")
         entry = {"id": pid, "name": p.get("name", pid), "parts": {k: v for k, v in parts.items() if v},
-                 "colors": p.get("colors") or {}}
+                 "colors": p.get("colors") or {}, **({"own": True} if p.get("own") else {})}
         old = next((x for x in ((base.read_json(LIBRARY, {}) or {}).get("packs") or []) if x.get("id") == pid), {})
         if prev.exists():
             name = f"library/{pid}/preview.png"
@@ -74,13 +75,15 @@ def publish(base: Link) -> str:
         # every part's files online too (library/<pack>/<file>, only Merry Frames can read them), so giving art in
         # the app copies them to the studio at once, without this laptop (web/src/lib/art-give.ts)
         files = {}
-        for f in sorted({x for v in parts.values() for x in v}):
+        # Merry Frames' own channels (own: true) are shown for reference only: their files never go to the library
+        for f in [] if p.get("own") else sorted({x for v in parts.values() for x in v}):
             src = p["dir"] / f
             h = sha1(src)
             if (old.get("files") or {}).get(f, {}).get("sha") != h:
                 base.put_file(src, f"library/{pid}/{f}")
             files[f] = {"sha": h, "size": src.stat().st_size}
-        entry["files"] = files
+        if not p.get("own"):
+            entry["files"] = files
         lib.append(entry)
     data = {"packs": lib}
     old = base.read_json(LIBRARY, {}) or {}
@@ -92,7 +95,7 @@ def publish(base: Link) -> str:
 def deliver(base: Link) -> str:
     """Portal: copy each studio exactly the parts it was given (and take away what no longer is)."""
     from tenants import PrefixLink, TENANT1
-    all_packs = packs()
+    all_packs = {k: v for k, v in packs().items() if not v.get("own")}  # never Merry Frames' own channels' art
     grants = (base.read_json(GRANTS, {}) or {}).get("grants") or []
     by_tenant: dict[str, list[dict]] = {}
     for g in grants:

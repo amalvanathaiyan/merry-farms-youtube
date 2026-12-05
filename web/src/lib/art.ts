@@ -21,6 +21,8 @@ export interface ArtRequests { requests: ArtRequest[] }
 export interface LibraryPack {
   id: string; name: string; parts: Partial<Record<ArtPart, string[]>>; preview?: string
   colors?: Record<string, string>
+  /** Merry Frames' own channel: shown for reference, never given */
+  own?: boolean
   /** every part file, online in library/<pack>/ (so the app can give them without a laptop) */
   files?: Record<string, { sha: string; size: number }>
 }

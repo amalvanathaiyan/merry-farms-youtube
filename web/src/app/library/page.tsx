@@ -80,6 +80,7 @@ export default function ArtLibraryPage() {
 
   const studioName = (id: string) => studios.find((s) => s.id === id)?.name ?? id
   const channelName = (tenant: string, ch: string) => studios.find((s) => s.id === tenant)?.channels.find((c) => c.id === ch)?.name ?? ch
+  const givable = (packs ?? []).filter((x) => !x.own)
   const open = studios.flatMap((s) => s.requests.requests.filter((r) => !r.done).map((r) => ({ s, r })))
 
   return (
@@ -98,8 +99,8 @@ export default function ArtLibraryPage() {
               <div>{r.parts.map((p) => t(PART_LABEL[p])).join(", ")}</div>
               {r.note && <div className="text-muted wrap-anywhere">“{r.note}”</div>}
               <div className="flex flex-wrap gap-2 pt-1">
-                {packs?.length ? (
-                  <button type="button" onClick={() => setForm({ pack: packs[0].id, tenant: s.id, channel: r.channel, parts: r.parts })}
+                {givable.length ? (
+                  <button type="button" onClick={() => setForm({ pack: givable[0].id, tenant: s.id, channel: r.channel, parts: r.parts })}
                     className="flex items-center gap-1 rounded-lg bg-brand px-3 py-1.5 font-semibold text-white"><Gift className="size-4" aria-hidden /> <T>{"Give"}</T></button>
                 ) : null}
                 <button type="button" onClick={async () => { await markDone(base, s, r.channel); await load() }}
@@ -115,17 +116,21 @@ export default function ArtLibraryPage() {
         <p className="rounded-2xl bg-white p-4 text-sm text-muted"><T>{"No packs yet. A Merry Frames laptop lists the packs it has (folders with pack.json) once a day and whenever art is given."}</T></p>
       )}
 
-      {packs?.map((p) => {
+      {[...givable, ...(packs ?? []).filter((x) => x.own)].map((p) => {
         const mine = grants.filter((g) => g.pack === p.id)
         return (
           <section key={p.id} className="flex flex-col gap-3 rounded-2xl border-2 border-line bg-white p-4">
-            <h2 className="text-lg font-bold wrap-anywhere">{p.name}</h2>
+            <h2 className="flex flex-wrap items-center gap-2 text-lg font-bold wrap-anywhere">{p.name}
+              {p.own && <span className="rounded-full bg-brand-soft px-2 py-0.5 text-xs font-semibold text-brand"><T>{"Merry Frames' own: not given to studios"}</T></span>}</h2>
             {previews[p.id] && (
               // eslint-disable-next-line @next/next/no-img-element
               <img src={previews[p.id]} alt="" className="w-full rounded-xl border border-line bg-cream object-contain" />
             )}
             <p className="text-sm text-muted">{ART_PARTS.filter((x) => p.parts[x]?.length).map((x) => t(PART_LABEL[x])).join(" · ")}</p>
 
+            {p.own ? (
+              <p className="text-sm text-muted"><T>{"This is one of Merry Frames' own channels: its art is made and changed in the Art studio and is never given to a studio."}</T></p>
+            ) : <>
             <h3 className="font-semibold"><T>{"Given to"}</T></h3>
             {mine.length === 0 && <p className="text-sm text-muted"><T>{"Nobody yet."}</T></p>}
             {mine.map((g) => (
@@ -146,6 +151,7 @@ export default function ArtLibraryPage() {
                 className="flex min-h-11 items-center justify-center gap-2 rounded-xl bg-brand px-4 font-semibold text-white disabled:opacity-40">
                 <Gift className="size-5" aria-hidden /> <T>{"Give to a channel"}</T></button>
             )}
+            </>}
           </section>
         )
       })}

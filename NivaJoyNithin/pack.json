@@ -1,0 +1,12 @@
+{
+ "note": "Merry Frames' own channel (tenant #1): shown in the Art library for reference, never given to a studio (own: true). Its art is made and refined in the Art studio; the preview sheet by tools/build_pack_preview.py.",
+ "id": "NivaJoyNithin",
+ "name": "NivaJoyNithin",
+ "own": true,
+ "colors": {"title_bg": "#8A4A22", "en_fg": "#3D7A33", "en_bg": "#FFF9E8"},
+ "preview": "brand/library-preview.png",
+ "parts": {
+  "logo": ["brand/profile-800.png", "brand/banner-2560x1440.png", "brand/watermark-150.png", "thumbnails/thumbnail-frame.png"],
+  "animations": ["animations/opening.mp4", "animations/ending.mp4", "animations/short-badge.mp4"]
+ }
+}

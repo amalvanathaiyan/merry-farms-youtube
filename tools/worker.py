@@ -66,7 +66,7 @@ PROJECT_JOBS = frozenset({"art", "art_deliver", "yt_access"})
 YOUTUBE_JOBS = frozenset({"publish", "unpublish"})  # left to a laptop where the studio's channels are connected
 from link import Link, now, open_link
 
-VERSION = "3.24"
+VERSION = "3.25"
 HOME = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "MerryFarmsWorker"
 CONFIG = HOME / "config.json"
 HEARTBEAT = 20

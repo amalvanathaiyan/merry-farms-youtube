@@ -1584,4 +1584,6 @@ export const TA: Record<string, string> = {
   "Also install My voice": "என் குரலையும் நிறுவு",
   "Voice-overs in your own voice. About 3.5 GB more and 30–60 minutes; it can also be added later from My voice.": "உங்கள் சொந்தக் குரலில் குரல்வழி. கூடுதலாகச் சுமார் 3.5 GB, 30–60 நிமிடங்கள்; பின்னர் என் குரலிலிருந்தும் சேர்க்கலாம்.",
   "It does everything for Merry Frames: videos, uploads, the daily backup and the usage check, whichever Merry Frames laptop is on. Only making new art (Art studio) needs the laptop with the project.": "இது Merry Frames-க்கு எல்லாவற்றையும் செய்யும்: வீடியோக்கள், பதிவேற்றங்கள், தினசரி காப்புப்பிரதி, பயன்பாட்டுச் சோதனை, எந்த Merry Frames லேப்டாப் இயங்கினாலும். புதிய கலை உருவாக்க (கலைக்கூடம்) மட்டும் திட்டம் உள்ள லேப்டாப் தேவை.",
+  "Merry Frames' own: not given to studios": "Merry Frames-இன் சொந்தம்: ஸ்டுடியோக்களுக்கு வழங்கப்படாது",
+  "This is one of Merry Frames' own channels: its art is made and changed in the Art studio and is never given to a studio.": "இது Merry Frames-இன் சொந்தச் சேனல்களில் ஒன்று: இதன் கலை கலைக்கூடத்தில் உருவாக்கி மாற்றப்படும், எந்த ஸ்டுடியோவுக்கும் வழங்கப்படாது.",
 }
