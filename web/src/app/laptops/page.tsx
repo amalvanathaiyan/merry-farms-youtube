@@ -15,7 +15,7 @@ import { TENANT1 } from "@/lib/tenant"
 /** cmd.exe keeps % specially even inside quotes; PowerShell's single quotes double a quote. */
 const arg = (v: string) => `'${v.replace(/%/g, "%%").replace(/'/g, "''").replace(/"/g, "")}'`
 
-function setupFile(p: { app: string; tenant: string; email: string; folder: string; studio: string; drive: boolean }): string {
+function setupFile(p: { app: string; tenant: string; email: string; folder: string; studio: string; drive: boolean; voice: boolean }): string {
   const sbUrl = process.env.NEXT_PUBLIC_SUPABASE_URL ?? ""
   const sbKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? ""
   const ps = [
@@ -24,7 +24,7 @@ function setupFile(p: { app: string; tenant: string; email: string; folder: stri
     "$p=Join-Path $env:TEMP 'merry-frames-install.ps1';",
     `Invoke-WebRequest -UseBasicParsing ${arg(`${p.app}/worker/install.ps1`)} -OutFile $p;`,
     `& $p -App ${arg(p.app)} -Tenant ${arg(p.tenant)} -Email ${arg(p.email)} -SbUrl ${arg(sbUrl)} -SbKey ${arg(sbKey)}`,
-    `-Folder ${arg(p.folder)} -Studio ${arg(p.studio)} -Drive ${p.drive ? 1 : 0}`,
+    `-Folder ${arg(p.folder)} -Studio ${arg(p.studio)} -Drive ${p.drive ? 1 : 0} -Voice ${p.voice ? 1 : 0}`,
   ].join(" ")
   return [
     "@echo off",
@@ -43,12 +43,13 @@ export default function LaptopsPage() {
   const { folder } = useClipsFolder()
   const { t } = useT()
   const [drive, setDrive] = useState(true)
+  const [voice, setVoice] = useState(false)
   const [made, setMade] = useState(false)
   const own = tenant !== TENANT1
   const windows = typeof navigator !== "undefined" && /Windows/i.test(navigator.userAgent)
 
   const download = () => {
-    const text = setupFile({ app: window.location.origin, tenant, email: user ?? "", folder, studio: studio?.name ?? "", drive })
+    const text = setupFile({ app: window.location.origin, tenant, email: user ?? "", folder, studio: studio?.name ?? "", drive, voice })
     const a = document.createElement("a")
     a.href = URL.createObjectURL(new Blob([text], { type: "application/octet-stream" }))
     a.download = "Merry Frames setup.cmd"
@@ -93,7 +94,7 @@ export default function LaptopsPage() {
             ? <p className="text-sm text-muted"><T>{"Your videos are made on your own Windows laptop. One setup file does everything: it installs the free tools, signs the laptop in to your studio and starts by itself whenever Windows starts."}</T></p>
             : <div className="flex flex-col gap-2 text-sm text-muted">
                 <p><T>{"Any Windows laptop you sign in to can help make Merry Frames' videos. One setup file does everything: it installs the free tools, signs the laptop in with your login and starts by itself whenever Windows starts. It gets the channels' openings, endings and thumbnails from the main laptop (the one with the project) by itself."}</T></p>
-                <p><T>{"It does everything for Merry Frames: videos, uploads, the daily backup and the usage check, whichever Merry Frames laptop is on. Only making new art (Art studio) and training My voice need the laptop with the project."}</T></p>
+                <p><T>{"It does everything for Merry Frames: videos, uploads, the daily backup and the usage check, whichever Merry Frames laptop is on. Only making new art (Art studio) needs the laptop with the project."}</T></p>
                 <p><T>{"To upload from it: More → Channels → Connect next to this laptop, once (it gets the Google Cloud client by itself)."}</T></p>
               </div>}
           {!windows && <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900"><T>{"Open this page on the Windows laptop you want to use (sign in to the app there), then download the setup file."}</T></p>}
@@ -112,6 +113,10 @@ export default function LaptopsPage() {
             </label>
           </fieldset>
 
+          <label className="flex items-start gap-2 rounded-xl border border-line p-2 text-sm">
+            <input type="checkbox" checked={voice} onChange={(e) => setVoice(e.target.checked)} className="mt-1" />
+            <span><b><T>{"Also install My voice"}</T></b><br /><span className="text-muted"><T>{"Voice-overs in your own voice. About 3.5 GB more and 30–60 minutes; it can also be added later from My voice."}</T></span></span>
+          </label>
           <button type="button" onClick={download}
             className="flex min-h-14 items-center justify-center gap-2 rounded-2xl bg-brand px-4 text-lg font-bold text-white">
             <Download className="size-6" aria-hidden /> <T>{"Download the setup file"}</T>

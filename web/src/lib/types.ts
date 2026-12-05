@@ -39,6 +39,8 @@ export interface Laptop {
   /** a studio's own laptop (works only for that studio) */
   own_laptop?: boolean
   youtube?: string[] // channels this laptop can publish to
+  /** My voice (Applio) is installed on this laptop */
+  myvoice?: boolean
   youtube_client?: boolean // the Google Cloud client file is on this laptop (setup step 5)
   google_client_id?: string // that client's public id (never its secret)
   google_client_kind?: "web" | "desktop"

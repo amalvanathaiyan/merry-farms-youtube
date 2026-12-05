@@ -3,7 +3,8 @@ family member's recording) comes out in the chosen person's voice. Several voice
 recordings, consent, training and model; one trains at a time on a laptop. RVC through Applio (MIT;
 resources/applio at tag 3.7.1, its own Python in resources/rvc so the worker's Python is not touched). Pretrained
 base: Applio's HiFi-GAN 40k (MIT, trained on VCTK, CC BY 4.0); speech features: ContentVec (MIT); pitch: FCPE (MIT,
-the weights bundled with torchfcpe). Nothing is paid and nothing leaves the laptop. Applio's terms: only voices you
+the weights bundled with torchfcpe). Nothing is paid; the trained model goes only to the studio's own Google Drive
+(Merry-Frames-Voices, so its other laptops have it), never online. Applio's terms: only voices you
 own or have permission for, so the app asks for each voice.
 
 Training is slow on a laptop without a graphics card (about 30 minutes per round for 10 minutes of recordings), so it
@@ -100,8 +101,67 @@ def set_status(home: Path, voice: str, st: dict) -> None:
     write(folder(home, voice) / "status.json", st)
 
 
+MODEL_FILES = ("model.pth", "model.index", "model.json")  # model.json last: it says the others are complete
+
+
+def studio_of(home: Path) -> str:
+    """The studio a worker folder belongs to (<base>/tenants/<id>, else Merry Frames)."""
+    return home.name if home.parent.name == "tenants" else "merryframes"
+
+
+def drive_folder(home: Path, voice: str = MAIN) -> Path | None:
+    """Where this voice's model is kept in Google Drive (next to the studio's clips folder in My Drive:
+    Merry-Frames-Voices/<studio>/<voice>), so every laptop of the studio has it; None without Google Drive."""
+    try:
+        import clips
+        lib = clips._library()
+        if not clips.in_drive(lib):
+            return None
+        return lib.parent / "Merry-Frames-Voices" / studio_of(home) / check(voice)
+    except Exception:
+        return None
+
+
+def push_model(home: Path, voice: str = MAIN) -> bool:
+    """Copy this laptop's model to Google Drive (after each save while training)."""
+    d, f = drive_folder(home, voice), folder(home, voice)
+    if d is None or not (f / "model.json").exists():
+        return False
+    d.mkdir(parents=True, exist_ok=True)
+    for name in MODEL_FILES:
+        if (f / name).exists():
+            shutil.copyfile(f / name, d / (name + ".tmp"))
+            os.replace(d / (name + ".tmp"), d / name)
+    return True
+
+
+def pull_model(home: Path, voice: str = MAIN) -> bool:
+    """Take a newer model from Google Drive (trained on another laptop of the studio)."""
+    d, f = drive_folder(home, voice), folder(home, voice)
+    if d is None:
+        return False
+    theirs = read(d / "model.json")
+    mine = read(f / "model.json") or {}
+    if not theirs or not (d / "model.pth").exists() or (theirs.get("version") or 0) <= (mine.get("version") or 0):
+        return False
+    f.mkdir(parents=True, exist_ok=True)
+    for name in MODEL_FILES:
+        if (d / name).exists():
+            shutil.copyfile(d / name, f / (name + ".tmp"))
+            os.replace(f / (name + ".tmp"), f / name)
+    shutil.rmtree(f / "cache", ignore_errors=True)
+    return True
+
+
 def model(home: Path, voice: str = MAIN) -> dict | None:
-    """The usable model ({pth, index, hz, rounds, ...}) or None."""
+    """The usable model ({pth, index, hz, rounds, ...}) or None (a newer one from Google Drive is taken first)."""
+    try:
+        if not pull_model(home, voice):
+            d = drive_folder(home, voice)  # a voice trained before models went to Drive: put it there once
+            if d is not None and not (d / "model.json").exists():
+                push_model(home, voice)
+    except OSError:
+        pass
     f = folder(home, voice)
     info = read(f / "model.json")
     if info and (f / "model.pth").exists():
@@ -296,6 +356,10 @@ def publish(home: Path, voice: str, weights: Path, logs: Path) -> None:
     write(f / "model.json", {"trained": now(), "rounds": int(m.group(1)) if m else None, "hz": st.get("hz", old.get("hz", 0)),
                              "minutes": st.get("minutes", old.get("minutes")), "version": int(time.time())})
     shutil.rmtree(f / "cache", ignore_errors=True)  # lines made with the older model
+    try:  # and to Google Drive, for the studio's other laptops
+        push_model(home, voice)
+    except OSError:
+        pass
 
 
 def convert_many(home: Path, voice: str, items: list[tuple[Path, Path]], progress=None, timeout: int = 1800) -> dict[str, str]:

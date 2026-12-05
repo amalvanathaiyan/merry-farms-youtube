@@ -95,6 +95,7 @@ function Voices() {
     <>
       <SectionHeader section="myvoice" />
       <p className="text-sm"><T>{"Each person records about 10 minutes of reading. The laptop learns that voice, and then any voice-over can come out in it: the app voice lines, or a recording by someone else in the family."}</T></p>
+      <VoiceInstall />
       {voices.map((v) => <VoiceRow key={v.id} voice={v} />)}
       {!voices.length && !loading && <p className="rounded-2xl border border-dashed border-line p-6 text-center text-muted"><T>{"No voices yet."}</T></p>}
       {canEdit && (adding ? (
@@ -524,6 +525,41 @@ function TryCard({ who, prefix }: { who: string; prefix: string }) {
       {busy && <span className="text-sm text-muted">{busy}</span>}
       {url && <audio src={url} controls autoPlay className="w-full" />}
       <span className="text-xs text-muted"><T>{"To use it in a video: open the video → Edit → Sound like me."}</T></span>
+    </section>
+  )
+}
+
+/** Which laptops have My voice, and installing it on one from here (a voice_setup job only that laptop takes). The
+ *  trained voices are kept in the studio's Google Drive too, so every laptop with My voice and Google Drive uses them. */
+function VoiceInstall() {
+  const link = useLink()
+  const toast = useToast()
+  const { t } = useT()
+  const laptops = useLaptops()
+  const [jobs, setJobs] = useState<Job[]>([])
+  useWatch("episodes/_app/jobs/", async () => setJobs((await episodeJobs(link, "_app")).filter((j) => j.type === "voice_setup")))
+  if (!laptops.length) return null
+  const busy = (name: string) => jobs.find((j: Job) => j.type === "voice_setup" && (j.params ?? {}).laptop === name && ["queued", "running"].includes(j.state))
+  const missing = laptops.filter((l) => !l.myvoice)
+  if (!missing.length) return null
+  return (
+    <section className="flex flex-col gap-2 rounded-2xl border-2 border-amber-300 bg-amber-50 p-3 text-sm">
+      <b><T>{"My voice is not installed on these laptops yet"}</T></b>
+      {missing.map((l) => {
+        const job = busy(l.name)
+        return (
+          <div key={l.name} className="flex flex-wrap items-center gap-2">
+            <span className="mr-auto font-semibold">{l.name}</span>
+            {job ? <span className="text-amber-900">{job.state === "running" ? (job.message ?? t("Installing…")) : t("Waiting for the laptop to start…")}</span> : (
+              <button type="button" disabled={!laptopOn(l)} onClick={async () => {
+                await newJob(link, "_app", "voice_setup", { laptop: l.name })
+                toast(t("{laptop} is installing My voice: 30–60 minutes; keep it on", { laptop: l.name }), "info")
+              }} className="rounded-lg bg-brand px-3 py-1.5 font-semibold text-white disabled:opacity-40">{t("Install on {laptop}", { laptop: l.name })}</button>
+            )}
+          </div>
+        )
+      })}
+      <p className="text-xs text-muted"><T>{"About 3.5 GB of free voice tools (MIT licence); the laptop makes videos again once it has finished. Trained voices are also kept in your Google Drive (Merry-Frames-Voices), so every laptop with My voice and Google Drive uses them."}</T></p>
     </section>
   )
 }

@@ -17,7 +17,8 @@ param(
     [Parameter(Mandatory = $true)][string]$SbKey,
     [string]$Folder = "Merry Frames Clips",
     [string]$Studio = "",
-    [int]$Drive = 0
+    [int]$Drive = 0,
+    [int]$Voice = 0
 )
 $ErrorActionPreference = "Stop"
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
@@ -109,6 +110,13 @@ try {
 }
 Remove-Item Env:\MF_WORKER_PASSWORD -ErrorAction SilentlyContinue
 $plain = $null
+
+if ($Voice -eq 1) {
+    Step "5. My voice (about 3.5 GB; 30 to 60 minutes)"
+    $py = Join-Path $AppDir "resources\python\Scripts\python.exe"
+    & $py (Join-Path $AppDir "tools\setup_myvoice.py")
+    if ($LASTEXITCODE -ne 0) { Say "My voice did not finish: in the app, My voice -> Install on this laptop tries again." }
+}
 
 Write-Host "`n== Done. This laptop now makes your videos." -ForegroundColor Green
 Say "It starts by itself whenever you sign in to Windows; in the app, More -> Laptops shows it with a green dot."

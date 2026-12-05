@@ -325,6 +325,18 @@ studio's own Google Drive (optional), adding from the device works for everyone.
   making new art (Art studio, art packs) and My voice training/models.
 - Usage page: each studio's space against its plan.
 
+## My voice on any laptop (5 Dec 2026, worker 3.24)
+
+- **Install anywhere:** `tools/setup_myvoice.py` no longer needs git (Applio 3.7.1 and SAM 2 come as pinned GitHub
+  zips; downloads with urllib). From the app: My voice → **Install on <laptop>** (a `voice_setup` job only that
+  laptop takes, with progress); or the setup file's **Also install My voice**. Laptops report `myvoice` in their
+  heartbeat.
+- **Models in Google Drive:** each save while training copies model.pth/.index/.json to
+  `My Drive/Merry-Frames-Voices/<studio>/<voice>/` (next to the studio's clips folder); any laptop of the studio with
+  My voice and Google Drive takes a newer one before using it (`myvoice.pull_model`); voices trained earlier go to
+  Drive the first time they are used. Never online (Supabase). Without Google Drive a model stays on its laptop.
+  Training itself continues where it stopped only on the same laptop (another laptop starts the rounds again).
+
 ## To do (decided 19 Nov 2026)
 
 - **Free offline translation: IndicTrans2** (AI4Bharat, MIT; 200M distilled models en→indic and indic→en, gated on

@@ -66,7 +66,7 @@ PROJECT_JOBS = frozenset({"art", "art_deliver", "yt_access"})
 YOUTUBE_JOBS = frozenset({"publish", "unpublish"})  # left to a laptop where the studio's channels are connected
 from link import Link, now, open_link
 
-VERSION = "3.23"
+VERSION = "3.24"
 HOME = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "MerryFarmsWorker"
 CONFIG = HOME / "config.json"
 HEARTBEAT = 20
@@ -946,8 +946,8 @@ def do_voice_train(link: Link, job: dict, cfg: dict, progress) -> str:
     is training on this laptop, this one waits its turn (sync_voice starts it)."""
     import myvoice
     if not myvoice.installed():
-        raise RuntimeError(f"My voice is not set up on {cfg['name']} yet (the voice tools in resources/applio and "
-                           "resources/rvc); ask the portal to set it up")
+        raise RuntimeError(f"My voice is not installed on {cfg['name']} yet: My voice → Install on {cfg['name']} "
+                           "(about 3.5 GB, 30-60 minutes)")
     p = job.get("params", {})
     who = myvoice.check(p.get("who") or "main")
     entry = voice_entry(link, who)
@@ -2106,6 +2106,33 @@ def do_transcribe(link: Link, job: dict, cfg: dict, progress) -> str:
     return text or "no words heard"
 
 
+def do_voice_setup(link: Link, job: dict, cfg: dict, progress) -> str:
+    """voice_setup laptop=<name>: install My voice (Applio, its Python and models; tools/setup_myvoice.py, about
+    3.5 GB) on this laptop, from the app. Only the laptop named takes it (link.claim_next)."""
+    import myvoice
+    if myvoice.installed():
+        return f"My voice is already installed on {cfg['name']}"
+    py = Path(sys.executable)
+    py = py.with_name("python.exe") if py.with_name("python.exe").exists() else py
+    progress("installing My voice: downloading the voice tools (about 3.5 GB; 30-60 minutes)", 2)
+    proc = subprocess.Popen([str(py), "-u", str(ROOT / "tools" / "setup_myvoice.py")], cwd=ROOT, stdout=subprocess.PIPE,
+                            stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace",
+                            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    tail: list[str] = []
+    steps = 0
+    for line in proc.stdout:
+        line = line.strip()
+        if not line:
+            continue
+        tail = (tail + [line])[-15:]
+        if line.startswith((">", "downloading")):
+            steps += 1
+            progress(f"installing My voice: {line.lstrip('> ')[:120]}", min(95, 2 + steps * 6))
+    if proc.wait() != 0 or not myvoice.installed():
+        raise RuntimeError("installing My voice stopped:\n" + "\n".join(tail))
+    return f"My voice installed on {cfg['name']}"
+
+
 def do_yt_access(link: Link, job: dict, cfg: dict, progress) -> str:
     """An admin switched YouTube uploads with Merry Frames' Google Cloud on or off for a studio (Tenants): hand the
     client out or take it back now (tools/ytaccess.py). Only the project laptop, for tenant #1."""
@@ -2537,7 +2564,8 @@ HANDLERS = {"scan": lambda link, job, cfg, progress: do_scan(link, job, cfg), "b
             "voice_train": do_voice_train, "voice_stop": do_voice_stop, "voice_try": do_voice_try,
             "voice_delete": do_voice_delete,
             "captions": do_captions, "usage": do_usage,
-            "voice_all": do_voice_all, "art_deliver": do_art_deliver, "yt_access": do_yt_access}
+            "voice_all": do_voice_all, "art_deliver": do_art_deliver, "yt_access": do_yt_access,
+            "voice_setup": do_voice_setup}
 
 
 BASE_HOME = HOME
@@ -2633,9 +2661,11 @@ class Worker:
                     return next((youtube.client_info(p) for p in (h / "youtube-client.json", h / ytaccess.GRANTED)
                                  if p.exists()), {})
                 clients = {t: client_of(t) for t in self.tenants}
+                import myvoice
+                voice_ready = myvoice.installed()
                 yt_of = {t: sorted(youtube.connected(tenants.home_for(BASE_HOME, t) / "youtube")) for t in self.tenants}
             except Exception:
-                yt_of, clients = {}, {}
+                yt_of, clients, voice_ready = {}, {}, False
             import tenants
             for t in self.tenants:
                 tl = tenants.PrefixLink(self.base, t)
@@ -2647,6 +2677,7 @@ class Worker:
                              own_laptop=bool(CONFIG_TENANT[0]), youtube=yt_of.get(t, []),
                              youtube_client=bool(clients.get(t)), google_client_id=(clients.get(t) or {}).get("client_id", ""),
                              google_client_kind=(clients.get(t) or {}).get("kind", ""),
+                             myvoice=voice_ready,
                              tenants=self.tenants if t == tenants.TENANT1 else [t],
                              files_port=getattr(self, "files_port", None), files_key=getattr(self, "files_key", None))
             if j:

@@ -1575,4 +1575,13 @@ export const TA: Record<string, string> = {
   "WhatsApp, answered the same day": "WhatsApp, அதே நாளில் பதில்",
   "over its plan's {n} MB": "திட்டத்தின் {n} MB-ஐத் தாண்டியது",
   "plan: {n} MB": "திட்டம்: {n} MB",
+  "My voice is not installed on these laptops yet": "இந்த லேப்டாப்புகளில் என் குரல் இன்னும் நிறுவப்படவில்லை",
+  "Installing…": "நிறுவுகிறது…",
+  "Waiting for the laptop to start…": "லேப்டாப் தொடங்குவதற்காகக் காத்திருக்கிறது…",
+  "{laptop} is installing My voice: 30–60 minutes; keep it on": "{laptop} என் குரலை நிறுவுகிறது: 30–60 நிமிடங்கள்; இயங்கியபடி வையுங்கள்",
+  "Install on {laptop}": "{laptop}-இல் நிறுவு",
+  "About 3.5 GB of free voice tools (MIT licence); the laptop makes videos again once it has finished. Trained voices are also kept in your Google Drive (Merry-Frames-Voices), so every laptop with My voice and Google Drive uses them.": "சுமார் 3.5 GB இலவசக் குரல் கருவிகள் (MIT உரிமம்); முடிந்ததும் லேப்டாப் மீண்டும் வீடியோக்களை உருவாக்கும். பயிற்சி பெற்ற குரல்கள் உங்கள் Google Drive-இலும் (Merry-Frames-Voices) வைக்கப்படும், அதனால் என் குரலும் Google Drive-உம் உள்ள எல்லா லேப்டாப்புகளும் அவற்றைப் பயன்படுத்தும்.",
+  "Also install My voice": "என் குரலையும் நிறுவு",
+  "Voice-overs in your own voice. About 3.5 GB more and 30–60 minutes; it can also be added later from My voice.": "உங்கள் சொந்தக் குரலில் குரல்வழி. கூடுதலாகச் சுமார் 3.5 GB, 30–60 நிமிடங்கள்; பின்னர் என் குரலிலிருந்தும் சேர்க்கலாம்.",
+  "It does everything for Merry Frames: videos, uploads, the daily backup and the usage check, whichever Merry Frames laptop is on. Only making new art (Art studio) needs the laptop with the project.": "இது Merry Frames-க்கு எல்லாவற்றையும் செய்யும்: வீடியோக்கள், பதிவேற்றங்கள், தினசரி காப்புப்பிரதி, பயன்பாட்டுச் சோதனை, எந்த Merry Frames லேப்டாப் இயங்கினாலும். புதிய கலை உருவாக்க (கலைக்கூடம்) மட்டும் திட்டம் உள்ள லேப்டாப் தேவை.",
 }
