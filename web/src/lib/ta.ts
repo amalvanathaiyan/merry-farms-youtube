@@ -1592,4 +1592,13 @@ export const TA: Record<string, string> = {
   "Ending": "முடிவு",
   "Your channel's logo, opening and ending, and frames are made by Merry Frames. See what your channel has, or ask for them, in More → Channels.": "உங்கள் சேனலின் லோகோ, தொடக்கம், முடிவு, ஃப்ரேம்களை Merry Frames உருவாக்கும். உங்கள் சேனலுக்கு என்ன உள்ளது எனப் பார்க்க அல்லது கேட்க: மேலும் → சேனல்கள்.",
   "Your plan uses Claude's copy mode: the laptop prepares the request, you paste it into claude.ai (a free account is enough) and paste the answer back. Claude by itself comes with the Pro plan.": "உங்கள் திட்டம் Claude-இன் நகல் முறையைப் பயன்படுத்துகிறது: லேப்டாப் கோரிக்கையைத் தயாரிக்கும், நீங்கள் அதை claude.ai-இல் ஒட்டி (இலவசக் கணக்கு போதும்) பதிலை மீண்டும் ஒட்டுவீர்கள். Claude தானாகச் செய்வது Pro திட்டத்தில் வரும்.",
+  "No pairing code: the laptop will ask for your password instead": "இணைப்புக் குறியீடு இல்லை: லேப்டாப் உங்கள் கடவுச்சொல்லைக் கேட்கும்",
+  "It pairs by itself with the one-time code in the file: no password. If it asks (the file is more than an hour old), type the code shown here, or make a new one.": "கோப்பில் உள்ள ஒருமுறைக் குறியீட்டால் அது தானாக இணையும்: கடவுச்சொல் தேவையில்லை. அது கேட்டால் (கோப்பு ஒரு மணி நேரத்துக்கு மேல் பழையது), இங்கே காட்டும் குறியீட்டைத் தட்டச்சு செய்யுங்கள், அல்லது புதியது உருவாக்குங்கள்.",
+  "Downloaded. The laptop keeps itself up to date after that.": "பதிவிறக்கப்பட்டது. அதன் பிறகு லேப்டாப் தானாகப் புதுப்பித்துக்கொள்ளும்.",
+  "Pairing code": "இணைப்புக் குறியீடு",
+  "(works once, for an hour)": "(ஒருமுறை, ஒரு மணி நேரம் மட்டும்)",
+  "A pairing code lets a laptop sign in without your password.": "இணைப்புக் குறியீடு மூலம் உங்கள் கடவுச்சொல் இல்லாமல் லேப்டாப் உள்நுழையலாம்.",
+  "Making…": "உருவாக்குகிறது…",
+  "New pairing code": "புதிய இணைப்புக் குறியீடு",
+  "Pairing codes work after the 6 Dec SQL (web/supabase/2026-12-06-laptop-pairing.sql) is run once.": "டிச. 6 SQL (web/supabase/2026-12-06-laptop-pairing.sql) ஒருமுறை இயக்கிய பின் இணைப்புக் குறியீடுகள் வேலை செய்யும்.",
 }

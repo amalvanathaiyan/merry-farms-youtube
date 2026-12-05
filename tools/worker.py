@@ -66,7 +66,7 @@ PROJECT_JOBS = frozenset({"art", "art_deliver", "yt_access"})
 YOUTUBE_JOBS = frozenset({"publish", "unpublish"})  # left to a laptop where the studio's channels are connected
 from link import Link, now, open_link
 
-VERSION = "3.27"
+VERSION = "3.28"
 HOME = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "MerryFarmsWorker"
 CONFIG = HOME / "config.json"
 HEARTBEAT = 20
@@ -2758,8 +2758,22 @@ class Worker:
                 self.job = None
         return True
 
+    def portal_admin(self) -> bool:
+        """Is this laptop signed in as a Merry Frames admin? (A laptop paired with a code has its own family login,
+        which sees only Merry Frames' own files: it must not make the daily backup or usage, or they would miss the
+        studios.) Asked once per run."""
+        if getattr(self, "_admin", None) is None:
+            try:
+                raw = self.base._raw("POST", "/rest/v1/rpc/is_portal_admin", b"{}", {"content-type": "application/json"})
+                self._admin = raw.strip() == b"true"
+            except Exception:
+                self._admin = not hasattr(self.base, "_raw")  # a folder link (tests, one laptop): no logins at all
+        return self._admin
+
     def daily_backup(self) -> None:
         """One backup a day (whichever portal laptop is on first that day)."""
+        if not self.portal_admin():
+            return  # a paired Merry Frames laptop: the backup, usage and grants are an admin laptop's
         if getattr(self, "art_on", "") != now()[:10]:
             try:  # once a day (and whenever an admin gives or takes away art): the art library and what each studio has
                 import artlib

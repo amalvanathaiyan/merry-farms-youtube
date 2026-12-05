@@ -3,7 +3,8 @@ Merry Frames Studio: set up a studio's own laptop, in one go. Started by the set
 -> Set up this laptop), which passes the studio, the login and the clips folder. Safe to run again (it updates the
 worker and skips what is already done).
 
-  1. Signs in to the studio (the password used in the app; asked once, kept locked on this laptop only).
+  1. Signs in to the studio with a one-time pairing code (in the setup file, or typed: More -> Laptops shows it),
+     which gives this laptop its own login; or, without a code, with the app password (kept locked on this laptop).
   2. Fetches the worker into %LOCALAPPDATA%\MerryFramesStudio\app.
   3. Google Drive (if chosen): installs Google Drive for desktop, waits for the sign-in, makes the clips folder.
      Without Drive: the clips folder is Videos\<folder> on this laptop.
@@ -12,7 +13,8 @@ worker and skips what is already done).
 param(
     [Parameter(Mandatory = $true)][string]$App,
     [Parameter(Mandatory = $true)][string]$Tenant,
-    [Parameter(Mandatory = $true)][string]$Email,
+    [string]$Email = "",
+    [string]$Code = "",
     [Parameter(Mandatory = $true)][string]$SbUrl,
     [Parameter(Mandatory = $true)][string]$SbKey,
     [string]$Folder = "Merry Frames Clips",
@@ -32,6 +34,33 @@ Say "This takes 10 to 20 minutes the first time. Keep the laptop on and online."
 
 Step "1. Sign in to your studio"
 $token = $null
+$plain = $null
+function Redeem([string]$c) {
+    # the one-time code gives this laptop its own login (web/supabase/2026-12-06-laptop-pairing.sql)
+    try {
+        return Invoke-RestMethod -Method Post -Uri "$SbUrl/rest/v1/rpc/redeem_pairing" -Headers @{ apikey = $SbKey } `
+            -ContentType "application/json" -Body (@{ code = $c } | ConvertTo-Json)
+    } catch { return $null }
+}
+$got = $null
+if ($Code) { $got = Redeem $Code; if (-not $got) { Say "The code in this setup file has been used or is more than an hour old." } }
+for ($try = 1; $try -le 3 -and -not $got; $try++) {
+    $typed = Read-Host "Pairing code (in the app: More -> Laptops), or press Enter to use your app password instead"
+    if (-not $typed.Trim()) { break }
+    $got = Redeem $typed
+    if (-not $got) { Write-Host "That code did not work (wrong, used, or more than an hour old). Make a new one in the app." -ForegroundColor Yellow }
+}
+if ($got -and $got.email) {
+    $Email = $got.email
+    $plain = $got.password
+    try {
+        $r = Invoke-RestMethod -Method Post -Uri "$SbUrl/auth/v1/token?grant_type=password" -Headers @{ apikey = $SbKey } `
+            -ContentType "application/json" -Body (@{ email = $Email; password = $plain } | ConvertTo-Json)
+        $token = $r.access_token
+        Say "paired: this laptop has its own login"
+    } catch { $plain = $null; Say "Pairing worked but signing in did not; use your app password instead." }
+}
+if (-not $token -and -not $Email) { $Email = (Read-Host "Your email in the app").Trim() }
 for ($try = 1; $try -le 3 -and -not $token; $try++) {
     $secure = Read-Host "Password for $Email (the one you use in the app; not shown)" -AsSecureString
     $plain = [Runtime.InteropServices.Marshal]::PtrToStringAuto([Runtime.InteropServices.Marshal]::SecureStringToBSTR($secure))

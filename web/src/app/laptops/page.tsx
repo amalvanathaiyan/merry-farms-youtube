@@ -8,14 +8,16 @@ import { SectionHeader } from "@/components/section-header"
 import { laptopOn, useLaptops } from "@/components/shell"
 import { timeAgo } from "@/components/ui"
 import { useApp, useStudio } from "@/lib/app-context"
+import { useToast } from "@/components/toast"
 import { useClipsFolder } from "@/lib/clips-folder"
+import { makePairing } from "@/lib/pairing"
 import { T, useT } from "@/lib/i18n"
 import { TENANT1 } from "@/lib/tenant"
 
 /** cmd.exe keeps % specially even inside quotes; PowerShell's single quotes double a quote. */
 const arg = (v: string) => `'${v.replace(/%/g, "%%").replace(/'/g, "''").replace(/"/g, "")}'`
 
-function setupFile(p: { app: string; tenant: string; email: string; folder: string; studio: string; drive: boolean; voice: boolean }): string {
+function setupFile(p: { app: string; tenant: string; email: string; folder: string; studio: string; drive: boolean; voice: boolean; code: string }): string {
   const sbUrl = process.env.NEXT_PUBLIC_SUPABASE_URL ?? ""
   const sbKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? ""
   const ps = [
@@ -24,7 +26,7 @@ function setupFile(p: { app: string; tenant: string; email: string; folder: stri
     "$p=Join-Path $env:TEMP 'merry-frames-install.ps1';",
     `Invoke-WebRequest -UseBasicParsing ${arg(`${p.app}/worker/install.ps1`)} -OutFile $p;`,
     `& $p -App ${arg(p.app)} -Tenant ${arg(p.tenant)} -Email ${arg(p.email)} -SbUrl ${arg(sbUrl)} -SbKey ${arg(sbKey)}`,
-    `-Folder ${arg(p.folder)} -Studio ${arg(p.studio)} -Drive ${p.drive ? 1 : 0} -Voice ${p.voice ? 1 : 0}`,
+    `-Folder ${arg(p.folder)} -Studio ${arg(p.studio)} -Drive ${p.drive ? 1 : 0} -Voice ${p.voice ? 1 : 0}${p.code ? ` -Code ${arg(p.code)}` : ""}`,
   ].join(" ")
   return [
     "@echo off",
@@ -38,7 +40,10 @@ function setupFile(p: { app: string; tenant: string; email: string; folder: stri
 
 export default function LaptopsPage() {
   const laptops = useLaptops()
-  const { tenant, user } = useApp()
+  const { tenant, user, role, portalAdmin } = useApp()
+  const toast = useToast()
+  const [code, setCode] = useState("")
+  const [pairing, setPairing] = useState(false)
   const studio = useStudio()
   const { folder } = useClipsFolder()
   const { t } = useT()
@@ -48,8 +53,23 @@ export default function LaptopsPage() {
   const own = tenant !== TENANT1
   const windows = typeof navigator !== "undefined" && /Windows/i.test(navigator.userAgent)
 
-  const download = () => {
-    const text = setupFile({ app: window.location.origin, tenant, email: user ?? "", folder, studio: studio?.name ?? "", drive, voice })
+  // the studio's owner (or a Merry Frames admin) pairs the laptop with a one-time code: nobody types a password
+  const canPair = own ? role === "owner" : portalAdmin
+  const newCode = async (): Promise<string> => {
+    if (!canPair) return ""
+    setPairing(true)
+    try {
+      const made = await makePairing(tenant)
+      if (made.error) { toast(`${t("No pairing code: the laptop will ask for your password instead")} (${t(made.error)})`, "problem"); return "" }
+      setCode(made.code ?? "")
+      return made.code ?? ""
+    } finally {
+      setPairing(false)
+    }
+  }
+  const download = async () => {
+    const c = await newCode()
+    const text = setupFile({ app: window.location.origin, tenant, email: user ?? "", folder, studio: studio?.name ?? "", drive, voice, code: c })
     const a = document.createElement("a")
     a.href = URL.createObjectURL(new Blob([text], { type: "application/octet-stream" }))
     a.download = "Merry Frames setup.cmd"
@@ -124,11 +144,22 @@ export default function LaptopsPage() {
           <ol className="list-decimal space-y-1.5 pl-5 text-sm">
             <li><T>{"Open the downloaded file Merry Frames setup.cmd (in Downloads)."}</T></li>
             <li><T>{"If Windows says \"Windows protected your PC\": tap More info, then Run anyway. (The file is made by this app for your studio.)"}</T></li>
-            <li>{t("Type the password you use in this app ({email}). It is kept locked on that laptop only.", { email: user })}</li>
+            <li>{canPair
+              ? t("It pairs by itself with the one-time code in the file: no password. If it asks (the file is more than an hour old), type the code shown here, or make a new one.")
+              : t("Type the password you use in this app ({email}). It is kept locked on that laptop only.", { email: user })}</li>
             {drive && <li><T>{"When Google Drive opens, sign in with your Google account; the setup waits for it."}</T></li>}
             <li><T>{"Wait until it says Done (10–20 minutes the first time). The laptop then shows here with a green dot."}</T></li>
           </ol>
-          {made && <p className="rounded-xl bg-brand-soft p-3 text-sm"><T>{"Downloaded. To update the worker later, run the same file again."}</T></p>}
+          {made && <p className="rounded-xl bg-brand-soft p-3 text-sm"><T>{"Downloaded. The laptop keeps itself up to date after that."}</T></p>}
+          {canPair && (
+            <div className="flex flex-wrap items-center gap-2 rounded-xl border border-line p-2 text-sm">
+              {code
+                ? <span>{t("Pairing code")}: <b className="font-mono text-lg tracking-widest">{code}</b> <span className="text-muted">{t("(works once, for an hour)")}</span></span>
+                : <span className="text-muted"><T>{"A pairing code lets a laptop sign in without your password."}</T></span>}
+              <button type="button" disabled={pairing} onClick={() => newCode()}
+                className="ml-auto rounded-lg border-2 border-line px-3 py-1.5 font-semibold disabled:opacity-40">{pairing ? t("Making…") : t("New pairing code")}</button>
+            </div>
+          )}
           {!own && <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900"><T>{"Never run it on the laptop with the project (the one that makes new art): it would replace that laptop's worker."}</T></p>}
         </details>
       )}
