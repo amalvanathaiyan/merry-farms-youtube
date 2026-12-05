@@ -34,6 +34,8 @@ const TOPICS: Topic[] = [
         ta: "**முதல் வீடியோவை உருவாக்குங்கள்**: முகப்பு → **புதிய வீடியோ** → கிளிப்புகளைத் தேர்ந்து → **வீடியோவை உருவாக்கு**. வரைவைப் பார்த்து, எடிட்டரில் விரும்பியதை மாற்றுங்கள் (ஃப்ரேம்கள் இருந்தால்: **ஃப்ரேமில் தலைப்புச் செய்தி** தட்டச்சு செய்யுங்கள்), பின்னர் **பதிவேற்றத் தயார் ✓**. லேப்டாப் முழுத் தர வீடியோவை உருவாக்கும்." },
       { en: "**Upload it yourself (works from day one)**: on the laptop open the video in the app → **Download for YouTube** → **Download the video** (and **Thumbnail**), copy the title, description and tags. In YouTube Studio: **Create → Upload videos** → choose the file, paste them, add the thumbnail → publish.",
         ta: "**நீங்களே பதிவேற்றுங்கள் (முதல் நாளிலிருந்தே)**: லேப்டாப்பில் செயலியில் அந்த வீடியோவைத் திறந்து → **YouTube-க்குப் பதிவிறக்கு** → **வீடியோவைப் பதிவிறக்கு** (மற்றும் **தம்ப்நெயில்**), தலைப்பு, விளக்கம், குறிச்சொற்களை நகலெடுங்கள். YouTube Studio-வில்: **Create → Upload videos** → கோப்பைத் தேர்ந்து, அவற்றை ஒட்டி, தம்ப்நெயிலைச் சேர்த்து → வெளியிடுங்கள்." },
+      { en: "**Optional: voice-overs in your own voice**: install **My voice** on the laptop and train it on 10 minutes of your reading: the topic **My voice: trained voices** below.",
+        ta: "**விருப்பம்: உங்கள் சொந்தக் குரலில் குரல்வழி**: லேப்டாப்பில் **என் குரல்** நிறுவி, 10 நிமிடம் நீங்கள் படித்ததில் பயிற்றுவியுங்கள்: கீழே உள்ள **என் குரல்: பயிற்றுவித்த குரல்கள்** தலைப்பு." },
       { en: "**Optional: let the laptop upload by itself**: either Merry Frames switches on uploads with its Google Cloud for your studio (ask them; they also add your channel's Google account), or you make your own free Google Cloud project: the next topic, **Uploading by the laptop: your own Google Cloud**. Your own project always wins when both are there.",
         ta: "**விருப்பம்: லேப்டாப்பே பதிவேற்றட்டும்**: Merry Frames தன் Google Cloud மூலம் உங்கள் ஸ்டுடியோவுக்குப் பதிவேற்றத்தை இயக்கலாம் (அவர்களிடம் கேளுங்கள்; உங்கள் சேனலின் Google கணக்கையும் அவர்கள் சேர்ப்பார்கள்), அல்லது உங்கள் சொந்த இலவச Google Cloud திட்டத்தை உருவாக்கலாம்: அடுத்த தலைப்பு, **லேப்டாப் பதிவேற்றம்: உங்கள் சொந்த Google Cloud**. இரண்டும் இருந்தால் உங்கள் சொந்தத் திட்டமே பயன்படும்." },
     ],
@@ -295,9 +297,12 @@ const TOPICS: Topic[] = [
     ],
   },
   {
+    id: "myvoice",
     title: { en: "My voice: trained voices", ta: "என் குரல்: பயிற்றுவித்த குரல்கள்" },
     numbered: true,
     points: [
+      { en: "**Install it on your laptop, once**: More → My voice → **Install on <your laptop>** (or tick **Also install My voice** in the setup file). Free voice tools, about 3.5 GB, 30–60 minutes; keep the laptop on. It makes videos again once it has finished. Your studio must be approved first.",
+        ta: "**உங்கள் லேப்டாப்பில் ஒருமுறை நிறுவுங்கள்**: மேலும் → என் குரல் → **<உங்கள் லேப்டாப்>-இல் நிறுவு** (அல்லது அமைப்புக் கோப்பில் **என் குரலையும் நிறுவு** டிக்). இலவசக் குரல் கருவிகள், சுமார் 3.5 GB, 30–60 நிமிடங்கள்; லேப்டாப்பை இயங்கியபடி வையுங்கள். முடிந்ததும் மீண்டும் வீடியோக்களை உருவாக்கும். உங்கள் ஸ்டுடியோ முதலில் ஒப்புதல் பெற்றிருக்க வேண்டும்." },
       { en: "**More → My voice → Add a voice**: a name, and a tick that it is that person's own voice and they agree. Only your own voices (the tools' rule).",
         ta: "**மேலும் → என் குரல் → குரலைச் சேர்**: ஒரு பெயர், அது அந்த நபரின் சொந்தக் குரல் என்றும் அவர் ஒப்புக்கொள்கிறார் என்றும் ஒரு டிக். உங்கள் சொந்தக் குரல்கள் மட்டும் (கருவிகளின் விதி)." },
       { en: "**Record** about 10 minutes of reading (at least 3): the sentences are shown big; a quiet room, the phone a hand's width away.",
@@ -310,6 +315,8 @@ const TOPICS: Topic[] = [
         ta: "ஒரு வீடியோவில்: **திருத்து → என் குரல் போல**, **யாருடைய குரல்**. எடிட்டரின் **என் குரலில்** ஒரு வரியை அதில் ஒலிக்கும்; **முழு வீடியோவை இயக்கு** அதையே பயன்படுத்தும். இப்படி உருவான வீடியோக்களை லேப்டாப் யூடியூபில் \"மாற்றப்பட்ட அல்லது செயற்கை உள்ளடக்கம்\" என்று குறிக்கும்." },
       { en: "**Delete this voice** removes its recordings, training and model for good; videos that used it go back to their usual voice.",
         ta: "**இந்தக் குரலை நீக்கு** அதன் பதிவுகள், பயிற்சி, மாதிரியை நிரந்தரமாக நீக்கும்; அதைப் பயன்படுத்திய வீடியோக்கள் வழக்கமான குரலுக்குத் திரும்பும்." },
+      { en: "**More than one laptop**: with Google Drive, each trained voice is also kept in My Drive → **Merry-Frames-Voices**, so every laptop of your studio with My voice uses it. Without Google Drive it stays on the laptop that trained it. Training that stopped half-way goes on only on that same laptop.",
+        ta: "**ஒன்றுக்கு மேற்பட்ட லேப்டாப்புகள்**: Google Drive இருந்தால், பயிற்சி பெற்ற ஒவ்வொரு குரலும் My Drive → **Merry-Frames-Voices**-இலும் வைக்கப்படும்; அதனால் என் குரல் உள்ள உங்கள் ஸ்டுடியோவின் எல்லா லேப்டாப்புகளும் அதைப் பயன்படுத்தும். Google Drive இல்லையெனில் பயிற்சி பெற்ற லேப்டாப்பிலேயே இருக்கும். பாதியில் நின்ற பயிற்சி அதே லேப்டாப்பில் மட்டுமே தொடரும்." },
     ],
   },
   {
