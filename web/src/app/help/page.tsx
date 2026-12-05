@@ -16,8 +16,8 @@ const TOPICS: Topic[] = [
     title: { en: "Start here: a new studio and channel, step by step", ta: "இங்கே தொடங்குங்கள்: புதிய ஸ்டுடியோ, சேனல், படிப்படியாக" },
     numbered: true,
     points: [
-      { en: "**Sign up**: open **merry-frames-studio.vercel.app** → **Sign up**. Type your name, email, a password (keep it: your laptop needs it too) and your studio or channel name. You can sign in at once; Merry Frames reviews each new studio (usually within a day) and until then no videos are made.",
-        ta: "**பதிவு செய்யுங்கள்**: **merry-frames-studio.vercel.app** திறந்து → **Sign up**. உங்கள் பெயர், மின்னஞ்சல், கடவுச்சொல் (நினைவில் வையுங்கள்: லேப்டாப்புக்கும் தேவை), ஸ்டுடியோ அல்லது சேனல் பெயரைத் தட்டச்சு செய்யுங்கள். உடனே உள்நுழையலாம்; ஒவ்வொரு புதிய ஸ்டுடியோவையும் Merry Frames சரிபார்க்கும் (பொதுவாக ஒரு நாளுக்குள்), அதுவரை வீடியோக்கள் உருவாகாது." },
+      { en: "**Sign up**: open **merry-frames-studio.vercel.app** → **Sign up**. Type your name, email, a password (keep it: your laptop needs it too) and your studio or channel name. You can sign in and start at once. (If Merry Frames is reviewing new studios at the time, the app says so, and videos are made once it is approved, usually within a day.)",
+        ta: "**பதிவு செய்யுங்கள்**: **merry-frames-studio.vercel.app** திறந்து → **Sign up**. உங்கள் பெயர், மின்னஞ்சல், கடவுச்சொல் (நினைவில் வையுங்கள்: லேப்டாப்புக்கும் தேவை), ஸ்டுடியோ அல்லது சேனல் பெயரைத் தட்டச்சு செய்யுங்கள். உடனே உள்நுழைந்து தொடங்கலாம். (அப்போது Merry Frames புதிய ஸ்டுடியோக்களைச் சரிபார்த்துக்கொண்டிருந்தால் செயலி அதைச் சொல்லும்; ஒப்புதலுக்குப் பின் வீடியோக்கள் உருவாகும், பொதுவாக ஒரு நாளுக்குள்.)" },
       { en: "**Install the app on your phone**: in the browser's menu choose **Add to Home screen** (or **Install app**). Open it from the icon from now on.",
         ta: "**போனில் செயலியை நிறுவுங்கள்**: உலாவியின் மெனுவில் **Add to Home screen** (அல்லது **Install app**) தேர்ந்தெடுங்கள். இனி அந்த ஐகானிலிருந்து திறங்கள்." },
       { en: "**Add your channel**: More → **Channels** → **Add a channel**. Its name, its handle (e.g. @MyChannel), a playlist name and hashtags → **Save**.",

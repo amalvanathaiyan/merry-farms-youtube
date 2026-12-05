@@ -21,6 +21,7 @@ from pathlib import Path
 from link import Link
 
 GRANTS, ACCESS, PUBLIC = "youtube-grants.json", "youtube-access.json", "google-client.json"
+SHARED = "youtube-client-shared.json"  # top of the link (Merry Frames only): the client, for the admins' app
 GRANTED = "granted-client.json"  # the studio's copy on the laptop working for it
 
 
@@ -35,6 +36,10 @@ def deliver(base: Link) -> str:
     own = youtube.HOME / "youtube-client.json"
     client = json.loads(own.read_text(encoding="utf-8")) if own.exists() else None
     info = youtube.client_info(own) if client else {}
+    if client:  # for the admins' app: flipping the switch hands it out at once, without this laptop
+        shared = {"client": client, "public": {"client_id": info.get("client_id", ""), "kind": info.get("kind", "")}}
+        if base.read_json(SHARED, None) != shared:
+            base.write_json(SHARED, shared)
     grants = (base.read_json(GRANTS, {}) or {}).get("studios") or {}
     on_count, changed = 0, 0
     for t in all_ids(base):

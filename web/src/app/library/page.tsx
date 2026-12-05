@@ -8,6 +8,7 @@ import { useCallback, useEffect, useState } from "react"
 import { SectionHeader } from "@/components/section-header"
 import { useToast } from "@/components/toast"
 import { useApp } from "@/lib/app-context"
+import { giveArtNow } from "@/lib/art-give"
 import { ART_PARTS, PART_LABEL, type ArtGrant, type ArtPart, type ArtRequests, type LibraryPack } from "@/lib/art"
 import type { Channel } from "@/lib/channels"
 import { T, useT } from "@/lib/i18n"
@@ -55,16 +56,20 @@ export default function ArtLibraryPage() {
 
   if (!base || !portalAdmin) return <p className="text-muted"><T>{"Only the portal's admins can see this page."}</T></p>
 
-  const saveGrants = async (next: ArtGrant[], said: string) => {
+  const saveGrants = async (next: ArtGrant[], tenant: string, given: boolean) => {
     await base.writeJson("art-grants.json", { grants: next })
     setGrants(next)
+    // copied to the studio right now from the app (no laptop needed); the project laptop's job is the safety net
+    let now: number | null = null
+    try { now = await giveArtNow(base, tenant, next, packs ?? []) } catch (e) { toast((e as Error).message, "problem") }
     await newJob(base, "_app", "art_deliver")
-    toast(t(said))
+    toast(t(now !== null ? (given ? "Given: the studio has it now" : "Taken away")
+      : (given ? "Given: a Merry Frames laptop copies it to the studio in a few minutes" : "Taken away")))
   }
   const give = async (g: ArtGrant) => {
     const rest = grants.filter((x) => !(x.tenant === g.tenant && x.channel === g.channel))
     await saveGrants(g.parts.length ? [...rest, { ...g, by: user ?? "portal", at: new Date().toISOString() }] : rest,
-      g.parts.length ? "Given: a Merry Frames laptop copies it to the studio in a few minutes" : "Taken away")
+      g.tenant, g.parts.length > 0)
     // the studio's open requests for that channel are answered
     const s = studios.find((x) => x.id === g.tenant)
     if (s?.requests.requests.some((r) => r.channel === g.channel && !r.done)) {

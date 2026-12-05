@@ -7,6 +7,7 @@ import { useCallback, useEffect, useState } from "react"
 import { useToast } from "@/components/toast"
 import { useApp } from "@/lib/app-context"
 import { T, useT } from "@/lib/i18n"
+import { giveYoutubeNow } from "@/lib/art-give"
 import { newJob } from "@/lib/link"
 
 interface Grants { studios: Record<string, { on: boolean; by?: string; at?: string }> }
@@ -35,11 +36,16 @@ export function YoutubeAccess({ tenantId }: { tenantId: string }) {
     try {
       // read again just before writing: another admin may have changed another studio meanwhile
       const cur = (await base.readJson<Grants>("youtube-grants.json")) ?? { studios: {} }
-      const studios = { ...cur.studios, [tenantId]: { on: next, by: user ?? "portal", at: new Date().toISOString() } }
+      const at = new Date().toISOString()
+      const studios = { ...cur.studios, [tenantId]: { on: next, by: user ?? "portal", at } }
       await base.writeJson("youtube-grants.json", { studios })
       setGrants({ studios })
+      // handed out (or taken back) right now from the app; the project laptop's job is the safety net
+      const now = await giveYoutubeNow(base, tenantId, next, at).catch(() => false)
       await newJob(base, "_app", "yt_access")
-      toast(t(next ? "Switched on: the main laptop gives them access in a minute or two" : "Switched off: their laptop stops uploading with it in a minute or two"))
+      toast(t(next
+        ? (now ? "Switched on: their laptop can upload with it within minutes" : "Switched on: the main laptop gives them access in a minute or two")
+        : "Switched off: their laptop stops uploading with it in a minute or two"))
     } finally {
       setBusy(false)
     }

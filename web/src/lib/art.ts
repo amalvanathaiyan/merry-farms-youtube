@@ -18,7 +18,12 @@ export interface GivenChannel { pack: string; name?: string; parts: ArtPart[]; f
 export interface GivenArt { channels?: Record<string, GivenChannel>; at?: string }
 export interface ArtRequest { channel: string; parts: ArtPart[]; note?: string; at: string; by?: string; done?: string }
 export interface ArtRequests { requests: ArtRequest[] }
-export interface LibraryPack { id: string; name: string; parts: Partial<Record<ArtPart, string[]>>; preview?: string }
+export interface LibraryPack {
+  id: string; name: string; parts: Partial<Record<ArtPart, string[]>>; preview?: string
+  colors?: Record<string, string>
+  /** every part file, online in library/<pack>/ (so the app can give them without a laptop) */
+  files?: Record<string, { sha: string; size: number }>
+}
 export interface ArtGrant { tenant: string; channel: string; pack: string; parts: ArtPart[]; by?: string; at?: string }
 
 /** What this studio's channels were given. Tenant #1 (Merry Frames) has its own art in its folders: everything. */

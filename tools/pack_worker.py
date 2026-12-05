@@ -15,6 +15,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "web" / "worker" / "worker.zip"
+VERSION_FILE = ROOT / "web" / "public" / "worker" / "version.txt"
 SKIP = {"build_njn_brand.py", "build_ss_brand.py", "pack_worker.py"}  # the portal's own art; this packer
 
 
@@ -40,6 +41,9 @@ def main() -> None:
         z.writestr(zipfile.ZipInfo("channels.json", (2026, 1, 1, 0, 0, 0)), json.dumps({"channels": []}, indent=1))
         z.writestr(zipfile.ZipInfo("worker-version.txt", (2026, 1, 1, 0, 0, 0)), version())
     OUT.parent.mkdir(parents=True, exist_ok=True)
+    # the version the laptops check for self-updating (public: only a number; the code itself needs a sign-in)
+    VERSION_FILE.parent.mkdir(parents=True, exist_ok=True)
+    VERSION_FILE.write_text(version(), encoding="ascii")
     if OUT.exists() and OUT.read_bytes() == buf.getvalue():
         print(f"{OUT} already up to date (worker {version()})")
         return

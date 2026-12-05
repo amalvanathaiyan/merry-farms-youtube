@@ -58,6 +58,7 @@ if (Test-Path $pidFile) {
     if ($was) { Say "stopping the running worker to update it"; $was | Stop-Process -Force; Start-Sleep -Seconds 2 }
 }
 Expand-Archive $zip $AppDir -Force   # resources\ (the tools already installed) is kept
+Set-Content -Path (Join-Path $AppDir "app-url.txt") -Value $App -Encoding ascii   # where the worker updates itself from
 Remove-Item $zip -Force
 Say "worker $(Get-Content (Join-Path $AppDir 'worker-version.txt'))"
 

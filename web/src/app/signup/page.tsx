@@ -68,7 +68,7 @@ export default function SignUpPage() {
               <input required minLength={2} maxLength={60} value={f.studio} onChange={(e) => set("studio", e.target.value)} placeholder={t("e.g. Ravi's Kitchen")} className={input} /></label>
 
             <div className="rounded-xl bg-white p-3 text-sm">
-              <p className="mb-2"><T>{"Your studio is ready to sign in at once. We review each new studio (usually within a day); once approved, the laptops make, edit and upload your videos."}</T></p>
+              <p className="mb-2"><T>{"Your studio is ready at once. If Merry Frames reviews new studios at the time, videos are made once it is approved (usually within a day)."}</T></p>
               <b><T>{"Free plan to start"}</T></b>
               <ul className="mt-1 list-disc pl-5 text-muted">
                 <li><T vars={{ n: String(free.videos_month) }}>{"{n} videos a month"}</T></li>

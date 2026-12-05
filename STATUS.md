@@ -296,6 +296,21 @@ studio's own Google Drive (optional), adding from the device works for everyone.
 - Still the admin's step: add the studio's channel Google account as a test user in Google Cloud while the app is in
   Testing. Their uploads share the project's daily uploads.
 
+## Studios independent of the owner and the project laptop (5 Dec 2026, worker 3.22)
+
+- **Sign-ups without waiting:** Tenants → "Approve new sign-ups automatically" (`signup-policy.json`); the sign-up
+  function then starts a new studio as a trial. **Needs `web/supabase/2026-12-05-independent-studios.sql` run once**
+  (owner step). The same SQL stops a studio from writing what the portal decides for it (studio.json: status and
+  plan; art-given.json, given-art/; youtube-access.json, google-client.json): before, an owner could edit its plan.
+- **Self-updating laptops:** a laptop set up with the setup file checks `<app>/worker/version.txt` hourly between
+  jobs (written by `tools/pack_worker.py`), downloads `/api/worker/code` with its sign-in, unpacks it over the app
+  folder and restarts. Laptops installed before 3.22 need the setup file run once more.
+- **Grants without the project laptop:** giving art (Art library) or switching on YouTube uploads (Tenants) is done
+  by the admin's app at once (`web/src/lib/art-give.ts`: copies `library/<pack>/…`, which the project laptop now puts
+  online with each pack, and `youtube-client-shared.json`); the project laptop's jobs remain the safety net.
+- What a studio does need from Merry Frames: nothing day to day. Optional: art (asked on Channels, given by an admin),
+  uploads with Merry Frames' Google Cloud (or its own project), a bigger plan.
+
 ## To do (decided 19 Nov 2026)
 
 - **Free offline translation: IndicTrans2** (AI4Bharat, MIT; 200M distilled models en→indic and indic→en, gated on

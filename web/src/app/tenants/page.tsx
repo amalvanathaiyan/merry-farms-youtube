@@ -21,7 +21,7 @@ const STATUS_LABEL: Record<Application["status"], string> = {
 }
 interface Person { email: string; tenant: string; role: "owner" | "editor" | "viewer" }
 interface AuditEntry { at: string; by: string; what: string }
-interface SignUp { id: string; name: string; owner: string; created: string }
+interface SignUp { id: string; name: string; owner: string; created: string; status?: Tenant["status"] }
 
 async function audit(base: Link, by: string, what: string) {
   const log = (await base.readJson<AuditEntry[]>("audit.json")) ?? []
@@ -45,7 +45,7 @@ export default function TenantsPage() {
     const ups = (await Promise.all((await base.list("signups/")).filter((n) => n.endsWith(".json")).map((n) => base.readJson<SignUp>(n))))
       .filter((u): u is SignUp => !!u && !tf.tenants.some((x) => x.id === u.id))
     if (ups.length) {
-      tf = { ...tf, tenants: [...tf.tenants, ...ups.map((u): Tenant => ({ id: u.id, name: u.name, status: "review", plan: "free", laptops: "portal", owners: [u.owner], created: u.created, signed_up: true }))] }
+      tf = { ...tf, tenants: [...tf.tenants, ...ups.map((u): Tenant => ({ id: u.id, name: u.name, status: u.status ?? "review", plan: "free", laptops: "portal", owners: [u.owner], created: u.created, signed_up: true }))] }
       await base.writeJson("tenants.json", tf)
       await audit(base, "sign-up", `new studio${ups.length > 1 ? "s" : ""}: ${ups.map((u) => `${u.id} (${u.owner})`).join(", ")}`)
     }
@@ -124,6 +124,7 @@ export default function TenantsPage() {
 
       <section className="flex flex-col gap-2">
         <h2 className="px-1 text-lg font-bold"><T>{"Tenants"}</T></h2>
+        <AutoApprove base={base} />
         <div className="rounded-2xl border-2 border-line bg-white p-3 text-sm">
           <b>Merry Frames</b> · <T>{"portal-owned"}</T> · Merry Farms, NivaJoyNithin
           <p className="text-muted"><T>{"Tenant #1: no limits, never billed. Its people are the portal's members."}</T></p>
@@ -153,6 +154,30 @@ export default function TenantsPage() {
           : <p className="text-muted"><T>{"Nothing yet."}</T></p>}
       </section>
     </>
+  )
+}
+
+/** Sign-ups start at once (a trial) instead of waiting for a review: signup-policy.json, read by the sign-up function
+ *  (web/supabase/2026-12-05-independent-studios.sql). The portal can still pause or end any studio. */
+function AutoApprove({ base }: { base: Link }) {
+  const { t } = useT()
+  const [on, setOn] = useState<boolean | null>(null)
+  useEffect(() => {
+    let gone = false
+    base.readJson<{ auto_approve?: boolean }>("signup-policy.json").then((p) => { if (!gone) setOn(!!p?.auto_approve) })
+    return () => { gone = true }
+  }, [base])
+  if (on === null) return null
+  return (
+    <label className="flex items-start gap-2 rounded-2xl border-2 border-line bg-white p-3 text-sm">
+      <input type="checkbox" className="mt-0.5 size-5" checked={on} onChange={async (e) => {
+        const next = e.target.checked
+        await base.writeJson("signup-policy.json", { auto_approve: next, at: new Date().toISOString() })
+        setOn(next)
+      }} />
+      <span><b>{t("Approve new sign-ups automatically")}</b><br />
+        <span className="text-muted">{t("New studios can make and upload videos at once, on the Free plan, without waiting for you. You can still pause or end any studio here. (Needs the 5 Dec SQL, web/supabase/2026-12-05-independent-studios.sql, run once.)")}</span></span>
+    </label>
   )
 }
 

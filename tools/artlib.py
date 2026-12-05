@@ -62,14 +62,25 @@ def publish(base: Link) -> str:
     for pid, p in packs().items():
         parts = {k: [x for x in p.get("parts", {}).get(k, []) if (p["dir"] / x).exists()] for k in PARTS}
         prev = p["dir"] / p.get("preview", "brand/preview.png")
-        entry = {"id": pid, "name": p.get("name", pid), "parts": {k: v for k, v in parts.items() if v}}
+        entry = {"id": pid, "name": p.get("name", pid), "parts": {k: v for k, v in parts.items() if v},
+                 "colors": p.get("colors") or {}}
+        old = next((x for x in ((base.read_json(LIBRARY, {}) or {}).get("packs") or []) if x.get("id") == pid), {})
         if prev.exists():
             name = f"library/{pid}/preview.png"
             entry["preview"] = name
             entry["preview_sha"] = sha1(prev)
-            old = next((x for x in ((base.read_json(LIBRARY, {}) or {}).get("packs") or []) if x.get("id") == pid), {})
             if old.get("preview_sha") != entry["preview_sha"]:
                 base.put_file(prev, name)
+        # every part's files online too (library/<pack>/<file>, only Merry Frames can read them), so giving art in
+        # the app copies them to the studio at once, without this laptop (web/src/lib/art-give.ts)
+        files = {}
+        for f in sorted({x for v in parts.values() for x in v}):
+            src = p["dir"] / f
+            h = sha1(src)
+            if (old.get("files") or {}).get(f, {}).get("sha") != h:
+                base.put_file(src, f"library/{pid}/{f}")
+            files[f] = {"sha": h, "size": src.stat().st_size}
+        entry["files"] = files
         lib.append(entry)
     data = {"packs": lib}
     old = base.read_json(LIBRARY, {}) or {}

@@ -66,7 +66,7 @@ PROJECT_JOBS = frozenset({"art", "art_deliver", "yt_access"})
 YOUTUBE_JOBS = frozenset({"publish", "unpublish"})  # left to a laptop where the studio's channels are connected
 from link import Link, now, open_link
 
-VERSION = "3.21"
+VERSION = "3.22"
 HOME = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "MerryFarmsWorker"
 CONFIG = HOME / "config.json"
 HEARTBEAT = 20
@@ -125,6 +125,62 @@ def install(remove: bool = False) -> None:
         print("started it now")
     else:
         print("it is already running")
+
+
+APP_URL = "https://merry-frames-studio.vercel.app"  # where a laptop set up with the setup file updates from
+UPDATE_EVERY = 3600
+_last_update_check = [0.0]
+
+
+def _newer(a: str, b: str) -> bool:
+    """Is version a newer than version b ("3.21" > "3.9")?"""
+    def parts(v: str) -> tuple:
+        return tuple(int(x) for x in re.findall(r"\d+", v))
+    try:
+        return parts(a) > parts(b)
+    except ValueError:
+        return False
+
+
+def self_update(base) -> bool:
+    """A laptop set up with the setup file (no git): once an hour, between jobs, ask the app which worker version is
+    current; when it is newer, download it (signed in, as the setup does), unpack it over the app folder (the tools in
+    resources\ and this laptop's settings are kept) and start again. Nobody has to run the setup file again."""
+    import io
+    import urllib.request
+    import zipfile
+    if PROJECT or time.time() - _last_update_check[0] < UPDATE_EVERY:
+        return False
+    _last_update_check[0] = time.time()
+    try:
+        app = (ROOT / "app-url.txt").read_text(encoding="ascii").strip() if (ROOT / "app-url.txt").exists() else APP_URL
+        with urllib.request.urlopen(f"{app}/worker/version.txt", timeout=20) as r:
+            latest = r.read().decode("ascii", "replace").strip()
+        if not _newer(latest, VERSION):
+            return False
+        token = base._auth() if hasattr(base, "_auth") else ""
+        if not token:
+            return False
+        log(f"a newer worker is out ({latest}); updating this laptop")
+        req = urllib.request.Request(f"{app}/api/worker/code", headers={"authorization": f"Bearer {token}"})
+        with urllib.request.urlopen(req, timeout=120) as r:
+            data = r.read()
+        with zipfile.ZipFile(io.BytesIO(data)) as z:
+            names = z.namelist()
+            if "tools/worker.py" not in names:
+                raise RuntimeError("the download is not a worker")
+            z.extractall(ROOT)
+        log(f"updated to {latest}; starting again")
+        # start the new worker a few seconds after this one has stopped (it frees the file server's port)
+        (HOME / "worker.pid").unlink(missing_ok=True)
+        py = Path(sys.executable)
+        pyw = py.with_name("pythonw.exe") if py.with_name("pythonw.exe").exists() else py
+        cmd = f'ping -n 6 127.0.0.1 >nul & start "" "{pyw}" "{ROOT / "tools" / "worker.py"}" run'
+        subprocess.Popen(["cmd", "/c", cmd], cwd=str(ROOT), creationflags=0x08000000 | 0x00000008)  # no window, detached
+        os._exit(0)
+    except Exception as e:
+        log("could not update the worker:", e)
+        return False
 
 
 def running() -> bool:
@@ -2766,6 +2822,8 @@ class Worker:
                     last_scan = time.time()
                     if not CONFIG_TENANT[0]:
                         self.daily_backup()
+                    if not PROJECT:
+                        self_update(self.base)  # a laptop set up with the setup file keeps itself up to date
                 worked = self.run_one()
                 if not forever and not worked:
                     break
