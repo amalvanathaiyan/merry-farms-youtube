@@ -129,6 +129,58 @@ def deliver(base: Link) -> str:
     return f"art delivered to {studios} studio(s), {sent} file(s) sent"
 
 
+OWN = "own-art.json"  # Merry Frames' own channels' art, shared by the project laptop with its other laptops
+OWN_GLOBS = ("animations/*.mp4", "sounds/*.wav", "brand/*.png", "thumbnails/*.png", "frames/*.png", "frames/*.json")
+
+
+def share_own(base: Link) -> str:
+    """Project laptop: Merry Frames' own channels' art (each channel's folder in this project) online under
+    own-art/<folder>/, so a Merry Frames laptop set up with the setup file makes the same openings, endings and
+    thumbnails. Only Merry Frames' people can read it (the top of the link)."""
+    chans = (base.read_json("channels.json", {}) or {}).get("channels") or []
+    old = (base.read_json(OWN, {}) or {}).get("folders") or {}
+    folders, sent = {}, 0
+    for c in chans:
+        folder = c.get("folder") or c.get("id")
+        d = ROOT / folder
+        if not folder or not d.is_dir():
+            continue
+        files = {}
+        for pattern in OWN_GLOBS:
+            for p in sorted(d.glob(pattern)):
+                rel = p.relative_to(d).as_posix()
+                h = sha1(p)
+                if (old.get(folder) or {}).get(rel) != h:
+                    base.put_file(p, f"own-art/{folder}/{rel}")
+                    sent += 1
+                files[rel] = h
+        folders[folder] = files
+    if folders != old:
+        base.write_json(OWN, {"folders": folders, "at": now()})
+    return f"Merry Frames' art shared with its laptops: {len(folders)} channel(s), {sent} file(s) sent"
+
+
+def fetch_own(base: Link, home: Path) -> int:
+    """A Merry Frames laptop set up with the setup file: the channels' art into <app>/<folder>/ (where make_video
+    looks for tenant #1's art). Only what changed is downloaded. Returns how many files came down."""
+    data = base.read_json(OWN, {}) or {}
+    seen = home / OWN
+    if seen.exists() and seen.read_text(encoding="utf-8") == json.dumps(data, sort_keys=True) and all(
+            (ROOT / folder / rel).exists() for folder, files in (data.get("folders") or {}).items() for rel in files):
+        return 0
+    n = 0
+    for folder, files in (data.get("folders") or {}).items():
+        for rel, h in files.items():
+            local = ROOT / folder / rel
+            if not (local.exists() and sha1(local) == h):
+                local.parent.mkdir(parents=True, exist_ok=True)
+                base.get_file(f"own-art/{folder}/{rel}", local)
+                n += 1
+    home.mkdir(parents=True, exist_ok=True)
+    seen.write_text(json.dumps(data, sort_keys=True), encoding="utf-8")
+    return n
+
+
 def fetch(link: Link, home: Path) -> dict[str, str]:
     """A studio's laptop: its channels' given art in <home>/art/<channel>/; {channel: folder} for make_video."""
     given = (link.read_json(GIVEN, {}) or {}).get("channels") or {}

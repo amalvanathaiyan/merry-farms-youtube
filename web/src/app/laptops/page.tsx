@@ -1,6 +1,6 @@
 "use client"
 /* Laptops: which computers make the videos, whether they are on, and what they are doing; and setting up the
- * studio's own laptop in one go: a setup file made here for this studio and login (it fetches
+ * studio's own laptop (or another Merry Frames laptop) in one go: a setup file made here for this studio and login (it fetches
  * public/worker/install.ps1, which signs in, gets the worker, installs Google Drive if wanted, and starts it). */
 import { Download, FolderOpen, HardDrive, Laptop as LaptopIcon } from "lucide-react"
 import { useState } from "react"
@@ -86,17 +86,25 @@ export default function LaptopsPage() {
       })}
       {!laptops.length && <p className="rounded-2xl border border-dashed border-line p-6 text-center text-muted"><T>{"No laptop has connected yet."}</T></p>}
 
-      {own && user && (
-        <section className="flex flex-col gap-3 rounded-2xl border-2 border-brand bg-white p-4">
-          <h2 className="flex items-center gap-2 text-lg font-bold"><LaptopIcon className="size-6 text-brand" aria-hidden /> <T>{"Set up your laptop"}</T></h2>
-          <p className="text-sm text-muted"><T>{"Your videos are made on your own Windows laptop. One setup file does everything: it installs the free tools, signs the laptop in to your studio and starts by itself whenever Windows starts."}</T></p>
+      {user && (
+        <details open={own} className="group flex flex-col gap-3 rounded-2xl border-2 border-brand bg-white p-4 [&[open]>*+*]:mt-3">
+          <summary className="flex cursor-pointer list-none items-center gap-2 text-lg font-bold"><LaptopIcon className="size-6 text-brand" aria-hidden /> <T>{own ? "Set up your laptop" : "Add another Merry Frames laptop"}</T></summary>
+          {own
+            ? <p className="text-sm text-muted"><T>{"Your videos are made on your own Windows laptop. One setup file does everything: it installs the free tools, signs the laptop in to your studio and starts by itself whenever Windows starts."}</T></p>
+            : <div className="flex flex-col gap-2 text-sm text-muted">
+                <p><T>{"Any Windows laptop you sign in to can help make Merry Frames' videos. One setup file does everything: it installs the free tools, signs the laptop in with your login and starts by itself whenever Windows starts. It gets the channels' openings, endings and thumbnails from the main laptop (the one with the project) by itself."}</T></p>
+                <p><T>{"It works only for Merry Frames: studios' videos, the art library, backups and the Art studio stay on the main laptop."}</T></p>
+                <p><T>{"To upload from it: copy the Google Cloud client file (client_secret_….json) into its Downloads, then More → Channels → Connect next to this laptop. Until then the main laptop does the uploading."}</T></p>
+              </div>}
           {!windows && <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900"><T>{"Open this page on the Windows laptop you want to use (sign in to the app there), then download the setup file."}</T></p>}
 
           <fieldset className="flex flex-col gap-2">
             <legend className="mb-1 text-sm font-semibold"><T>{"Do you keep your videos in Google Drive?"}</T></legend>
             <label className="flex items-start gap-2 rounded-xl border border-line p-2">
               <input type="radio" checked={drive} onChange={() => setDrive(true)} className="mt-1" />
-              <span><b><T>{"Yes, use my Google Drive"}</T></b><br /><span className="text-sm text-muted">{t("The setup installs Google Drive for desktop (free, from Google), you sign in with your own Google account, and it makes the folder {folder} in My Drive.", { folder })}</span></span>
+              <span><b><T>{"Yes, use my Google Drive"}</T></b><br /><span className="text-sm text-muted">{own
+                ? t("The setup installs Google Drive for desktop (free, from Google), you sign in with your own Google account, and it makes the folder {folder} in My Drive.", { folder })
+                : t("The setup installs Google Drive for desktop. Sign in with the Google account whose My Drive has {folder}, so this laptop sees the same clips.", { folder })}</span></span>
             </label>
             <label className="flex items-start gap-2 rounded-xl border border-line p-2">
               <input type="radio" checked={!drive} onChange={() => setDrive(false)} className="mt-1" />
@@ -116,7 +124,8 @@ export default function LaptopsPage() {
             <li><T>{"Wait until it says Done (10–20 minutes the first time). The laptop then shows here with a green dot."}</T></li>
           </ol>
           {made && <p className="rounded-xl bg-brand-soft p-3 text-sm"><T>{"Downloaded. To update the worker later, run the same file again."}</T></p>}
-        </section>
+          {!own && <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900"><T>{"Never run it on the main laptop: it would replace the worker that serves the studios."}</T></p>}
+        </details>
       )}
 
       <section className="flex flex-col gap-2 rounded-2xl border-2 border-line bg-white p-4 text-sm leading-relaxed">

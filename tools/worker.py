@@ -57,9 +57,16 @@ import clips
 import suggest
 from analyse import analyse
 from common import ROOT, ffmpeg
+
+# the laptop with the whole project (a git clone: the art sources, the art packs, the build tools); a laptop set up
+# with the setup file has only the worker. Some jobs need the project: the Art studio's refinements and handing out
+# the art library.
+PROJECT = (ROOT / ".git").exists()
+PROJECT_JOBS = frozenset({"art", "art_deliver"})
+YOUTUBE_JOBS = frozenset({"publish", "unpublish"})  # left to a laptop where the studio's channels are connected
 from link import Link, now, open_link
 
-VERSION = "3.19"
+VERSION = "3.20"
 HOME = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "MerryFarmsWorker"
 CONFIG = HOME / "config.json"
 HEARTBEAT = 20
@@ -463,6 +470,12 @@ def sync_channels(link: Link) -> list[dict]:
         os.environ["MF_ART_DIRS"] = json.dumps(dirs)
     else:
         os.environ.pop("MF_ART_DIRS", None)
+        if not PROJECT:  # a Merry Frames laptop set up with the setup file: the channels' art from the project laptop
+            import artlib
+            try:
+                artlib.fetch_own(link, HOME)
+            except Exception as e:
+                log("could not fetch Merry Frames' art:", e)
     path = HOME / "channels.json"
     path.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
     os.environ["MF_CHANNELS"] = str(path)
@@ -2036,8 +2049,8 @@ def do_art_deliver(link: Link, job: dict, cfg: dict, progress) -> str:
     """Merry Frames' admins changed what art a studio's channel has (More → Art library): refresh the library and
     copy each studio exactly its given parts (tools/artlib.py). Only a portal laptop, for tenant #1, does this."""
     import artlib
-    if getattr(link, "pre", ""):
-        raise RuntimeError("only Merry Frames gives out art")
+    if getattr(link, "pre", "") or not PROJECT:
+        raise RuntimeError("only Merry Frames' project laptop gives out art")
     progress("updating the art library")
     lib = artlib.publish(link)
     progress("copying the given art to the studios")
@@ -2571,7 +2584,11 @@ class Worker:
         job = None
         for t in self.tenants:
             self.link = enter_tenant(self.base, t)
-            job = self.link.claim_next(self.name)
+            import youtube
+            # a laptop set up with the setup file leaves the project's jobs, and uploads when it has no channel
+            # connected, to the project laptop (which says "not connected" itself if it has none either)
+            skip = set() if PROJECT else set(PROJECT_JOBS) | (set() if youtube.connected() else set(YOUTUBE_JOBS))
+            job = self.link.claim_next(self.name, skip)
             if job:
                 job["_tenant"] = t
                 break
@@ -2619,8 +2636,10 @@ class Worker:
         if getattr(self, "art_on", "") != now()[:10]:
             try:  # once a day (and whenever an admin gives or takes away art): the art library and what each studio has
                 import artlib
-                log(artlib.publish(self.base))
-                log(artlib.deliver(self.base))
+                if PROJECT:
+                    log(artlib.publish(self.base))
+                    log(artlib.deliver(self.base))
+                    log(artlib.share_own(self.base))
                 self.art_on = now()[:10]
             except Exception as e:
                 log("art library failed:", e)
@@ -2656,7 +2675,7 @@ class Worker:
             log("could not read the channel list:", e)
         try:
             import art
-            if self.tenants[0] == "merryframes":  # the portal's own laptops share the portal's art
+            if PROJECT and self.tenants[0] == "merryframes":  # the project laptop shares the portal's art
                 art.gallery(self.link)  # the channels' art for the Art studio
         except Exception as e:
             log("could not share the art:", e)

@@ -89,7 +89,7 @@ def served(base: Link, cfg: dict) -> list[str]:
     served tenant whose videos are made on the portal's laptops, unless that studio has set up its own laptop; a
     tenant's own laptop works only for that tenant."""
     own = cfg.get("tenant")
-    if own and own != TENANT1:
+    if own:  # a studio's own laptop, or a Merry Frames laptop set up with the setup file: only that studio
         return [own]
     data = base.read_json("tenants.json", {}) or {}
     listed = data.get("tenants", [])

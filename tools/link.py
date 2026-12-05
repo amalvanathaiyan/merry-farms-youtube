@@ -70,9 +70,12 @@ class Link:
                     out.append(j)
         return sorted(out, key=lambda j: (j.get("created", ""), j.get("seq", 0)))
 
-    def claim_next(self, laptop: str) -> dict | None:
-        """Take the oldest waiting job, one whose laptop stopped answering, or one resting until a time now past."""
+    def claim_next(self, laptop: str, skip: frozenset | set = frozenset()) -> dict | None:
+        """Take the oldest waiting job, one whose laptop stopped answering, or one resting until a time now past
+        (skip: job types this laptop leaves for another one)."""
         for j in self.jobs():
+            if j.get("type") in skip:
+                continue
             meant = (j.get("params") or {}).get("laptop")
             if meant and meant != laptop:
                 continue  # for another laptop (connecting a channel happens on the laptop someone sits at)

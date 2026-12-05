@@ -269,6 +269,19 @@ studio's own Google Drive (optional), adding from the device works for everyone.
   dedicated upload quota of about 100 uploads a day and no longer mentions the private lock for unaudited projects.
 - A studio does **not** need Claude: the free plan uses the manual way (paste into claude.ai) or plain editing.
 
+## More Merry Frames laptops with the setup file (5 Dec 2026, worker 3.20)
+
+- More → Laptops → **Add another Merry Frames laptop** (folded; the same setup file as a studio's, with tenant
+  `merryframes`): any Windows laptop signed in with a Merry Frames login. It works **only for Merry Frames**
+  (`tenants.served`: a laptop with a tenant in its settings serves only that one); studios, the art library, backups,
+  Google client sharing and the Art studio stay on the **project laptop** (`worker.PROJECT`: the git clone). It never
+  takes `art` or `art_deliver` jobs, nor uploads while none of Merry Frames' channels is connected on it.
+- The channels' art reaches it through the link: the project laptop shares each Merry Frames channel folder's
+  animations, sounds, pictures and frames as `own-art/<folder>/` + `own-art.json` once a day (`artlib.share_own`);
+  the other laptop downloads what changed into its app folder (`artlib.fetch_own`).
+- To upload from it: the Google Cloud client file into its Downloads and Connect there; until then the project laptop
+  uploads.
+
 ## To do (decided 19 Nov 2026)
 
 - **Free offline translation: IndicTrans2** (AI4Bharat, MIT; 200M distilled models en→indic and indic→en, gated on
