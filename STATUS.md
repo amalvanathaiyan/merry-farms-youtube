@@ -256,6 +256,19 @@ studio's own Google Drive (optional), adding from the device works for everyone.
   frames, shown only when a channel of the video has frames), is written in the band. Logo and frames panels in the
   editor show only when the studio's channel was given them.
 
+## Download for YouTube, and the new-studio guide (5 Dec 2026, worker 3.19)
+
+- **Download for YouTube** (a video's Watch tab, once the full quality is made): each finished video and its
+  thumbnail, downloaded from the laptop that made it (hard-linked into the file server's folder, `?dl=1` saves it;
+  big files never go online), with the title, description and tags to copy into YouTube Studio (a studio's text
+  without Merry Frames' footer). Works in the app opened on that laptop; elsewhere it says which laptop has them.
+- **Help → Start here**: sign-up → install the app → add the channel → ask for art → set up the laptop → add clips →
+  first video → upload by hand; and **Uploading by the laptop: your own Google Cloud** (project, YouTube Data API v3,
+  consent screen External + test user, upload and force-ssl scopes, Desktop client JSON into Downloads, Connect,
+  Publish app to stop the 7-day sign-out). Google's videos.insert page (checked 5 Dec 2026) gives each project a
+  dedicated upload quota of about 100 uploads a day and no longer mentions the private lock for unaudited projects.
+- A studio does **not** need Claude: the free plan uses the manual way (paste into claude.ai) or plain editing.
+
 ## To do (decided 19 Nov 2026)
 
 - **Free offline translation: IndicTrans2** (AI4Bharat, MIT; 200M distilled models en→indic and indic→en, gated on

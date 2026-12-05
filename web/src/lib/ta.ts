@@ -1506,4 +1506,10 @@ export const TA: Record<string, string> = {
   "e.g. Heavy rain in Chennai: schools closed tomorrow": "எ.கா. சென்னையில் கனமழை: நாளை பள்ளிகளுக்கு விடுமுறை",
   "Long videos are fitted between the frames, so nothing is hidden; on Shorts the frames lie over the picture. The headline is written in the frame for the whole video; leave it empty for none. You see it in the made video, not in this preview.": "நீண்ட வீடியோக்கள் ஃப்ரேம்களுக்கு இடையில் பொருத்தப்படும், எதுவும் மறையாது; Shorts-இல் ஃப்ரேம்கள் படத்தின் மேல் இருக்கும். தலைப்புச் செய்தி வீடியோ முழுவதும் ஃப்ரேமில் எழுதப்படும்; வேண்டாமெனில் காலியாக விடுங்கள். இந்த முன்னோட்டத்தில் அல்ல, உருவான வீடியோவில் தெரியும்.",
   "A new channel needs no art to start: videos are made without a logo, opening, ending or frames until Merry Frames switches them on for it.": "புதிய சேனல் தொடங்க கலை தேவையில்லை: Merry Frames இயக்கும் வரை லோகோ, தொடக்கம், முடிவு, ஃப்ரேம்கள் இல்லாமல் வீடியோக்கள் உருவாகும்.",
+  "Download for YouTube": "YouTube-க்குப் பதிவிறக்கு",
+  "Looking for the laptop…": "லேப்டாப்பைத் தேடுகிறது…",
+  "The full-quality videos stay on {laptop}. Open this app on that laptop (with it switched on) to download them.": "முழுத் தர வீடியோக்கள் {laptop}-இல் இருக்கும். பதிவிறக்க அந்த லேப்டாப்பில் (இயங்கும்போது) இந்தச் செயலியைத் திறங்கள்.",
+  "Download the video": "வீடியோவைப் பதிவிறக்கு",
+  "Tags": "குறிச்சொற்கள்",
+  "In YouTube Studio: Create → Upload videos → choose the downloaded video, paste the title and description, add the thumbnail (long videos), then publish. Shorts: upload the Short the same way; YouTube sees it is upright and short.": "YouTube Studio-வில்: Create → Upload videos → பதிவிறக்கிய வீடியோவைத் தேர்ந்து, தலைப்பையும் விளக்கத்தையும் ஒட்டி, தம்ப்நெயிலைச் சேர்த்து (நீண்ட வீடியோக்கள்) வெளியிடுங்கள். Shorts: அதே முறையில் பதிவேற்றுங்கள்; நிமிர்ந்த, குறுகிய வீடியோ என YouTube அறிந்துகொள்ளும்.",
 }

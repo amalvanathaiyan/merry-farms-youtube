@@ -59,7 +59,7 @@ from analyse import analyse
 from common import ROOT, ffmpeg
 from link import Link, now, open_link
 
-VERSION = "3.18"
+VERSION = "3.19"
 HOME = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "MerryFarmsWorker"
 CONFIG = HOME / "config.json"
 HEARTBEAT = 20
@@ -492,6 +492,38 @@ def yt_description(edit: dict, info: dict, ch: str) -> str:
         d = "\n".join(x for x in (t.get("ta"), t.get("en") or info.get("name"), info.get("context")) if x)
     foot = FOOTER.format(year=time.strftime("%Y"))
     return d if foot in d else f"{d}\n\n{foot}"
+
+
+def downloadable(link: Link, ep: str, edit: dict, out: Path, files: list[str]) -> dict:
+    """The finished videos ready to download in the app opened on this laptop (Download for YouTube): each one (and
+    each channel's thumbnail) linked into the file server's folder (a hard link: no extra space; a copy if that
+    fails), and the title, description and tags to paste into YouTube Studio. Big files never go online."""
+    pre = getattr(link, "pre", "") or ""
+    dest = BASE_HOME / "served" / f"{pre}episodes/{ep}/final"
+    dest.mkdir(parents=True, exist_ok=True)
+    for old in dest.iterdir():
+        old.unlink()
+    info = link.read_json(f"episodes/{ep}/episode.json", {}) or {}
+    chans = {c["id"]: c for c in __import__("channels").load()}
+    text, shared = {}, []
+    for f in files + sorted(p.name for p in out.glob("*-thumbnail.png")):
+        try:
+            os.link(out / f, dest / f)
+        except OSError:
+            shutil.copyfile(out / f, dest / f)
+        shared.append(f)
+    for f in files:
+        m = re.match(r"(.+)-(long|short)\.mp4$", f)
+        if not m:
+            continue
+        ch, kind = m.group(1), m.group(2)
+        chinfo = {**info, "name": (chans.get(ch) or {}).get("name") or info.get("name", "")}
+        desc = yt_description(edit, chinfo, ch)
+        if pre:  # a studio's own text, without Merry Frames' footer
+            desc = desc.replace(FOOTER.format(year=time.strftime("%Y")), "").strip()
+        text[f] = {"title": yt_title(edit, chinfo, kind, ch), "description": desc,
+                   "tags": edit.get("tags") or (chans.get(ch) or {}).get("tags") or []}
+    return {"download": {"path": f"{pre}episodes/{ep}/final", "files": shared, "youtube": text}}
 
 
 def studio(link: Link) -> dict | None:
@@ -1169,7 +1201,8 @@ def do_build(link: Link, job: dict, cfg: dict, progress) -> str:
         files = sorted(p.name for p in out.iterdir() if p.suffix == ".mp4" and "-preview" not in p.name)
         link.write_json(f"episodes/{ep}/final.json", {
             "built": now(), "laptop": cfg["name"], "folder": str(out), "files": files, "from_version": old.get("version"),
-            "sizes": {f: (out / f).stat().st_size for f in files}, "synthetic": synthetic})
+            "sizes": {f: (out / f).stat().st_size for f in files}, "synthetic": synthetic,
+            **downloadable(link, ep, edit, out, files)})
         return f"full quality ready on {cfg['name']} ({len(files)} videos){gone}"
     progress("sending the draft to the app", 96)
     shared = sorted(p for p in out.iterdir()

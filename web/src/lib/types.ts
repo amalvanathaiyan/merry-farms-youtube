@@ -222,6 +222,9 @@ export interface Final {
   from_version?: number
   /** Videos (long / short) whose voice-over is the trained voice (My voice): marked on YouTube as altered or synthetic. */
   synthetic?: string[]
+  /** Download for YouTube: the files linked for the laptop's file server (path in the link's names) and the words to
+   *  paste into YouTube Studio for each video. */
+  download?: { path: string; files: string[]; youtube?: Record<string, { title: string; description: string; tags: string[] }> }
 }
 
 export interface ClaudeRequest {

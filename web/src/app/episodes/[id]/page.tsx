@@ -1,6 +1,7 @@
 "use client"
 /* One video: the steps (Build → Check → Ready to upload), three tabs (Watch, Edit, Details) and one main action at
  * the bottom that always says what to do next. */
+import { DownloadCard } from "@/components/episode/download-card"
 import { useRouter, useSearchParams, useParams } from "next/navigation"
 import { Suspense, useState } from "react"
 import { ClaudeCard } from "@/components/episode/claude"
@@ -142,7 +143,7 @@ function Video() {
       <InBin info={info} onRestored={reloadInfo} />
       {(status.stage === "waiting" || jobs.some((j) => j.state === "queued")) && <LaptopOff what={info.name} />}
       <MissingClips id={id} info={info} />
-      {tab === "watch" && <><ClaudeStatus id={id} jobs={jobs} /><PreviewCard id={id} status={status} />{build && <ClaudeChat id={id} jobs={jobs} />}<ReviewCard id={id} />{hasLong && <MoreShortsCard id={id} jobs={jobs} />}</>}
+      {tab === "watch" && <><ClaudeStatus id={id} jobs={jobs} /><PreviewCard id={id} status={status} /><DownloadCard id={id} />{build && <ClaudeChat id={id} jobs={jobs} />}<ReviewCard id={id} />{hasLong && <MoreShortsCard id={id} jobs={jobs} />}</>}
       {tab === "edit" && (
         <>
           <EditorCard id={id} info={info} analyses={analyses} jobs={jobs} onRebuild={rebuild} />

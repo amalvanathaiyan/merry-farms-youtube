@@ -108,7 +108,7 @@ def serve(served: Path, the_key: str, port: int = PORT) -> threading.Thread | No
             self.send_header("Access-Control-Allow-Origin", self.headers.get("Origin") or "*")
             self.send_header("Access-Control-Allow-Private-Network", "true")
             self.send_header("Access-Control-Allow-Headers", "Range")
-            self.send_header("Access-Control-Expose-Headers", "Content-Range, Content-Length, Accept-Ranges")
+            self.send_header("Access-Control-Expose-Headers", "Content-Range, Content-Length, Accept-Ranges, Content-Disposition")
             self.send_header("Vary", "Origin")
 
         def do_OPTIONS(self):  # noqa: N802 (the browser's preflight)
@@ -143,6 +143,8 @@ def serve(served: Path, the_key: str, port: int = PORT) -> threading.Thread | No
                 self.send_response(200)
             self._cors()
             self.send_header("Content-Type", mimetypes.guess_type(p.name)[0] or "application/octet-stream")
+            if (q.get("dl") or [""])[0]:  # "Download for YouTube": save it rather than play it
+                self.send_header("Content-Disposition", "attachment; filename*=UTF-8''" + urllib.parse.quote(p.name))
             self.send_header("Accept-Ranges", "bytes")
             self.send_header("Content-Length", str(end - start + 1))
             self.send_header("Cache-Control", "no-cache")
