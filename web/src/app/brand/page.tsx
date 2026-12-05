@@ -7,9 +7,10 @@ import { useEffect, useState } from "react"
 import { SectionHeader } from "@/components/section-header"
 import { laptopOn, useLaptops } from "@/components/shell"
 import { useToast } from "@/components/toast"
-import { useJson, useLink } from "@/lib/app-context"
+import { useApp, useJson, useLink } from "@/lib/app-context"
 import { T, useT } from "@/lib/i18n"
 import { newJob } from "@/lib/link"
+import { TENANT1 } from "@/lib/tenant"
 
 interface Proposal { id: string; item: string; request: string; said?: string; files: string[]; laptop: string; made: string; state: "proposed" | "used" | "rejected" }
 interface Art {
@@ -38,6 +39,7 @@ export default function ArtStudioPage() {
   const { t } = useT()
   const [art] = useJson<Art>("art.json")
   const laptops = useLaptops()
+  const { tenant } = useApp()
   const [claudeSettings] = useJson<{ claude?: { automatic?: boolean } }>("settings.json")
   const [item, setItem] = useState("njn-picture")
   const [request, setRequest] = useState("")
@@ -52,6 +54,13 @@ export default function ArtStudioPage() {
     await newJob(link, "_app", "art", { action, id: p.id, laptop: p.laptop })
     toast(t(action === "apply" ? "Putting it in place; the art is rebuilt in a few minutes" : "Set aside"), "info")
   }
+
+  if (tenant !== TENANT1) return (
+    <>
+      <SectionHeader section="brand" back={{ href: "/more", label: "More" }} />
+      <p className="rounded-2xl bg-brand-soft p-4 text-sm"><T>{"Your channel's logo, opening and ending, and frames are made by Merry Frames. See what your channel has, or ask for them, in More → Channels."}</T></p>
+    </>
+  )
 
   return (
     <>

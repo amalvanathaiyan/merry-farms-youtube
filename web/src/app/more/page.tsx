@@ -9,17 +9,20 @@ import { useApp, useLink } from "@/lib/app-context"
 import { T, useT } from "@/lib/i18n"
 import { supabase } from "@/lib/link-supabase"
 import { MORE_TILES, SECTIONS } from "@/lib/sections"
+import { TENANT1 } from "@/lib/tenant"
 
 export default function MorePage() {
   const { t } = useT()
-  const { portalAdmin } = useApp()
+  const { portalAdmin, tenant } = useApp()
   const link = useLink()
   const { user } = useApp()
   return (
     <>
       <SectionHeader section="more" />
       <ul className="grid grid-cols-2 gap-3">
-        {(portalAdmin ? (["setup", "tenants", "library", "usage", ...MORE_TILES] as const) : MORE_TILES).map((key) => {
+        {(portalAdmin ? (["setup", "tenants", "library", "usage", ...MORE_TILES] as const) : MORE_TILES)
+          .filter((key) => key !== "brand" || tenant === TENANT1) // a studio's art comes from Merry Frames (Channels)
+          .map((key) => {
           const s = SECTIONS[key]
           const Icon = s.icon
           return (

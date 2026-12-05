@@ -84,6 +84,16 @@ def publish(base: Link) -> str:
             files[f] = {"sha": h, "size": src.stat().st_size}
         if not p.get("own"):
             entry["files"] = files
+        # playable previews (tools/build_pack_samples.py): the animations with sound and sample videos, 720p
+        media = {}
+        for m in sorted((p["dir"] / "previews").glob("*.mp4")) if (p["dir"] / "previews").is_dir() else []:
+            h = sha1(m)
+            name = f"library/{pid}/preview/{m.name}"
+            if (old.get("media") or {}).get(m.stem, {}).get("sha") != h:
+                base.put_file(m, name)
+            media[m.stem] = {"file": name, "sha": h}
+        if media:
+            entry["media"] = media
         lib.append(entry)
     data = {"packs": lib}
     old = base.read_json(LIBRARY, {}) or {}

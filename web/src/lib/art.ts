@@ -23,6 +23,8 @@ export interface LibraryPack {
   colors?: Record<string, string>
   /** Merry Frames' own channel: shown for reference, never given */
   own?: boolean
+  /** playable previews (opening, ending, short-badge, sample-long, sample-short), 720p with sound */
+  media?: Record<string, { file: string; sha?: string }>
   /** every part file, online in library/<pack>/ (so the app can give them without a laptop) */
   files?: Record<string, { sha: string; size: number }>
 }

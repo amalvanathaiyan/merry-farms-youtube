@@ -3,7 +3,7 @@
  * Merry Frames makes (packs, tools/artlib.py). Nothing reaches a studio until an admin gives it here, part by part,
  * to one of the studio's channels; taking a part away removes it from the studio too. Studios ask from Channels
  * (art-request.json in their space); their requests are listed first. A portal laptop copies the given parts. */
-import { Check, Gift, Trash2 } from "lucide-react"
+import { Check, Gift, Play, Trash2 } from "lucide-react"
 import { useCallback, useEffect, useState } from "react"
 import { SectionHeader } from "@/components/section-header"
 import { useToast } from "@/components/toast"
@@ -126,6 +126,7 @@ export default function ArtLibraryPage() {
               // eslint-disable-next-line @next/next/no-img-element
               <img src={previews[p.id]} alt="" className="w-full rounded-xl border border-line bg-cream object-contain" />
             )}
+            {p.media && <PackMedia base={base} media={p.media} />}
             <p className="text-sm text-muted">{ART_PARTS.filter((x) => p.parts[x]?.length).map((x) => t(PART_LABEL[x])).join(" · ")}</p>
 
             {p.own ? (
@@ -206,6 +207,36 @@ function GiveForm({ pack, studios, value, onChange, onGive, onCancel }: {
           className="flex-1 rounded-xl bg-brand py-2.5 font-semibold text-white disabled:opacity-40">{t("Give")}</button>
         <button type="button" onClick={onCancel} className="rounded-xl border-2 border-line px-4 py-2.5 font-semibold"><T>Cancel</T></button>
       </div>
+    </div>
+  )
+}
+
+const MEDIA: [string, string, boolean][] = [["sample-long", "Sample video", false], ["sample-short", "Sample Short", true],
+  ["opening", "Opening", false], ["ending", "Ending", false], ["short-badge", "Shorts badge", true]]
+
+/** Play a pack's previews with their sound: sample videos made from a real clip, and each animation. */
+function PackMedia({ base, media }: { base: Link; media: Record<string, { file: string; sha?: string }> }) {
+  const { t } = useT()
+  const [on, setOn] = useState("")
+  const [url, setUrl] = useState("")
+  const play = async (key: string) => {
+    setOn(key)
+    setUrl("")
+    setUrl(await base.fileUrl(media[key].file).catch(() => ""))
+  }
+  const upright = MEDIA.find(([k]) => k === on)?.[2]
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="flex flex-wrap gap-1.5">
+        {MEDIA.filter(([k]) => media[k]).map(([k, label]) => (
+          <button key={k} type="button" aria-pressed={on === k} onClick={() => play(k)}
+            className={`flex min-h-9 items-center gap-1 rounded-full px-3 text-sm font-semibold ${on === k ? "bg-brand text-white" : "border-2 border-line bg-white"}`}>
+            <Play className="size-4" aria-hidden /> {t(label)}</button>
+        ))}
+      </div>
+      {on && (url
+        ? <video key={url} src={url} controls autoPlay playsInline className={`mx-auto rounded-xl bg-black ${upright ? "max-h-[60vh]" : "w-full"}`} />
+        : <div className="flex aspect-video items-center justify-center rounded-xl bg-ink text-sm text-white/80"><T>{"Loading the video…"}</T></div>)}
     </div>
   )
 }

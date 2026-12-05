@@ -5,7 +5,7 @@ import { T, useT } from "@/lib/i18n"
 import { laptopOn, useLaptops } from "@/components/shell"
 import { useToast } from "@/components/toast"
 import { fmtTokens } from "@/components/ui"
-import { useJson, useLink } from "@/lib/app-context"
+import { useJson, useLink, useStudio } from "@/lib/app-context"
 import { ageSeconds } from "@/lib/link"
 import type { ClaudeMonth, Settings } from "@/lib/types"
 
@@ -24,10 +24,14 @@ export default function ClaudePage() {
   const mode = claude.ai_off ? "off" : claude.automatic ? "automatic" : "manual"
   const laptops = useLaptops()
   const months = Object.entries(usage ?? {}).sort(([a], [b]) => b.localeCompare(a))
+  const studio = useStudio()
 
   return (
     <>
       <SectionHeader section="claude" back={{ href: "/more", label: "More" }} />
+      {studio && !studio.plan?.claude && (
+        <p className="rounded-2xl bg-brand-soft p-3 text-sm"><T>{"Your plan uses Claude's copy mode: the laptop prepares the request, you paste it into claude.ai (a free account is enough) and paste the answer back. Claude by itself comes with the Pro plan."}</T></p>
+      )}
       <div className="flex flex-col gap-3 rounded-2xl border-2 border-line bg-white p-4">
         <h2 className="text-lg font-bold"><T>{"How should Claude help?"}</T></h2>
         <p className="-mt-2 text-sm text-muted"><T>{"Claude looks at pictures of a new video's clips and writes the voice-over lines (Tamil with English), titles, descriptions and a short review."}</T></p>

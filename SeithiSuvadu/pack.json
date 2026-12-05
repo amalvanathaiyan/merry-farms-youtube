@@ -2,11 +2,33 @@
  "note": "An art-library pack (tools/artlib.py): Merry Frames' admins give its parts to a studio's channel in More → Art library; only the parts given are copied to that studio. Built by tools/build_ss_brand.py and tools/sounds.py SeithiSuvadu.",
  "id": "SeithiSuvadu",
  "name": "Seithi Suvadu · செய்தி சுவடு",
- "colors": {"title_bg": "#141414", "en_fg": "#141414", "en_bg": "#FF9000"},
+ "colors": {
+  "title_bg": "#141414",
+  "en_fg": "#141414",
+  "en_bg": "#FF9000"
+ },
  "preview": "brand/preview.png",
  "parts": {
-  "logo": ["brand/logo-1024.png", "brand/profile-800.png", "brand/banner-2560x1440.png", "brand/watermark-150.png", "thumbnails/thumbnail-frame.png"],
-  "animations": ["animations/opening.mp4", "animations/ending.mp4", "animations/short-badge.mp4", "sounds/opening.wav", "sounds/ending.wav", "sounds/short-badge.wav"],
-  "frames": ["frames/band-long.png", "frames/band-short.png", "frames/bands.json"]
- }
+  "logo": [
+   "brand/logo-1024.png",
+   "brand/profile-800.png",
+   "brand/banner-2560x1440.png",
+   "brand/watermark-150.png",
+   "thumbnails/thumbnail-frame.png"
+  ],
+  "animations": [
+   "animations/opening.mp4",
+   "animations/ending.mp4",
+   "animations/short-badge.mp4",
+   "sounds/opening.wav",
+   "sounds/ending.wav",
+   "sounds/short-badge.wav"
+  ],
+  "frames": [
+   "frames/band-long.png",
+   "frames/band-short.png",
+   "frames/bands.json"
+  ]
+ },
+ "sample_headline": "சென்னையில் கனமழை: பள்ளிகளுக்கு நாளை விடுமுறை"
 }
