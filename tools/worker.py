@@ -62,11 +62,11 @@ from common import ROOT, ffmpeg
 # with the setup file has only the worker. Some jobs need the project: the Art studio's refinements and handing out
 # the art library.
 PROJECT = (ROOT / ".git").exists()
-PROJECT_JOBS = frozenset({"art", "art_deliver"})
+PROJECT_JOBS = frozenset({"art", "art_deliver", "yt_access"})
 YOUTUBE_JOBS = frozenset({"publish", "unpublish"})  # left to a laptop where the studio's channels are connected
 from link import Link, now, open_link
 
-VERSION = "3.20"
+VERSION = "3.21"
 HOME = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "MerryFarmsWorker"
 CONFIG = HOME / "config.json"
 HEARTBEAT = 20
@@ -456,6 +456,11 @@ def sync_channels(link: Link) -> list[dict]:
             link.write_json("channels.json", data)
     HOME.mkdir(parents=True, exist_ok=True)
     if getattr(link, "pre", ""):
+        import ytaccess
+        try:  # Merry Frames' Google Cloud client, while Merry Frames lets this studio upload with it
+            ytaccess.sync(link, HOME)
+        except Exception as e:
+            log("could not check the studio's YouTube access:", e)
         # a studio: only the art Merry Frames gave its channels (tools/artlib.py), downloaded to this laptop; a
         # channel given a pack takes the pack's colours unless the studio chose its own
         import artlib
@@ -2045,6 +2050,16 @@ def do_transcribe(link: Link, job: dict, cfg: dict, progress) -> str:
     return text or "no words heard"
 
 
+def do_yt_access(link: Link, job: dict, cfg: dict, progress) -> str:
+    """An admin switched YouTube uploads with Merry Frames' Google Cloud on or off for a studio (Tenants): hand the
+    client out or take it back now (tools/ytaccess.py). Only the project laptop, for tenant #1."""
+    import ytaccess
+    if getattr(link, "pre", "") or not PROJECT:
+        raise RuntimeError("only Merry Frames' project laptop hands out YouTube access")
+    progress("updating which studios may upload with Merry Frames' Google Cloud")
+    return ytaccess.deliver(link)
+
+
 def do_art_deliver(link: Link, job: dict, cfg: dict, progress) -> str:
     """Merry Frames' admins changed what art a studio's channel has (More → Art library): refresh the library and
     copy each studio exactly its given parts (tools/artlib.py). Only a portal laptop, for tenant #1, does this."""
@@ -2466,7 +2481,7 @@ HANDLERS = {"scan": lambda link, job, cfg, progress: do_scan(link, job, cfg), "b
             "voice_train": do_voice_train, "voice_stop": do_voice_stop, "voice_try": do_voice_try,
             "voice_delete": do_voice_delete,
             "captions": do_captions, "usage": do_usage,
-            "voice_all": do_voice_all, "art_deliver": do_art_deliver}
+            "voice_all": do_voice_all, "art_deliver": do_art_deliver, "yt_access": do_yt_access}
 
 
 BASE_HOME = HOME
@@ -2483,6 +2498,14 @@ def enter_tenant(base: Link, tenant: str) -> Link:
     os.environ["MF_TENANT"] = "" if tenant == tenants.TENANT1 or own_laptop else tenant
     import youtube
     youtube.TOKENS = HOME / "youtube"  # this studio's own YouTube logins: never another studio's channels
+    # which Google Cloud client: Merry Frames' own for tenant #1; for a studio its own client file (from Downloads, on
+    # its own laptop only), else Merry Frames' while Merry Frames lets it (tools/ytaccess.py), else none
+    if tenant == tenants.TENANT1:
+        youtube.use_clients([youtube.HOME / "youtube-client.json"], youtube.HOME / "youtube-client.json")
+    else:
+        import ytaccess
+        mine = HOME / "youtube-client.json"
+        youtube.use_clients([mine, HOME / ytaccess.GRANTED], mine if own_laptop else None)
     view = tenants.PrefixLink(base, tenant)
     try:
         settings = view.read_json("settings.json", {}) or {}
@@ -2534,12 +2557,19 @@ class Worker:
             j = self.job
             try:
                 import youtube
-                client = youtube.client_info()
-                has_client = bool(client)
                 import tenants
+                import ytaccess
+
+                def client_of(t: str) -> dict:
+                    if t == tenants.TENANT1:
+                        return youtube.client_info(youtube.HOME / "youtube-client.json")
+                    h = tenants.home_for(BASE_HOME, t)
+                    return next((youtube.client_info(p) for p in (h / "youtube-client.json", h / ytaccess.GRANTED)
+                                 if p.exists()), {})
+                clients = {t: client_of(t) for t in self.tenants}
                 yt_of = {t: sorted(youtube.connected(tenants.home_for(BASE_HOME, t) / "youtube")) for t in self.tenants}
             except Exception:
-                yt_of, has_client, client = {}, False, {}
+                yt_of, clients = {}, {}
             import tenants
             for t in self.tenants:
                 tl = tenants.PrefixLink(self.base, t)
@@ -2549,8 +2579,8 @@ class Worker:
                              clips_folder=str(clips.clips_dir_for("" if t == CONFIG_TENANT[0] else t) or ""), inbox=str(clips.INBOX),
                              shared_library=clips.in_drive(clips._library()), clips_name=clips.folder_name(),
                              own_laptop=bool(CONFIG_TENANT[0]), youtube=yt_of.get(t, []),
-                             youtube_client=has_client, google_client_id=client.get("client_id", ""),
-                             google_client_kind=client.get("kind", ""),
+                             youtube_client=bool(clients.get(t)), google_client_id=(clients.get(t) or {}).get("client_id", ""),
+                             google_client_kind=(clients.get(t) or {}).get("kind", ""),
                              tenants=self.tenants if t == tenants.TENANT1 else [t],
                              files_port=getattr(self, "files_port", None), files_key=getattr(self, "files_key", None))
             if j:
@@ -2643,13 +2673,13 @@ class Worker:
                 self.art_on = now()[:10]
             except Exception as e:
                 log("art library failed:", e)
-        if getattr(self, "shared_client_on", "") != now()[:10]:
-            try:  # once a day: every studio may sign in to Google in the app, also one with only its own laptop
-                import tenants
-                log(tenants.share_google_client(self.base))
+        if PROJECT and getattr(self, "shared_client_on", "") != now()[:10]:
+            try:  # once a day: Merry Frames' Google Cloud client to exactly the studios switched on (Tenants)
+                import ytaccess
+                log(ytaccess.deliver(self.base))
                 self.shared_client_on = now()[:10]
             except Exception as e:
-                log("sharing the Google client id failed:", e)
+                log("sharing YouTube uploads failed:", e)
         try:
             last = (self.base.read_json("backups.json", {}) or {}).get("last", "")
             if last[:10] != now()[:10]:

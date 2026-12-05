@@ -37,7 +37,12 @@ sys.path.insert(0, str(Path(__file__).parent))
 from link_supabase import protect, unprotect  # noqa: E402  (DPAPI helpers)
 
 HOME = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "MerryFarmsWorker"
-CLIENT = HOME / "youtube-client.json"
+CLIENT = HOME / "youtube-client.json"  # the Google Cloud client in use (see use_clients)
+# Which client a studio uses (the worker sets these per studio, use_clients): its own client file first, then the one
+# Merry Frames lets it use (Tenants → YouTube uploads); tenant #1 uses this laptop's own. A client file found in
+# Downloads is installed only where DOWNLOAD_TO says (never on a portal laptop working for a studio).
+CHOICES: list[Path] = [CLIENT]
+DOWNLOAD_TO: Path | None = CLIENT
 TOKENS = HOME / "youtube"  # the studio being worked for (the worker points it at the studio's own folder)
 SCOPES = ["https://www.googleapis.com/auth/youtube.upload", "https://www.googleapis.com/auth/youtube.force-ssl"]
 DOWNLOADS = [Path.home() / "Downloads", Path.home() / "OneDrive" / "Downloads"]
@@ -58,7 +63,8 @@ def install_client_download() -> bool:
     if not found:
         return False
     newest = found[-1]
-    if CLIENT.exists() and CLIENT.stat().st_mtime >= newest.stat().st_mtime:
+    to = DOWNLOAD_TO
+    if to is None or (to.exists() and to.stat().st_mtime >= newest.stat().st_mtime):
         return False
     try:
         data = json.loads(newest.read_text(encoding="utf-8"))
@@ -67,28 +73,42 @@ def install_client_download() -> bool:
     c = data.get("web") or data.get("installed")
     if not c or not c.get("client_id") or not c.get("client_secret"):
         return False
-    HOME.mkdir(parents=True, exist_ok=True)
-    CLIENT.write_text(json.dumps(data), encoding="utf-8")
+    to.parent.mkdir(parents=True, exist_ok=True)
+    to.write_text(json.dumps(data), encoding="utf-8")
     return True
 
 
-def client_info() -> dict:
+def use_clients(choices: list[Path], download_to: Path | None) -> None:
+    """The clients a studio may use, best first, and where a downloaded client file goes (None: nowhere)."""
+    global CHOICES, DOWNLOAD_TO
+    CHOICES, DOWNLOAD_TO = list(choices), download_to
+    pick_client()
+
+
+def pick_client() -> Path | None:
+    """The client in use now: a newer file from Downloads first (where allowed), then the first choice there is."""
+    global CLIENT
+    install_client_download()
+    CLIENT = next((p for p in CHOICES if p.exists()), CHOICES[0])
+    return CLIENT if CLIENT.exists() else None
+
+
+def client_info(path: Path | None = None) -> dict:
     """What the app may know about the client: its public id and type (never the secret)."""
-    if not CLIENT.exists():
-        install_client_download()
-    if not CLIENT.exists():
+    path = path or pick_client()
+    if not path or not path.exists():
         return {}
-    data = json.loads(CLIENT.read_text(encoding="utf-8"))
+    data = json.loads(path.read_text(encoding="utf-8"))
     kind = "web" if "web" in data else "desktop"
     c = data.get("web") or data.get("installed") or {}
     return {"client_id": c.get("client_id", ""), "kind": kind, "redirects": c.get("redirect_uris", [])}
 
 
 def _client() -> dict:
-    if not CLIENT.exists():
-        install_client_download()
-    if not CLIENT.exists():
-        raise YouTubeError("No Google Cloud client on this laptop yet: in Google Cloud press Download JSON on the client (docs/setup-youtube.md)")
+    if not pick_client():
+        raise YouTubeError("No Google Cloud client for this studio on this laptop yet: put your own client file "
+                           "(Download JSON in Google Cloud) in Downloads, or ask Merry Frames to switch on YouTube "
+                           "uploads for your studio (Help → Uploading by the laptop)")
     data = json.loads(CLIENT.read_text(encoding="utf-8"))
     return data.get("installed") or data.get("web") or data
 

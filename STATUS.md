@@ -282,6 +282,20 @@ studio's own Google Drive (optional), adding from the device works for everyone.
 - To upload from it: the Google Cloud client file into its Downloads and Connect there; until then the project laptop
   uploads.
 
+## YouTube uploads with Merry Frames' Google Cloud, per studio (5 Dec 2026, worker 3.21)
+
+- Tenants → each studio → **YouTube uploads with Merry Frames' Google Cloud** (off by default). Switches live in
+  `youtube-grants.json` (top of the link). The project laptop (`tools/ytaccess.py`, daily and at once via a
+  `yt_access` job) puts the client into a switched-on studio's space (`youtube-access.json`, and the public
+  `google-client.json` for the app's Connect button) and deletes both when switched off; the laptop working for the
+  studio keeps a copy (`granted-client.json`) only while it is on.
+- Which client a studio uses (`youtube.use_clients`): its own client file first (from Downloads, installed only on the
+  studio's own laptop), then the granted one, else none. A portal laptop no longer uses Merry Frames' client for a
+  studio that is not switched on (before, any studio served by the portal laptop could connect with it).
+  `share_google_client` (public id to every studio) is replaced by this.
+- Still the admin's step: add the studio's channel Google account as a test user in Google Cloud while the app is in
+  Testing. Their uploads share the project's daily uploads.
+
 ## To do (decided 19 Nov 2026)
 
 - **Free offline translation: IndicTrans2** (AI4Bharat, MIT; 200M distilled models en→indic and indic→en, gated on

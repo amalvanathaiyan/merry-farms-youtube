@@ -5,6 +5,7 @@
 import { ExternalLink, Plus, Trash2 } from "lucide-react"
 import { useCallback, useEffect, useState } from "react"
 import { SectionHeader } from "@/components/section-header"
+import { YoutubeAccess } from "@/components/youtube-access"
 import { useToast } from "@/components/toast"
 import { useApp } from "@/lib/app-context"
 import { CHECKS, type Application } from "@/lib/applications"
@@ -238,6 +239,7 @@ function TenantCard({ tenant, plans, people, onChange, onAddPerson, onRemovePers
         <Sel label={t("Plan")} value={tenant.plan ?? "free"} options={plans.map((p) => p.id)} onChange={(v) => onChange({ ...tenant, plan: v })} />
         <Sel label={t("Laptops")} value={tenant.laptops ?? "portal"} options={["portal", "own"]} onChange={(v) => onChange({ ...tenant, laptops: v as Tenant["laptops"] })} />
       </div>
+      <YoutubeAccess tenantId={tenant.id} />
       <div>
         <b><T>{"People"}</T></b>
         {people === null ? <p className="text-muted"><T>{"Shown after tonight's tenant SQL (and on the online app)."}</T></p> : (
