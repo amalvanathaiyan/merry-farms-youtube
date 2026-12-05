@@ -20,7 +20,8 @@
    "align": "middle",
    "size": 52,
    "max": 28,
-   "color": "#FFFFFF"
+   "color": "#FFFFFF",
+   "lines": 2
   }
  }
 }

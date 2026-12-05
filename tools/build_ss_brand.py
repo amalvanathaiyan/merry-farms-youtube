@@ -148,7 +148,7 @@ def stills() -> None:
                  "headline": {"x": 300, "y": 1080 - (bottom - 8) // 2, "align": "left", "size": 54, "max": 46,
                               "color": "#FFFFFF"}},
         "short": {"over": True,
-                  "headline": {"x": 540, "y": stop + shead // 2 - 2, "align": "middle", "size": 52, "max": 28,
+                  "headline": {"x": 540, "y": stop + shead // 2 - 2, "align": "middle", "size": 52, "max": 28, "lines": 2,
                                "color": "#FFFFFF"}},
     }, ensure_ascii=False, indent=1), encoding="utf-8")
 

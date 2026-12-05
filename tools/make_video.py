@@ -885,21 +885,26 @@ def with_bands(body: Path, ch: dict, key: str, kind: str, crisp: bool, work: Pat
     text = re.sub(r"\s+", " ", (bands or {}).get("headline") or "").replace("\\", "/").replace("{", "(").replace("}", ")").strip()
     hl = spec.get("headline")
     if text and hl:
-        size = hl.get("size", 52)
-        if len(text) > hl.get("max", 40):  # a long headline gets smaller, never below 60%
-            size = max(round(size * 0.6), round(size * hl.get("max", 40) / len(text)))
+        size, most, lines = hl.get("size", 52), hl.get("max", 40), hl.get("lines", 1)
+        wrap = 2  # one line, never wrapped
+        if len(text) > most:
+            if lines >= 2 and len(text) <= most * 2:  # room for two lines (Shorts): wrap, hardly smaller
+                size, wrap = round(size * 0.9), 0
+            else:  # a long headline gets smaller, never below 60%
+                size = max(round(size * 0.6), round(size * most * lines / len(text)))
+                wrap = 0 if lines >= 2 else 2
         color = hl.get("color", "#FFFFFF").lstrip("#")
         bgr = color[4:6] + color[2:4] + color[0:2]
         an = 4 if hl.get("align") == "left" else 5
         ass = work / f"{kind}-{key}-headline.ass"
         ass.write_text(
-            f"[Script Info]\nScriptType: v4.00+\nPlayResX: {bw}\nPlayResY: {bh}\nWrapStyle: 2\n\n[V4+ Styles]\n"
+            f"[Script Info]\nScriptType: v4.00+\nPlayResX: {bw}\nPlayResY: {bh}\nWrapStyle: {wrap}\n\n[V4+ Styles]\n"
             "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, "
             "Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, "
             "MarginR, MarginV, Encoding\n"
             # a thin outline in the text's own colour makes it read as bold, like a TV caption
             f"Style: Head,Baloo Thambi 2,{size},&H00{bgr},&H00{bgr},&H00{bgr},&H00000000,1,0,0,0,100,100,0,0,1,1.4,0,"
-            f"{an},0,0,0,1\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n"
+            f"{an},40,40,0,1\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n"
             f"Dialogue: 0,0:00:00.00,9:59:59.00,Head,,0,0,0,,{{\\an{an}\\pos({hl.get('x', 0)},{hl.get('y', 0)})}}{text}\n",
             encoding="utf-8")
         fc += "," + subtitle_filter(ass)
