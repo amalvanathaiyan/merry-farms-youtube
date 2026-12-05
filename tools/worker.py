@@ -66,7 +66,7 @@ PROJECT_JOBS = frozenset({"art", "art_deliver", "yt_access"})
 YOUTUBE_JOBS = frozenset({"publish", "unpublish"})  # left to a laptop where the studio's channels are connected
 from link import Link, now, open_link
 
-VERSION = "3.22"
+VERSION = "3.23"
 HOME = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "MerryFarmsWorker"
 CONFIG = HOME / "config.json"
 HEARTBEAT = 20
@@ -2244,16 +2244,16 @@ def whole_link(link: Link) -> Link:
 
 def do_usage(link: Link, job: dict, cfg: dict, progress) -> str:
     """usage: measure every studio's use of the free Supabase space now (portal laptops only)."""
-    if CONFIG_TENANT[0]:
-        raise RuntimeError("usage is measured by the portal's laptops")
+    if CONFIG_TENANT[0] not in ("", "merryframes"):
+        raise RuntimeError("usage is measured by Merry Frames' laptops")
     progress("measuring each studio's space")
     return make_usage(whole_link(link))
 
 
 def do_backup(link: Link, job: dict, cfg: dict, progress) -> str:
-    """backup: one now (portal laptops only: the backup holds every studio)."""
-    if CONFIG_TENANT[0]:
-        raise RuntimeError("backups are made by the portal's laptops")
+    """backup: one now (any Merry Frames laptop: the backup holds every studio)."""
+    if CONFIG_TENANT[0] not in ("", "merryframes"):
+        raise RuntimeError("backups are made by Merry Frames' laptops")
     progress("backing up everything in the link")
     return make_backup(whole_link(link))
 
@@ -2557,7 +2557,17 @@ def enter_tenant(base: Link, tenant: str) -> Link:
     # which Google Cloud client: Merry Frames' own for tenant #1; for a studio its own client file (from Downloads, on
     # its own laptop only), else Merry Frames' while Merry Frames lets it (tools/ytaccess.py), else none
     if tenant == tenants.TENANT1:
-        youtube.use_clients([youtube.HOME / "youtube-client.json"], youtube.HOME / "youtube-client.json")
+        mine = youtube.HOME / "youtube-client.json"
+        if not mine.exists():  # a new Merry Frames laptop: the client the others share (Merry Frames only can read it)
+            try:
+                import ytaccess
+                shared = (base.read_json(ytaccess.SHARED, {}) or {}).get("client")
+                if shared:
+                    mine.parent.mkdir(parents=True, exist_ok=True)
+                    mine.write_text(json.dumps(shared), encoding="utf-8")
+            except Exception as e:
+                log("could not fetch Merry Frames' Google Cloud client:", e)
+        youtube.use_clients([mine], mine)
     else:
         import ytaccess
         mine = HOME / "youtube-client.json"
@@ -2820,7 +2830,7 @@ class Worker:
                             log("my voice status failed:", e)
                     self.link = enter_tenant(self.base, self.tenants[0])
                     last_scan = time.time()
-                    if not CONFIG_TENANT[0]:
+                    if CONFIG_TENANT[0] in ("", "merryframes"):  # any Merry Frames laptop; the first one on each day
                         self.daily_backup()
                     if not PROJECT:
                         self_update(self.base)  # a laptop set up with the setup file keeps itself up to date

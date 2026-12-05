@@ -311,6 +311,20 @@ studio's own Google Drive (optional), adding from the device works for everyone.
 - What a studio does need from Merry Frames: nothing day to day. Optional: art (asked on Channels, given by an admin),
   uploads with Merry Frames' Google Cloud (or its own project), a bigger plan.
 
+## Three plans, extras, and no laptop anyone depends on (5 Dec 2026, worker 3.23)
+
+- **Plans** (docs/tenant-plans.md, Tenants → Plans): Starter (free), Studio, Pro: channels, videos a month, online
+  space (MB of the free Supabase space), Claude, art included, YouTube uploads with Merry Frames' Google Cloud,
+  support, price (to be set). Saved once into tenants.json (v 2) the first time an admin opens Tenants.
+- **Extras** per studio (its card → What it gets): more videos, channels, online space, Claude, with a note; studio.json
+  carries plan + extras (`effectivePlan`), plus plan_id and extras. Art and YouTube uploads: any studio, any plan.
+- **No studio relies on Merry Frames' laptops**: `tenants.served` = the studio's own laptop only; Merry Frames'
+  laptops serve only Merry Frames. **Merry Frames relies on no single laptop**: the daily backup and usage run on
+  any Merry Frames laptop (the first on each day), a new one fetches the Google Cloud client by itself
+  (`youtube-client-shared.json`), and grants are made from the app. Still tied to the laptop with the project:
+  making new art (Art studio, art packs) and My voice training/models.
+- Usage page: each studio's space against its plan.
+
 ## To do (decided 19 Nov 2026)
 
 - **Free offline translation: IndicTrans2** (AI4Bharat, MIT; 200M distilled models en→indic and indic→en, gated on

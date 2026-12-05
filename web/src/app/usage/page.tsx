@@ -11,7 +11,7 @@ import { timeAgo } from "@/components/ui"
 import { useApp } from "@/lib/app-context"
 import { T, useT } from "@/lib/i18n"
 import { newJob } from "@/lib/link"
-import { TENANT1, type TenantsFile } from "@/lib/tenant"
+import { planOf, TENANT1, type TenantsFile } from "@/lib/tenant"
 import { level, mb, MB, type Usage } from "@/lib/usage"
 
 const BAR = { ok: "bg-brand", warn: "bg-amber-500", urgent: "bg-red-600" }
@@ -23,11 +23,16 @@ export default function UsagePage() {
   const router = useRouter()
   const [u, setU] = useState<Usage | null | undefined>(undefined)
   const [names, setNames] = useState<Record<string, string>>({})
+  const [allowed, setAllowed] = useState<Record<string, number>>({}) // each studio's online space in its plan (MB)
   const load = useCallback(async () => {
     if (!base) return
     setU(await base.readJson<Usage>("usage.json"))
     const f = await base.readJson<TenantsFile>("tenants.json")
     setNames(Object.fromEntries((f?.tenants ?? []).map((x) => [x.id, x.name])))
+    setAllowed(Object.fromEntries((f?.tenants ?? []).flatMap((x) => {
+      const mbs = planOf(f, x.id)?.online_mb
+      return mbs != null ? [[x.id, mbs]] : []
+    })))
   }, [base])
   useEffect(() => {
     const first = setTimeout(load, 0)
@@ -61,7 +66,11 @@ export default function UsagePage() {
         <section key={id} className="flex flex-col gap-2 rounded-2xl border-2 border-line bg-white p-4 text-sm">
           <h2 className="flex flex-wrap items-baseline justify-between gap-2">
             <b className="text-lg wrap-anywhere">{names[id] ?? (id === TENANT1 ? t("Merry Frames (the portal's own channels)") : id)}</b>
-            <span className="text-muted">{t("{share} of the free files", { share: `${Math.round((s.files / u.limits.files) * 100)}%` })}</span>
+            <span className="text-muted">{t("{share} of the free files", { share: `${Math.round((s.files / u.limits.files) * 100)}%` })}
+              {allowed[id] != null && (
+                <b className={s.files > allowed[id] * MB ? " ml-1 text-red-700" : " ml-1"}>
+                  {" · "}{t(s.files > allowed[id] * MB ? "over its plan's {n} MB" : "plan: {n} MB", { n: allowed[id] })}</b>
+              )}</span>
           </h2>
           <div className="h-2.5 overflow-hidden rounded-full bg-line" role="img" aria-label={`${mb(s.files)} / ${mb(u.limits.files)}`}>
             <div className={`h-2.5 ${BAR[level(s.files / u.limits.files)]}`} style={{ width: `${Math.min(100, (s.files / u.limits.files) * 100)}%` }} />

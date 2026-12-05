@@ -3,6 +3,7 @@
  * (web/supabase/2026-11-19-sign-up.sql). Open without sign-in (components/shell.tsx). Someone already signed in but
  * without a studio only names their studio here. Their studio is kept apart from every other one; the portal sees the
  * new studio on the Tenants page and can change its plan, pause or end it. */
+import { PlanFacts } from "@/components/plan-facts"
 import { CheckCircle2 } from "lucide-react"
 import Link from "next/link"
 import { useState } from "react"
@@ -22,7 +23,7 @@ export default function SignUpPage() {
   const [confirm, setConfirm] = useState(false)
   const signedIn = ready && !!user
   const set = (k: keyof typeof f, v: string) => setF({ ...f, [k]: v })
-  const free = DEFAULT_PLANS[0]
+  const free = DEFAULT_PLANS[0] // Starter
   const input = "mt-1 w-full rounded-xl border border-line px-3 py-2.5"
 
   const go = async (e: React.FormEvent) => {
@@ -69,12 +70,8 @@ export default function SignUpPage() {
 
             <div className="rounded-xl bg-white p-3 text-sm">
               <p className="mb-2"><T>{"Your studio is ready at once. If Merry Frames reviews new studios at the time, videos are made once it is approved (usually within a day)."}</T></p>
-              <b><T>{"Free plan to start"}</T></b>
-              <ul className="mt-1 list-disc pl-5 text-muted">
-                <li><T vars={{ n: String(free.videos_month) }}>{"{n} videos a month"}</T></li>
-                <li><T vars={{ n: String(free.channels) }}>{"{n} YouTube channel"}</T></li>
-                <li><T vars={{ n: String(free.storage_gb) }}>{"{n} GB for clips"}</T></li>
-              </ul>
+              <b>{free.name}: {free.price}</b>
+              <div className="mt-1"><PlanFacts plan={free} compact /></div>
             </div>
 
             <label className="flex items-start gap-2 text-sm">

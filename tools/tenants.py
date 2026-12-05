@@ -85,28 +85,10 @@ def has_own_laptop(base: Link, tenant: str) -> bool:
 
 
 def served(base: Link, cfg: dict) -> list[str]:
-    """The tenants this laptop works for: a portal laptop (no "tenant" in its settings) works for tenant #1 and every
-    served tenant whose videos are made on the portal's laptops, unless that studio has set up its own laptop; a
-    tenant's own laptop works only for that tenant."""
+    """The tenants this laptop works for: a studio's own laptop only that studio; any Merry Frames laptop only Merry
+    Frames. (Since 5 Dec 2026 no studio relies on Merry Frames' laptops: every plan works on the studio's own.)"""
     own = cfg.get("tenant")
-    if own:  # a studio's own laptop, or a Merry Frames laptop set up with the setup file: only that studio
-        return [own]
-    data = base.read_json("tenants.json", {}) or {}
-    listed = data.get("tenants", [])
-    out = [TENANT1] + [t["id"] for t in listed
-                       if t.get("id") and t["id"] != TENANT1 and t.get("status") in SERVED
-                       and t.get("laptops", "portal") == "portal" and not has_own_laptop(base, t["id"])]
-    # studios made on the sign-up page are served before the portal has even looked, under review (the worker lets
-    # them connect channels and add clips only); the Tenants page adds them to tenants.json, where they are approved
-    known = {t.get("id") for t in listed}
-    try:
-        for name in base.list("signups/"):
-            sid = name.rsplit("/", 1)[-1].removesuffix(".json")
-            if name.endswith(".json") and sid and sid not in known and sid != TENANT1 and sid not in out                     and not has_own_laptop(base, sid):
-                out.append(sid)
-    except Exception:
-        pass
-    return out
+    return [own] if own else [TENANT1]
 
 
 def home_for(base_home: Path, tenant: str) -> Path:

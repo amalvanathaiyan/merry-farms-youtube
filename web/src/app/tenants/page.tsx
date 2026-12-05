@@ -13,7 +13,8 @@ import { T, useT } from "@/lib/i18n"
 import type { Link } from "@/lib/link"
 import { makeLogin, MIN_PASSWORD } from "@/lib/auth"
 import { supabase } from "@/lib/link-supabase"
-import { DEFAULT_PLANS, TENANT1, type Plan, type Tenant, type TenantsFile } from "@/lib/tenant"
+import { PlanFacts } from "@/components/plan-facts"
+import { DEFAULT_PLANS, effectivePlan, STANDARD_PLANS, TENANT1, type Extras, type Plan, type Tenant, type TenantsFile } from "@/lib/tenant"
 
 const slug = (s: string) => s.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 30) || "studio"
 const STATUS_LABEL: Record<Application["status"], string> = {
@@ -22,6 +23,29 @@ const STATUS_LABEL: Record<Application["status"], string> = {
 interface Person { email: string; tenant: string; role: "owner" | "editor" | "viewer" }
 interface AuditEntry { at: string; by: string; what: string }
 interface SignUp { id: string; name: string; owner: string; created: string; status?: Tenant["status"] }
+
+/** What each studio itself may see (it cannot read tenants.json): its status, its plan with the extras the admins
+ *  granted on top (what the app and the laptops follow), the plan's id and the extras. */
+async function writeStudios(base: Link, file: TenantsFile) {
+  const allPlans = [...(file.plans ?? []), ...DEFAULT_PLANS]
+  for (const x of file.tenants) {
+    const plan = x.portal_owned ? null : allPlans.find((p) => p.id === (x.plan ?? "free")) ?? DEFAULT_PLANS[0]
+    await base.writeJson(`t/${x.id}/studio.json`, {
+      tenant: x.id, name: x.name, status: x.status, plan: plan && effectivePlan(plan, x.extras), plan_id: plan?.id ?? null, extras: x.extras ?? null,
+    })
+  }
+}
+
+/** Once: the three standard plans (Starter, Studio, Pro; docs/tenant-plans.md) replace the old ones. */
+async function upgradePlans(base: Link, file: TenantsFile): Promise<TenantsFile | null> {
+  if ((file.plans ?? []).some((p) => p.v === 2)) return null
+  const custom = (file.plans ?? []).filter((p) => !["free", "studio", "pro", "portal"].includes(p.id))
+  const next = { ...file, plans: [...STANDARD_PLANS, ...custom] }
+  await base.writeJson("tenants.json", next)
+  await writeStudios(base, next)
+  await audit(base, "portal", "the three standard plans (Starter, Studio, Pro) replaced the old ones")
+  return next
+}
 
 async function audit(base: Link, by: string, what: string) {
   const log = (await base.readJson<AuditEntry[]>("audit.json")) ?? []
@@ -49,6 +73,7 @@ export default function TenantsPage() {
       await base.writeJson("tenants.json", tf)
       await audit(base, "sign-up", `new studio${ups.length > 1 ? "s" : ""}: ${ups.map((u) => `${u.id} (${u.owner})`).join(", ")}`)
     }
+    tf = (await upgradePlans(base, tf)) ?? tf
     setFile(tf)
     const names = (await base.list("applications/")).filter((n) => n.endsWith(".json"))
     const list = (await Promise.all(names.map((n) => base.readJson<Application>(n)))).filter(Boolean) as Application[]
@@ -70,11 +95,7 @@ export default function TenantsPage() {
   const by = user ?? "portal"
   const saveFile = async (next: TenantsFile, what: string) => {
     await base.writeJson("tenants.json", next)
-    const allPlans = [...(next.plans ?? []), ...DEFAULT_PLANS]
-    for (const x of next.tenants) { // what each studio itself may see: its status and plan (it cannot read tenants.json)
-      const plan = x.portal_owned ? null : allPlans.find((p) => p.id === (x.plan ?? "free")) ?? DEFAULT_PLANS[0]
-      await base.writeJson(`t/${x.id}/studio.json`, { tenant: x.id, name: x.name, status: x.status, plan })
-    }
+    await writeStudios(base, next)
     await audit(base, by, what)
     setFile(next)
     toast(t("Saved"))
@@ -259,12 +280,16 @@ function TenantCard({ tenant, plans, people, onChange, onAddPerson, onRemovePers
       {tenant.status === "review" && (
         <p className="rounded-lg bg-amber-50 p-2 text-amber-900"><T>{"Waiting for your review: they can sign in, add clips and connect their channel. Approve to let the laptops make and upload their videos (Open shows what they have set up)."}</T></p>
       )}
-      <div className="grid grid-cols-3 gap-2">
+      <div className="grid grid-cols-2 gap-2">
         <Sel label={t("Status")} value={tenant.status} options={["review", "trial", "active", "paused", "ended"]} onChange={(v) => onChange({ ...tenant, status: v as Tenant["status"] })} />
-        <Sel label={t("Plan")} value={tenant.plan ?? "free"} options={plans.map((p) => p.id)} onChange={(v) => onChange({ ...tenant, plan: v })} />
-        <Sel label={t("Laptops")} value={tenant.laptops ?? "portal"} options={["portal", "own"]} onChange={(v) => onChange({ ...tenant, laptops: v as Tenant["laptops"] })} />
+        <label className="block"><span className="font-semibold">{t("Plan")}</span>
+          <select value={tenant.plan ?? "free"} onChange={(e) => onChange({ ...tenant, plan: e.target.value })} className="mt-1 w-full rounded-lg border border-line bg-white px-1 py-1.5">
+            {plans.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+          </select></label>
       </div>
+      <ExtrasCard tenant={tenant} plan={plans.find((p) => p.id === (tenant.plan ?? "free")) ?? plans[0]} onChange={onChange} />
       <YoutubeAccess tenantId={tenant.id} />
+      <p className="text-xs text-muted"><T>{"Art for its channels (logo, opening and ending, frames): More → Art library, whatever its plan."}</T></p>
       <div>
         <b><T>{"People"}</T></b>
         {people === null ? <p className="text-muted"><T>{"Shown after tonight's tenant SQL (and on the online app)."}</T></p> : (
@@ -284,6 +309,37 @@ function TenantCard({ tenant, plans, people, onChange, onAddPerson, onRemovePers
         </form>
       </div>
     </section>
+  )
+}
+
+/** What this studio gets: its plan, and anything granted beyond it (empty = as the plan says). */
+function ExtrasCard({ tenant, plan, onChange }: { tenant: Tenant; plan: Plan; onChange: (t: Tenant) => Promise<void> }) {
+  const { t } = useT()
+  const [draft, setDraft] = useState<Extras | null>(null)
+  const x = draft ?? tenant.extras ?? {}
+  const set = (patch: Partial<Extras>) => setDraft({ ...x, ...patch })
+  const num = (v: string) => (v === "" ? undefined : Number(v))
+  const tri = (v?: boolean) => (v === undefined ? "plan" : v ? "yes" : "no")
+  const fromTri = (v: string) => (v === "plan" ? undefined : v === "yes")
+  const granted = Object.entries(tenant.extras ?? {}).filter(([k, v]) => k !== "note" && v !== undefined).length
+  return (
+    <details className="rounded-lg bg-cream p-2">
+      <summary className="cursor-pointer font-semibold">{t("What it gets")}{granted ? ` · ${t("{n} extra(s) granted", { n: granted })}` : ""}</summary>
+      <div className="mt-2 flex flex-col gap-2">
+        <PlanFacts plan={effectivePlan(plan, tenant.extras)} compact />
+        <p className="font-semibold"><T>{"Grant beyond the plan (empty = as the plan says)"}</T></p>
+        <div className="grid grid-cols-3 gap-2">
+          <Num label="Videos a month" value={x.videos_month} onChange={(v) => set({ videos_month: num(v) })} />
+          <Num label="Channels" value={x.channels} onChange={(v) => set({ channels: num(v) })} />
+          <Num label="Online space (MB)" value={x.online_mb} onChange={(v) => set({ online_mb: num(v) })} />
+        </div>
+        <Sel label={t("Claude by itself")} value={tri(x.claude)} options={["plan", "yes", "no"]} onChange={(v) => set({ claude: fromTri(v) })} />
+        <label className="block"><span className="font-semibold">{t("Why (only you see this)")}</span>
+          <input value={x.note ?? ""} onChange={(e) => set({ note: e.target.value || undefined })} className="mt-1 w-full rounded-lg border border-line px-2 py-1" /></label>
+        <button type="button" disabled={!draft} onClick={async () => { await onChange({ ...tenant, extras: draft ?? undefined }); setDraft(null) }}
+          className="self-start rounded-lg bg-brand px-3 py-1.5 font-semibold text-white disabled:opacity-40"><T>{"Save what it gets"}</T></button>
+      </div>
+    </details>
   )
 }
 
@@ -320,30 +376,65 @@ function AddTenant({ plans, taken, onAdd }: { plans: Plan[]; taken: string[]; on
 }
 
 function PlansCard({ plans, onSave }: { plans: Plan[]; onSave: (p: Plan[]) => Promise<void> }) {
+  const { t } = useT()
   const [draft, setDraft] = useState<Plan[] | null>(null)
   const list = draft ?? plans
   const set = (i: number, patch: Partial<Plan>) => setDraft(list.map((p, j) => (j === i ? { ...p, ...patch } : p)))
   const num = (v: string) => (v === "" ? undefined : Number(v))
+  const ART = [["logo", "Logo"], ["animations", "Opening and ending"], ["frames", "Frames"]] as const
   return (
     <section className="flex flex-col gap-2 rounded-2xl border-2 border-line bg-white p-3 text-sm">
-      <h2 className="text-lg font-bold"><T>{"Plans and limits"}</T></h2>
-      {list.map((p, i) => (
-        <div key={p.id} className="grid grid-cols-2 gap-2 rounded-xl bg-cream p-2 sm:grid-cols-3">
-          <label className="col-span-2 sm:col-span-3"><span className="font-semibold">{p.id}</span>
-            <input value={p.name} onChange={(e) => set(i, { name: e.target.value })} className="mt-1 w-full rounded-lg border border-line px-2 py-1" /></label>
-          <Num label="Videos a month" value={p.videos_month} onChange={(v) => set(i, { videos_month: num(v) })} />
-          <Num label="Channels" value={p.channels} onChange={(v) => set(i, { channels: num(v) })} />
-          <Num label="Clip storage (GB)" value={p.storage_gb} onChange={(v) => set(i, { storage_gb: num(v) })} />
-          <label className="flex items-center gap-2"><input type="checkbox" checked={!!p.claude} onChange={(e) => set(i, { claude: e.target.checked })} className="size-5" /><T>{"Uses the portal's Claude"}</T></label>
-        </div>
-      ))}
+      <h2 className="text-lg font-bold"><T>{"Plans: what each includes"}</T></h2>
+      <p className="text-muted"><T>{"Each studio gets its plan; on its card you can grant it more. The procedure is in docs/tenant-plans.md."}</T></p>
+      {list.filter((p) => p.id !== "portal").map((p) => {
+        const i = list.indexOf(p)
+        return (
+          <details key={p.id} className="rounded-xl bg-cream p-2">
+            <summary className="cursor-pointer font-bold">{p.name} <span className="font-normal text-muted">· {p.price || t("price not set")}</span></summary>
+            <div className="mt-2 flex flex-col gap-2">
+              <PlanFacts plan={p} compact />
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                <Text label="Name" value={p.name} onChange={(v) => set(i, { name: v })} />
+                <Text label="Price" value={p.price ?? ""} onChange={(v) => set(i, { price: v })} />
+                <Text label="Who it is for" value={p.summary ?? ""} onChange={(v) => set(i, { summary: v })} />
+                <Num label="Videos a month" value={p.videos_month} onChange={(v) => set(i, { videos_month: num(v) })} />
+                <Num label="Channels" value={p.channels} onChange={(v) => set(i, { channels: num(v) })} />
+                <Num label="Online space (MB)" value={p.online_mb} onChange={(v) => set(i, { online_mb: num(v) })} />
+                <Text label="Support" value={p.support ?? ""} onChange={(v) => set(i, { support: v })} />
+              </div>
+              <div className="flex flex-wrap gap-x-4 gap-y-1">
+                <Tick label="Claude by itself" on={!!p.claude} onChange={(v) => set(i, { claude: v })} />
+                <Tick label="YouTube uploads with Merry Frames' Google Cloud" on={!!p.youtube_uploads} onChange={(v) => set(i, { youtube_uploads: v })} />
+              </div>
+              <div className="flex flex-wrap gap-x-4 gap-y-1"><span className="font-semibold"><T>{"Art included"}</T>:</span>
+                {ART.map(([k, label]) => (
+                  <Tick key={k} label={label} on={!!p.art?.includes(k)} onChange={(v) => set(i, { art: v ? [...(p.art ?? []), k] : (p.art ?? []).filter((a) => a !== k) })} />
+                ))}
+              </div>
+            </div>
+          </details>
+        )
+      })}
       <div className="flex gap-2">
-        <button type="button" onClick={() => setDraft([...list, { id: `plan${list.length + 1}`, name: "New plan", videos_month: 20, channels: 2, storage_gb: 15 }])} className="rounded-lg border-2 border-line px-3 py-1.5 font-semibold"><T>{"Add a plan"}</T></button>
+        <button type="button" onClick={() => setDraft([...list, { id: `plan${list.length + 1}`, v: 2, name: "New plan", videos_month: 20, channels: 2, online_mb: 200 }])} className="rounded-lg border-2 border-line px-3 py-1.5 font-semibold"><T>{"Add a plan"}</T></button>
         <button type="button" disabled={!draft} onClick={async () => { await onSave(list); setDraft(null) }} className="rounded-lg bg-brand px-3 py-1.5 font-semibold text-white disabled:opacity-40"><T>{"Save plans"}</T></button>
       </div>
-      <p className="text-xs text-muted"><T>{"Empty means no limit. Prices come later; every plan is free for now."}</T></p>
+      <p className="text-xs text-muted"><T>{"Empty means no limit. Changing a plan changes it for every studio on it."}</T></p>
     </section>
   )
+}
+
+function Text({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
+  const { t } = useT()
+  return (
+    <label className="block"><span className="font-semibold">{t(label)}</span>
+      <input value={value} onChange={(e) => onChange(e.target.value)} className="mt-1 w-full rounded-lg border border-line px-2 py-1" /></label>
+  )
+}
+
+function Tick({ label, on, onChange }: { label: string; on: boolean; onChange: (v: boolean) => void }) {
+  const { t } = useT()
+  return <label className="flex items-center gap-2"><input type="checkbox" checked={on} onChange={(e) => onChange(e.target.checked)} className="size-5" />{t(label)}</label>
 }
 
 function Sel({ label, value, options, onChange }: { label: string; value: string; options: string[]; onChange: (v: string) => void }) {

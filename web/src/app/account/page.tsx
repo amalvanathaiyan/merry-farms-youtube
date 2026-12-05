@@ -6,6 +6,7 @@ import { KeyRound, Plus, Trash2, UserRound } from "lucide-react"
 import { useCallback, useEffect, useState } from "react"
 import { useSearchParams } from "next/navigation"
 import { Suspense } from "react"
+import { PlanFacts } from "@/components/plan-facts"
 import { SectionHeader } from "@/components/section-header"
 import { useToast } from "@/components/toast"
 import { useApp, useStudio } from "@/lib/app-context"
@@ -186,21 +187,16 @@ function PlanCard() {
   const { t } = useT()
   if (!studio) return null
   const p = studio.plan
-  const lim = (n: number | undefined, unit: string) => (n == null ? t("no limit") : `${n} ${t(unit)}`)
   const STATUS: Record<string, string> = { review: "Being reviewed", trial: "Trial", active: "Active", paused: "Paused", ended: "Ended" }
   return (
     <section className="flex flex-col gap-1 rounded-2xl border-2 border-line bg-white p-4 text-sm">
       <h2 className="text-lg font-bold">{t("Your plan")}: {p?.name ?? t("No limits")}</h2>
       <p className="text-muted">{studio.name} · {t(STATUS[studio.status] ?? studio.status)}</p>
-      {p && (
-        <dl className="mt-1 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5">
-          <dt className="text-muted"><T>{"Videos a month"}</T></dt><dd>{lim(p.videos_month, "videos")}</dd>
-          <dt className="text-muted"><T>{"Channels"}</T></dt><dd>{lim(p.channels, "channels")}</dd>
-          <dt className="text-muted"><T>{"Clip storage"}</T></dt><dd>{lim(p.storage_gb, "GB")}</dd>
-          <dt className="text-muted">Claude</dt><dd>{t(p.claude ? "Included: Claude writes and checks on the laptop" : "Copy mode: you paste Claude's answer yourself")}</dd>
-        </dl>
+      {p && <div className="mt-1"><PlanFacts plan={p} /></div>}
+      {studio.extras && Object.keys(studio.extras).some((k) => k !== "note") && (
+        <p className="text-xs text-muted"><T>{"Includes extras Merry Frames granted your studio beyond the plan."}</T></p>
       )}
-      <p className="mt-1 text-xs text-muted"><T>{"To change your plan, contact the portal."}</T></p>
+      <p className="mt-1 text-xs text-muted"><T>{"To change your plan, contact Merry Frames."}</T></p>
     </section>
   )
 }

@@ -93,8 +93,8 @@ export default function LaptopsPage() {
             ? <p className="text-sm text-muted"><T>{"Your videos are made on your own Windows laptop. One setup file does everything: it installs the free tools, signs the laptop in to your studio and starts by itself whenever Windows starts."}</T></p>
             : <div className="flex flex-col gap-2 text-sm text-muted">
                 <p><T>{"Any Windows laptop you sign in to can help make Merry Frames' videos. One setup file does everything: it installs the free tools, signs the laptop in with your login and starts by itself whenever Windows starts. It gets the channels' openings, endings and thumbnails from the main laptop (the one with the project) by itself."}</T></p>
-                <p><T>{"It works only for Merry Frames: studios' videos, the art library, backups and the Art studio stay on the main laptop."}</T></p>
-                <p><T>{"To upload from it: copy the Google Cloud client file (client_secret_….json) into its Downloads, then More → Channels → Connect next to this laptop. Until then the main laptop does the uploading."}</T></p>
+                <p><T>{"It does everything for Merry Frames: videos, uploads, the daily backup and the usage check, whichever Merry Frames laptop is on. Only making new art (Art studio) and training My voice need the laptop with the project."}</T></p>
+                <p><T>{"To upload from it: More → Channels → Connect next to this laptop, once (it gets the Google Cloud client by itself)."}</T></p>
               </div>}
           {!windows && <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900"><T>{"Open this page on the Windows laptop you want to use (sign in to the app there), then download the setup file."}</T></p>}
 
@@ -124,7 +124,7 @@ export default function LaptopsPage() {
             <li><T>{"Wait until it says Done (10–20 minutes the first time). The laptop then shows here with a green dot."}</T></li>
           </ol>
           {made && <p className="rounded-xl bg-brand-soft p-3 text-sm"><T>{"Downloaded. To update the worker later, run the same file again."}</T></p>}
-          {!own && <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900"><T>{"Never run it on the main laptop: it would replace the worker that serves the studios."}</T></p>}
+          {!own && <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900"><T>{"Never run it on the laptop with the project (the one that makes new art): it would replace that laptop's worker."}</T></p>}
         </details>
       )}
 
